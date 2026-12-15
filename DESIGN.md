@@ -1,17 +1,17 @@
 ---
 name: "WorshipHim Music — Liquid Glass Design System"
-description: "Dual-theme Material 3 Expressive and Liquid Glass design system for WorshipHim Music, a global multi-language gospel and worship streaming app."
+description: "Dual-theme Material 3 Expressive and Liquid Glass design system for WorshipHim Music, a pure Gospel & Contemporary Christian Music (CCM) streaming app."
 ---
 
 ## Overview
 
-WorshipHim Music is a global gospel-only worship streaming experience that connects believers across languages, cultures, and traditions. The design system blends **Material 3 Expressive** tactile warmth with **Liquid Glass** refraction: deep obsidian `#0B0D12` canvases in Dark Mode and crisp frosted alabaster `#F7F8FA` surfaces in Light Mode, layered with translucent frosted-glass cards, subtle specular borders, and dynamic album-artwork color refraction. Every surface feels reverent, luminous, and fluid—designed for both active worship discovery and distraction-free devotion.
+WorshipHim Music is a pure Gospel and Contemporary Christian Music (CCM) streaming experience. The design system blends **Material 3 Expressive** tactile warmth with **Liquid Glass** refraction: deep obsidian `#0B0D12` canvases in Dark Mode (`#181C28` frosted glass surfaces with specular top-edge highlights, `#CABEFF` violet-lavender primary, `#FABC45` warm gold secondary, `#7C5CFF` ambient glow) and crisp frosted alabaster `#F7F8FA` surfaces in Light Mode (`#FFFFFF` 80% translucent glass surfaces, `#4F46E5` indigo primary, `#B45309` warm amber secondary). Every surface feels reverent, luminous, and fluid—designed for both active worship discovery and distraction-free devotion.
 
 ## Colors
 
 The palette pairs **Luminous Violet** (`primary`) with **Warm Sanctuary Gold** (`secondary`) over deep obsidian neutrals (`#0B0D12`) in Dark Mode and soft alabaster (`#F7F8FA`) with deep slate (`#0F172A`) typography in Light Mode. Glass surfaces use translucent container tokens with subtle specular hairlines rather than heavy opaque borders.
 
-- **Primary (Luminous Violet / Indigo):** Anchors active language pills, play FABs, and expressive audio controls.
+- **Primary (Luminous Violet / Indigo):** Anchors active Gospel & CCM genre pills ("For You", "Contemporary", "Gospel & Choir", "Anthems", "Hymns", "Acoustic", "Soaking"), play FABs, and expressive audio controls. Zero language filter chips or language badges are used anywhere in the UI.
 - **Secondary (Warm Gold / Amber):** Highlights featured worship spotlights, verified ministries, and bit-perfect audio badges.
 - **Surfaces:** `#0B0D12` obsidian ground in Dark Mode; `#F7F8FA` alabaster ground in Light Mode, with stepped container tokens for glass layers.
 
@@ -97,7 +97,7 @@ colors:
 
 ## Typography
 
-**Spline Sans** leads display and section headlines with expressive geometric proportions, paired with **Plus Jakarta Sans** for crisp multi-language UI labels, track metadata, and translated lyric lines. **Red Hat Mono** handles audio bit-rate specs (`48kHz`), timestamps, and language ISO codes (`TL`, `EN`, `ES`, `KO`) with `tabular-nums`.
+**Spline Sans** leads display and section headlines with expressive geometric proportions, paired with **Plus Jakarta Sans** for crisp UI titles, track metadata, and lyric lines. **Red Hat Mono** handles audio bit-rate specs (`48kHz`, `320 kbps`) and timestamps (`03:42`) with `tabular-nums`.
 
 ```yaml
 typography:

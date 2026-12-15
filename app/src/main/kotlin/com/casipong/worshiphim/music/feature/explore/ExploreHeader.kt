@@ -1,0 +1,156 @@
+package com.casipong.worshiphim.music.feature.explore
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.feature.home.SearchGlyphIcon
+import com.casipong.worshiphim.music.feature.home.ThemeModeIcon
+
+@Composable
+internal fun ExploreHeader(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearchSubmit: () -> Unit,
+    onToggleTheme: () -> Unit
+) {
+    val glass = LocalLiquidGlassColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    val headerBg = if (glass.isDark) {
+        colorScheme.surface.copy(alpha = 0.70f)
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.80f)
+    }
+    val searchBg = if (glass.isDark) {
+        colorScheme.surfaceContainer.copy(alpha = 0.75f)
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(headerBg)
+            .statusBarsPadding()
+            .padding(top = 16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Explore Gospel & CCM",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerLowest.copy(alpha = if (glass.isDark) 0.14f else 0.90f))
+                        .border(
+                            1.dp,
+                            colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f),
+                            CircleShape
+                        )
+                        .clickable(onClick = onToggleTheme),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemeModeIcon(
+                        isDark = glass.isDark,
+                        tint = colorScheme.secondary,
+                        size = 18.dp
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(if (glass.isDark) 8.dp else 4.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(searchBg)
+                    .border(
+                        1.dp,
+                        colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.50f else 0.60f),
+                        CircleShape
+                    )
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SearchGlyphIcon(
+                    tint = colorScheme.onSurfaceVariant,
+                    size = 18.dp,
+                    modifier = Modifier.clickable(onClick = onSearchSubmit)
+                )
+
+                Box(modifier = Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = "Search gospel songs, CCM artists, or hymns...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = colorScheme.onSurface
+                        ),
+                        cursorBrush = SolidColor(colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.30f else 0.50f)
+        )
+    }
+}

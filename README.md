@@ -1,23 +1,24 @@
 # WorshipHim Music
 
-A global, multilingual gospel and worship music streaming player for Android—connecting believers across 40+ languages with a calm, distraction-free listening experience.
+A pure-Kotlin Android Gospel and Contemporary Christian Music (CCM) streaming and offline worship player built with Jetpack Compose, Material 3 Liquid Glass, and AndroidX Media3—with zero third-party login required.
 
 ## Downloads
 
-Download the latest **Release** or **Debug** APK directly from the [GitHub Releases](https://github.com/<your-username>/WorshipHim_Music/releases) page.
+Download the latest **Release** or **Debug** APK directly from the [GitHub Releases](https://github.com/casipong/WorshipHim_Music/releases) page.
 
 ## Features
 
-- **Global Multilingual Discovery**: Filter and explore gospel and worship music across 40+ languages and traditions.
-- **Background Audio Playback**: Reliable background streaming and lock-screen/notification media controls powered by AndroidX Media3.
-- **Liquid Glass UI**: Dual-theme Material 3 interface supporting **Dark Mode** (Obsidian `#0B0D12` with warm gold and luminous violet accents) and **Light Mode** (`#F7F8FA` alabaster glass surfaces).
-- **Offline Caching**: Local Room persistence for saved tracks and language metadata.
+- **No-Login Gospel & CCM Streaming**: Live 24/7 Christian radio via RadioBrowser, full-length Jamendo CCM/Gospel tracks, and local device `MediaStore` audio scanning.
+- **Spatial Liquid Glass UI**: Dual-theme Material 3 interface supporting **Dark Obsidian** (`#0B0D12` with `#CABEFF` violet-lavender and `#FABC45` warm gold) and **Light Alabaster** (`#F7F8FA` translucent glass surfaces with `#4F46E5` indigo and `#B45309` amber).
+- **Rich Audio & Storage Settings**: Reactive DataStore Preferences for theme mode, glass refraction, network-aware Wi-Fi/Mobile streaming quality, custom Storage Access Framework download folder, crossfade, gapless playback, and sleep timer.
+- **Background Media3 Playback**: Lock-screen media controls, gapless transitions, crossfade, loudness normalization, and Room offline library persistence.
 
 ## Tech Stack
 
 - **Language**: 100% Pure Kotlin (no C++/NDK)
-- **UI**: Jetpack Compose + Material 3 (Liquid Glass design system)
+- **UI**: Jetpack Compose + Material 3 + Navigation Compose
 - **Audio & Media**: AndroidX Media3 (`media3-exoplayer`, `media3-session`, `media3-ui-compose`)
+- **Settings**: Jetpack DataStore Preferences (`datastore-preferences`)
 - **Local Database**: Room (`room-runtime`, `room-ktx`, `room-compiler` via KSP)
 - **Networking & Serialization**: Ktor Client (`ktor-client-android`, `ktor-client-content-negotiation`, `ktor-serialization-kotlinx-json`)
 - **Concurrency**: Kotlinx Coroutines & Flow
@@ -35,5 +36,6 @@ Debug and Release builds use distinct application IDs and launcher names so both
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Feature-first MVVM + UDF architecture, `AppContainer` DI, and package layout
+- [DESIGN.md](DESIGN.md) — Dual-theme Liquid Glass design tokens and typography
 - [RELEASENOTES.md](RELEASENOTES.md) — User-facing release notes published with each GitHub Release
 - [AGENTS.md](AGENTS.md) — Engineering standards and code quality rules

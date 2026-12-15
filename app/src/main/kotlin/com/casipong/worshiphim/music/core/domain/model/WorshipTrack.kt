@@ -1,0 +1,41 @@
+package com.casipong.worshiphim.music.core.domain.model
+
+enum class HomeGenre(val label: String) {
+    FOR_YOU("For You"),
+    CONTEMPORARY("Contemporary"),
+    GOSPEL_CHOIR("Gospel & Choir"),
+    ANTHEMS("Anthems"),
+    HYMNS("Hymns"),
+    ACOUSTIC("Acoustic"),
+    SOAKING("Soaking")
+}
+
+enum class BottomNavTab(val label: String) {
+    HOME("Home"),
+    EXPLORE("Explore"),
+    LIBRARY("Library")
+}
+
+data class WorshipTrack(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val subtitle: String,
+    val artworkUrl: String,
+    val genre: HomeGenre,
+    val accentHue: Long = 0xFF7C5CFF,
+    val streamUrl: String = "",
+    val lowBitrateUrl: String = "",
+    val bitrateKbps: Int = 320,
+    val durationMs: Long = 0L,
+    val isLiveRadio: Boolean = false,
+    val isLocal: Boolean = false
+)
+
+data class HomeFeedContent(
+    val spotlight: WorshipTrack,
+    val quickPicks: List<WorshipTrack>,
+    val trending: List<WorshipTrack>,
+    val devotionalHymns: List<WorshipTrack>,
+    val liveRadio: List<WorshipTrack> = emptyList()
+)

@@ -1,8 +1,11 @@
 package com.casipong.worshiphim.music.core.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,6 +13,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.casipong.worshiphim.music.core.domain.model.AccentPaletteOption
 
 @Immutable
 data class LiquidGlassColors(
@@ -97,15 +102,61 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun WorshipHimTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    accentPalette: AccentPaletteOption = AccentPaletteOption.SANCTUARY_GOLD,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val glassColors = remember(darkTheme) {
+    val context = LocalContext.current
+    val baseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = remember(darkTheme, accentPalette, context) {
+        when (accentPalette) {
+            AccentPaletteOption.SANCTUARY_GOLD -> baseScheme
+            AccentPaletteOption.MATERIAL_YOU -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                } else {
+                    baseScheme
+                }
+            }
+            AccentPaletteOption.MONOCHROME -> if (darkTheme) {
+                baseScheme.copy(
+                    primary = Color(0xFFE2E8F0),
+                    onPrimary = Color(0xFF0F172A),
+                    primaryContainer = Color(0xFF334155),
+                    onPrimaryContainer = Color(0xFFF8FAFC),
+                    secondary = Color(0xFF94A3B8),
+                    onSecondary = Color(0xFF0F172A),
+                    secondaryContainer = Color(0xFF1E293B),
+                    onSecondaryContainer = Color(0xFFE2E8F0),
+                    tertiary = Color(0xFFCBD5E1)
+                )
+            } else {
+                baseScheme.copy(
+                    primary = Color(0xFF1E293B),
+                    onPrimary = Color(0xFFFFFFFF),
+                    primaryContainer = Color(0xFFE2E8F0),
+                    onPrimaryContainer = Color(0xFF0F172A),
+                    secondary = Color(0xFF475569),
+                    onSecondary = Color(0xFFFFFFFF),
+                    secondaryContainer = Color(0xFFF1F5F9),
+                    onSecondaryContainer = Color(0xFF1E293B),
+                    tertiary = Color(0xFF64748B)
+                )
+            }
+        }
+    }
+
+    val glassColors = remember(darkTheme, accentPalette, colorScheme) {
         LiquidGlassColors(
             glassSurface = if (darkTheme) DarkGlassSurface else LightGlassSurface,
             glassBorder = if (darkTheme) DarkGlassBorder else LightGlassBorder,
-            accentGold = AccentGold,
-            accentViolet = AccentViolet,
+            accentGold = when (accentPalette) {
+                AccentPaletteOption.SANCTUARY_GOLD -> AccentGold
+                else -> colorScheme.secondary
+            },
+            accentViolet = when (accentPalette) {
+                AccentPaletteOption.SANCTUARY_GOLD -> AccentViolet
+                else -> colorScheme.primary
+            },
             isDark = darkTheme
         )
     }

@@ -1,0 +1,134 @@
+package com.casipong.worshiphim.music.feature.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.core.domain.model.BottomNavTab
+import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+
+@Composable
+fun FloatingBottomChrome(
+    currentTrack: WorshipTrack,
+    isPlaying: Boolean,
+    progress: Float,
+    selectedTab: BottomNavTab,
+    onTogglePlay: () -> Unit,
+    onMiniPlayerClick: () -> Unit,
+    onTabSelected: (BottomNavTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FloatingCapsuleMiniPlayer(
+            track = currentTrack,
+            isPlaying = isPlaying,
+            progress = progress,
+            onTogglePlay = onTogglePlay,
+            onClick = onMiniPlayerClick
+        )
+
+        FloatingCapsuleBottomNav(
+            selectedTab = selectedTab,
+            onTabSelected = onTabSelected
+        )
+    }
+}
+
+@Composable
+private fun FloatingCapsuleBottomNav(
+    selectedTab: BottomNavTab,
+    onTabSelected: (BottomNavTab) -> Unit
+) {
+    val glass = LocalLiquidGlassColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    val navBg = if (glass.isDark) {
+        colorScheme.surfaceContainer.copy(alpha = 0.85f)
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+    }
+    val border = colorScheme.outlineVariant.copy(alpha = 0.50f)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(16.dp, CircleShape)
+            .clip(CircleShape)
+            .background(navBg)
+            .border(1.dp, border, CircleShape)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BottomNavTab.entries.forEach { tab ->
+            val selected = tab == selectedTab
+            val pillBg = if (selected) {
+                colorScheme.primaryContainer.copy(alpha = if (glass.isDark) 0.25f else 0.80f)
+            } else {
+                Color.Transparent
+            }
+            val contentColor = if (selected) {
+                colorScheme.primary
+            } else {
+                colorScheme.onSurfaceVariant
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(pillBg)
+                    .clickable { onTabSelected(tab) }
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when (tab) {
+                    BottomNavTab.HOME -> HomeGlyphIcon(
+                        tint = contentColor,
+                        size = 18.dp
+                    )
+                    BottomNavTab.EXPLORE -> ExploreCompassIcon(
+                        tint = contentColor,
+                        size = 18.dp
+                    )
+                    BottomNavTab.LIBRARY -> LibraryMusicIcon(
+                        tint = contentColor,
+                        size = 18.dp
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = tab.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = contentColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}

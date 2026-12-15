@@ -25,24 +25,30 @@ WorshipHim Music is a pure-Kotlin Android application built with Jetpack Compose
 com.casipong.worshiphim.music
 ├── core
 │   ├── audio          # Media3 ExoPlayer, MediaSessionService, and playback controller
-│   ├── data           # Room database, DAOs, Ktor API clients, and repository implementations
-│   ├── domain         # Pure Kotlin domain models (Track, Album, Language, PlaybackState)
+│   ├── data           # Room database, DAOs, MediaStore local scanner, and repositories
+│   ├── datastore      # DataStore Preferences reactive SettingsRepository
+│   ├── domain         # Pure Kotlin domain models (WorshipTrack, HomeGenre, PlaybackState)
+│   ├── network        # Unauthenticated Ktor data sources (RadioBrowser, Jamendo)
 │   └── ui
-│       └── theme      # Liquid Glass Light & Dark Material 3 theme, colors, typography, modifiers
+│       ├── theme      # Liquid Glass Light & Dark Material 3 theme, colors, typography, modifiers
+│       └── components # Shared Liquid Glass UI components and dialogs
 ├── feature
-│   ├── home           # Home discovery feed, curated worship spotlights, and language quick-filters
-│   ├── explore        # Global multilingual gospel search and 40+ language filtering
+│   ├── home           # Home discovery feed, worship spotlights, and Gospel/CCM genre pills
+│   ├── explore        # Gospel & CCM discovery, 24/7 live radio, and genre browsing
 │   ├── player         # Mini-player capsule, full-screen Liquid Glass player, and queue controls
-│   └── library        # Saved tracks, offline Room-cached worship music, and playlists
+│   ├── library        # Saved tracks, offline Room-cached worship music, and playlists
+│   └── settings       # Appearance, network-aware streaming quality, SAF download folder, DSP
 ├── AppContainer.kt    # Manual dependency injection container
+├── WorshipHimApplication.kt
 └── MainActivity.kt    # Single-activity Compose host and edge-to-edge navigation shell
 ```
 
 ## Technology Stack
 
-- **UI**: Jetpack Compose + Material 3 (no XML layouts, no Fragments)
+- **UI**: Jetpack Compose + Material 3 + Navigation Compose (no XML layouts, no Fragments)
 - **Audio**: AndroidX Media3 (`media3-exoplayer`, `media3-session`, `media3-ui-compose`)
 - **Concurrency**: Kotlinx Coroutines & Flow
 - **Networking**: Ktor Client (Android engine + ContentNegotiation + Kotlinx Serialization JSON)
-- **Local Persistence**: Room (with KSP) for offline track and language caching
+- **Settings**: Jetpack DataStore Preferences (`datastore-preferences`)
+- **Local Persistence**: Room (with KSP) for offline tracks, favorites, and playlists
 - **Image Loading**: Coil Compose for album artwork

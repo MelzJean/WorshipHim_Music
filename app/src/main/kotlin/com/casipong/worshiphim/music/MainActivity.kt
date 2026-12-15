@@ -2,73 +2,119 @@ package com.casipong.worshiphim.music
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
+import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.ui.theme.WorshipHimTheme
-import com.casipong.worshiphim.music.core.ui.theme.liquidGlassCard
+import com.casipong.worshiphim.music.feature.home.HomeScreen
+import com.casipong.worshiphim.music.feature.onboarding.AudioSetupScreen
+import com.casipong.worshiphim.music.feature.onboarding.SplashScreen
+import com.casipong.worshiphim.music.feature.onboarding.WelcomeScreen
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val appContainer = (application as WorshipHimApplication).container
+
         setContent {
-            WorshipHimTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    WorshipHimStarterScreen(
-                        modifier = Modifier.padding(innerPadding)
+            var showSplash by rememberSaveable { mutableStateOf(true) }
+            var hasCompletedWelcomeStep by rememberSaveable { mutableStateOf(false) }
+
+            val settingsState by appContainer.settingsRepository.settingsFlow.collectAsState(initial = null)
+            val settings = settingsState ?: UserSettings()
+            val scope = rememberCoroutineScope()
+            val systemDark = isSystemInDarkTheme()
+            val isDarkTheme = when (settings.themeMode) {
+                ThemeModeOption.DARK_OBSIDIAN -> true
+                ThemeModeOption.LIGHT_ALABASTER -> false
+                ThemeModeOption.SYSTEM_AUTO -> systemDark
+            }
+
+            LaunchedEffect(Unit) {
+                appContainer.musicRepository.refreshOnlineCatalog()
+            }
+
+            LaunchedEffect(isDarkTheme) {
+                val barStyle = if (isDarkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
                     )
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+
+            WorshipHimTheme(
+                darkTheme = isDarkTheme,
+                accentPalette = settings.accentPalette
+            ) {
+                val stage = when {
+                    showSplash || settingsState == null -> 0
+                    settings.hasCompletedOnboarding -> 3
+                    !hasCompletedWelcomeStep -> 1
+                    else -> 2
+                }
+                Crossfade(targetState = stage, label = "appLaunchStage") { currentStage ->
+                    when (currentStage) {
+                        0 -> SplashScreen(
+                            onEnterSanctuary = { showSplash = false },
+                            onSkipToHome = {
+                                showSplash = false
+                                scope.launch { appContainer.settingsRepository.setOnboardingCompleted(true) }
+                            }
+                        )
+                        1 -> WelcomeScreen(
+                            onStartWorshipping = {
+                                scope.launch {
+                                    appContainer.settingsRepository.setThemeMode(ThemeModeOption.DARK_OBSIDIAN)
+                                }
+                                hasCompletedWelcomeStep = true
+                            },
+                            onPreviewLightMode = {
+                                scope.launch {
+                                    appContainer.settingsRepository.setThemeMode(ThemeModeOption.LIGHT_ALABASTER)
+                                }
+                                hasCompletedWelcomeStep = true
+                            }
+                        )
+                        2 -> AudioSetupScreen(
+                            onBack = { hasCompletedWelcomeStep = false },
+                            onContinue = {
+                                scope.launch { appContainer.settingsRepository.setOnboardingCompleted(true) }
+                            }
+                        )
+                        else -> HomeScreen(
+                            themeMode = settings.themeMode,
+                            onThemeModeChange = { mode ->
+                                scope.launch { appContainer.settingsRepository.setThemeMode(mode) }
+                            },
+                            onToggleTheme = {
+                                val next = if (isDarkTheme) {
+                                    ThemeModeOption.LIGHT_ALABASTER
+                                } else {
+                                    ThemeModeOption.DARK_OBSIDIAN
+                                }
+                                scope.launch { appContainer.settingsRepository.setThemeMode(next) }
+                            }
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun WorshipHimStarterScreen(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .liquidGlassCard()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "WorshipHim Music",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Global multilingual gospel & worship streaming",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun WorshipHimStarterPreview() {
-    WorshipHimTheme {
-        WorshipHimStarterScreen()
     }
 }

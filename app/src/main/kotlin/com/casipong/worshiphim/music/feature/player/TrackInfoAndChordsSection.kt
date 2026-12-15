@@ -1,0 +1,113 @@
+package com.casipong.worshiphim.music.feature.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.core.data.download.DownloadStatus
+import com.casipong.worshiphim.music.core.domain.model.ExploreCategoryIcon
+import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.feature.explore.ExploreCategoryGlyph
+import com.casipong.worshiphim.music.feature.library.DownloadDoneIcon
+
+@Composable
+fun TrackInfoAndChordsSection(
+    track: WorshipTrack,
+    isLiked: Boolean,
+    isDownloaded: Boolean = false,
+    downloadStatus: DownloadStatus? = null,
+    onToggleLike: () -> Unit,
+    onDownloadClick: () -> Unit = {},
+    onArtistClick: () -> Unit,
+    onOutputClick: () -> Unit,
+    onSoakingClick: () -> Unit,
+    onChordsClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalLiquidGlassColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = track.title, style = MaterialTheme.typography.headlineLarge, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = track.artist, style = MaterialTheme.typography.bodyLarge, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(onClick = onArtistClick))
+            }
+            Box(
+                modifier = Modifier.size(40.dp).clip(CircleShape)
+                    .background(if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.60f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.90f))
+                    .border(1.dp, colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f), CircleShape)
+                    .clickable(onClick = onToggleLike),
+                contentAlignment = Alignment.Center
+            ) { HeartIcon(filled = isLiked, tint = if (isLiked) colorScheme.secondary else colorScheme.onSurfaceVariant) }
+        }
+
+        val pillBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.70f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+        val pillBorder = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.50f else 0.60f)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "download-offline") {
+                val dlLabel = when {
+                    downloadStatus is DownloadStatus.Downloading -> "Saving ${(downloadStatus.progress * 100).toInt()}%"
+                    downloadStatus is DownloadStatus.Queued -> "Queued..."
+                    downloadStatus is DownloadStatus.Failed -> "Retry Save"
+                    isDownloaded || downloadStatus is DownloadStatus.Completed -> "Offline"
+                    else -> "Save Offline"
+                }
+                QuickActionPill(label = dlLabel, bg = pillBg, border = pillBorder, onClick = onDownloadClick) {
+                    DownloadDoneIcon(tint = if (isDownloaded || downloadStatus is DownloadStatus.Completed) colorScheme.secondary else colorScheme.onSurfaceVariant, size = 14.dp)
+                }
+            }
+            item(key = "usb-dac") {
+                QuickActionPill(label = "USB-C DAC", bg = pillBg, border = pillBorder, onClick = onOutputClick) {
+                    ExploreCategoryGlyph(icon = ExploreCategoryIcon.HEADPHONES, tint = colorScheme.primary, size = 14.dp)
+                }
+            }
+            item(key = "sleep-timer") {
+                QuickActionPill(label = "Sleep Timer", bg = pillBg, border = pillBorder, onClick = onSoakingClick) {
+                    SleepMoonIcon(tint = colorScheme.secondary, size = 14.dp)
+                }
+            }
+            item(key = "chords-lyrics") {
+                QuickActionPill(label = "Chords • WorshipHim", bg = pillBg, border = pillBorder, onClick = onChordsClick) {
+                    ExploreCategoryGlyph(icon = ExploreCategoryIcon.MUSIC_NOTE, tint = colorScheme.primary, size = 14.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun QuickActionPill(
+    label: String,
+    bg: Color,
+    border: Color,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier.clip(CircleShape).background(bg).border(1.dp, border, CircleShape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        icon()
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
