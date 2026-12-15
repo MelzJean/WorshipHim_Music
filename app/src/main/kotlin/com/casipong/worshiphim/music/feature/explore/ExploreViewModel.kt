@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 data class ExploreUiState(
     val query: String = "",
     val searchResults: List<WorshipTrack> = emptyList(),
-    val liveStations: List<WorshipTrack> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -42,10 +41,8 @@ class ExploreViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching { catalogRepository.refreshCatalog() }
                 .onSuccess {
-                    val stations = catalogRepository.liveRadio.value
                     _uiState.update {
                         it.copy(
-                            liveStations = stations,
                             isLoading = false,
                             errorMessage = null
                         )
@@ -77,7 +74,7 @@ class ExploreViewModel(
     }
 
     fun playTrack(track: WorshipTrack) {
-        val queue = (_uiState.value.searchResults + _uiState.value.liveStations).distinctBy { it.id }
+        val queue = _uiState.value.searchResults.distinctBy { it.id }
         audioController.playTrack(track, queue.ifEmpty { listOf(track) })
     }
 

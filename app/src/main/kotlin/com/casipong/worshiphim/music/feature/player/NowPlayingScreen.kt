@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.data.download.DownloadStatus
 import kotlinx.coroutines.launch
@@ -68,9 +69,9 @@ fun NowPlayingScreen(
     val isDownloaded = !savedRecord?.localUri.isNullOrBlank() || downloadStatus is DownloadStatus.Completed
     val positionMs = appContainer?.audioController?.currentPositionMs?.collectAsState()?.value ?: 0L
     val durationMs = appContainer?.audioController?.durationMs?.collectAsState()?.value ?: 0L
-
-    var isShuffle by rememberSaveable { mutableStateOf(false) }
-    var isRepeat by rememberSaveable { mutableStateOf(true) }
+    val isShuffle = appContainer?.audioController?.shuffleEnabled?.collectAsState()?.value ?: false
+    val repeatMode = appContainer?.audioController?.repeatMode?.collectAsState()?.value ?: Player.REPEAT_MODE_OFF
+    val isRepeat = repeatMode != Player.REPEAT_MODE_OFF
     var isEqOpen by rememberSaveable { mutableStateOf(false) }
     var isLyricsOpen by rememberSaveable { mutableStateOf(false) }
     var isQueueOpen by rememberSaveable { mutableStateOf(false) }
@@ -162,11 +163,11 @@ fun NowPlayingScreen(
                     isPlaying = isPlaying,
                     isShuffle = isShuffle,
                     isRepeat = isRepeat,
-                    onToggleShuffle = { isShuffle = !isShuffle },
+                    onToggleShuffle = { appContainer?.audioController?.toggleShuffle() },
                     onPreviousTrack = onPreviousTrack,
                     onTogglePlay = onTogglePlay,
                     onNextTrack = onNextTrack,
-                    onToggleRepeat = { isRepeat = !isRepeat }
+                    onToggleRepeat = { appContainer?.audioController?.cycleRepeatMode() }
                 )
             }
 

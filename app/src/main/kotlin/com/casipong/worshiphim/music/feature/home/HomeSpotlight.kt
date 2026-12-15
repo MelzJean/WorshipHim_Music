@@ -23,12 +23,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.ui.theme.AccentGold
+import com.casipong.worshiphim.music.core.ui.WorshipArtworkImage
 import com.casipong.worshiphim.music.core.ui.theme.AccentViolet
 import com.casipong.worshiphim.music.core.ui.theme.DarkBackground
 import com.casipong.worshiphim.music.core.ui.theme.DarkOnPrimary
@@ -45,29 +43,18 @@ fun WorshipArtwork(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier.background(
-            Brush.linearGradient(
-                colors = listOf(
-                    accentColor.copy(alpha = 0.55f),
-                    AccentGold.copy(alpha = 0.35f),
-                    DarkBackground
-                )
+    WorshipArtworkImage(
+        artworkUrl = artworkUrl,
+        contentDescription = contentDescription,
+        accentColor = accentColor,
+        modifier = modifier,
+        placeholder = {
+            WaveformEmblemIcon(
+                tint = Color.White.copy(alpha = 0.22f),
+                size = 24.dp
             )
-        ),
-        contentAlignment = Alignment.Center
-    ) {
-        WaveformEmblemIcon(
-            tint = Color.White.copy(alpha = 0.22f),
-            size = 24.dp
-        )
-        AsyncImage(
-            model = artworkUrl,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-    }
+        }
+    )
 }
 
 @Composable

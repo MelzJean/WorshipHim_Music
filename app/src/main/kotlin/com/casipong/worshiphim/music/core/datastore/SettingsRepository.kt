@@ -42,6 +42,7 @@ class SettingsRepository(private val context: Context) {
         val CROSSFADE_SECONDS = floatPreferencesKey("crossfade_seconds")
         val GAPLESS_ENABLED = booleanPreferencesKey("gapless_enabled")
         val LOUDNESS_NORM = booleanPreferencesKey("loudness_normalization")
+        val LOUDNESS_BOOST = booleanPreferencesKey("loudness_boost_enabled")
         val BIT_PERFECT_DAC = booleanPreferencesKey("bit_perfect_usb_dac")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on_lyrics")
         val SLEEP_TIMER = intPreferencesKey("sleep_timer_index")
@@ -75,6 +76,7 @@ class SettingsRepository(private val context: Context) {
                 crossfadeSeconds = prefs[Keys.CROSSFADE_SECONDS] ?: 4.5f,
                 gaplessEnabled = prefs[Keys.GAPLESS_ENABLED] ?: true,
                 loudnessNormalization = prefs[Keys.LOUDNESS_NORM] ?: true,
+                loudnessBoostEnabled = prefs[Keys.LOUDNESS_BOOST] ?: true,
                 bitPerfectUsbDac = prefs[Keys.BIT_PERFECT_DAC] ?: true,
                 keepScreenOnLyrics = prefs[Keys.KEEP_SCREEN_ON] ?: true,
                 sleepTimerIndex = prefs[Keys.SLEEP_TIMER] ?: 0,
@@ -100,6 +102,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCrossfadeSeconds(seconds: Float) = update(Keys.CROSSFADE_SECONDS, seconds)
     suspend fun setGaplessEnabled(enabled: Boolean) = update(Keys.GAPLESS_ENABLED, enabled)
     suspend fun setLoudnessNormalization(enabled: Boolean) = update(Keys.LOUDNESS_NORM, enabled)
+    suspend fun setLoudnessBoostEnabled(enabled: Boolean) = update(Keys.LOUDNESS_BOOST, enabled)
     suspend fun setBitPerfectUsbDac(enabled: Boolean) = update(Keys.BIT_PERFECT_DAC, enabled)
     suspend fun setKeepScreenOnLyrics(enabled: Boolean) = update(Keys.KEEP_SCREEN_ON, enabled)
     suspend fun setSleepTimerIndex(index: Int) = update(Keys.SLEEP_TIMER, index)

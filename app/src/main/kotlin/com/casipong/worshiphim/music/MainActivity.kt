@@ -43,10 +43,6 @@ class MainActivity : ComponentActivity() {
                 ThemeModeOption.SYSTEM_AUTO -> systemDark
             }
 
-            LaunchedEffect(Unit) {
-                appContainer.musicRepository.refreshOnlineCatalog()
-            }
-
             LaunchedEffect(isDarkTheme) {
                 val barStyle = if (isDarkTheme) {
                     SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)

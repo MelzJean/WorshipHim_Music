@@ -146,18 +146,7 @@ fun ExploreScreen(
                 }
             }
 
-            if (exploreState.liveStations.isNotEmpty()) {
-                item(key = "explore-live-radio") {
-                    WorshipCarouselSection(
-                        title = "24/7 Live Christian Radio",
-                        tracks = exploreState.liveStations,
-                        onSeeAllClick = { exploreViewModel?.refreshStations() },
-                        onTrackClick = { track -> exploreViewModel?.playTrack(track) }
-                    )
-                }
-            }
-
-            if (exploreState.errorMessage != null && exploreState.liveStations.isEmpty()) {
+            if (exploreState.errorMessage != null) {
                 item(key = "explore-retry") {
                     Text(
                         text = "${exploreState.errorMessage} • Tap to retry",

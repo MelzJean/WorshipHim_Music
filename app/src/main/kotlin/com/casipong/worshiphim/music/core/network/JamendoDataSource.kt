@@ -1,6 +1,5 @@
 package com.casipong.worshiphim.music.core.network
 
-import android.net.Uri
 import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.audio.ActiveNetworkType
 import com.casipong.worshiphim.music.core.audio.NetworkQualityResolver
@@ -17,6 +16,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 private data class JamendoResponseDto(val results: List<JamendoTrackDto> = emptyList())
+
 @Serializable
 private data class JamendoTrackDto(
     val id: String = "",
@@ -29,16 +29,6 @@ private data class JamendoTrackDto(
     @SerialName("audiodownload") val audioDownload: String = "",
     val duration: Int = 0
 )
-@Serializable
-private data class ArchiveSearchDto(val response: ArchiveResponseBodyDto = ArchiveResponseBodyDto())
-@Serializable
-private data class ArchiveResponseBodyDto(val docs: List<ArchiveDocDto> = emptyList())
-@Serializable
-private data class ArchiveDocDto(val identifier: String = "", val title: String = "", val creator: String = "")
-@Serializable
-private data class ArchiveMetadataDto(val files: List<ArchiveFileDto> = emptyList())
-@Serializable
-private data class ArchiveFileDto(val name: String = "", val format: String = "")
 
 class JamendoDataSource(
     private val client: HttpClient,
@@ -47,11 +37,8 @@ class JamendoDataSource(
 ) {
     suspend fun fetchChristianTracks(tags: String = "christian+gospel", limit: Int = 30): List<WorshipTrack> =
         withContext(Dispatchers.IO) {
-            if (clientId.isNotBlank()) {
-                val jamendo = queryJamendo(tags, limit)
-                if (jamendo.isNotEmpty()) return@withContext jamendo
-            }
-            queryInternetArchiveFallback(limit)
+            if (clientId.isBlank()) return@withContext emptyList()
+            queryJamendo(tags, limit)
         }
 
     private suspend fun queryJamendo(tags: String, limit: Int): List<WorshipTrack> {
@@ -89,53 +76,5 @@ class JamendoDataSource(
                 isLiveRadio = false
             )
         }
-    }
-
-    private suspend fun queryInternetArchiveFallback(limit: Int): List<WorshipTrack> {
-        val response = runCatching {
-            client.get("https://archive.org/advancedsearch.php") {
-                parameter(
-                    "q",
-                    "(subject:(worship OR \"contemporary christian\" OR hymns OR \"gospel music\") AND mediatype:(audio) AND format:(MP3 OR VBR+MP3) AND -subject:(sermon OR podcast OR biblecast))"
-                )
-                parameter("output", "json")
-                parameter("rows", limit)
-                parameter("fl[]", "identifier")
-                parameter("fl[]", "title")
-                parameter("fl[]", "creator")
-            }.body<ArchiveSearchDto>()
-        }.getOrNull() ?: return emptyList()
-
-        return response.response.docs.mapNotNull { doc ->
-            val id = doc.identifier.trim().ifBlank { return@mapNotNull null }
-            val title = HtmlEntityDecoder.decode(doc.title).trim().ifBlank { return@mapNotNull null }
-            val artist = HtmlEntityDecoder.decode(doc.creator).trim().ifBlank { "Public Domain Hymn" }
-            val stream = resolveArchiveMp3Url(id) ?: return@mapNotNull null
-            WorshipTrack(
-                id = "archive-$id",
-                title = title,
-                artist = artist,
-                subtitle = "$artist • Hymns & Gospel",
-                artworkUrl = "https://archive.org/services/img/$id",
-                genre = if ("hymn" in title.lowercase()) HomeGenre.HYMNS else HomeGenre.GOSPEL_CHOIR,
-                accentHue = 0xFFB45309,
-                streamUrl = stream,
-                lowBitrateUrl = stream,
-                bitrateKbps = 192,
-                durationMs = 0L,
-                isLiveRadio = false
-            )
-        }
-    }
-
-    private suspend fun resolveArchiveMp3Url(identifier: String): String? {
-        val meta = runCatching {
-            client.get("https://archive.org/metadata/$identifier").body<ArchiveMetadataDto>()
-        }.getOrNull() ?: return null
-        val mp3 = meta.files.firstOrNull { it.format.equals("VBR MP3", true) && it.name.endsWith(".mp3", true) }
-            ?: meta.files.firstOrNull { it.format.equals("MP3", true) && it.name.endsWith(".mp3", true) }
-            ?: return null
-        val encoded = Uri.encode(mp3.name, "/")
-        return "https://archive.org/download/$identifier/$encoded"
     }
 }

@@ -60,14 +60,14 @@ fun SplashScreen(
     )
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "splashProgress"
     )
 
     LaunchedEffect(Unit) {
         visible = true
         targetProgress = 1f
-        delay(2_100L)
+        delay(480L)
         onEnterSanctuary()
     }
 

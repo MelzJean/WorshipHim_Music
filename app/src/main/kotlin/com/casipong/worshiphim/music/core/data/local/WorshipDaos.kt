@@ -73,3 +73,15 @@ interface PlaylistDao {
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: String)
 }
+
+@Dao
+interface PlaybackHistoryDao {
+    @Query("SELECT * FROM playback_history WHERE monthKey = :monthKey ORDER BY playCount DESC, totalListenedMs DESC")
+    fun observeByMonth(monthKey: String): Flow<List<PlaybackHistoryEntity>>
+
+    @Query("SELECT * FROM playback_history WHERE trackId = :trackId AND monthKey = :monthKey LIMIT 1")
+    suspend fun get(trackId: String, monthKey: String): PlaybackHistoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: PlaybackHistoryEntity)
+}

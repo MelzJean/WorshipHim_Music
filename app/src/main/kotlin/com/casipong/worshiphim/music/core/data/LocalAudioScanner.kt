@@ -18,6 +18,7 @@ class LocalAudioScanner(private val context: Context) {
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 10000"
@@ -35,12 +36,14 @@ class LocalAudioScanner(private val context: Context) {
                 val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                 val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                val albumNameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
 
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
                     val title = cursor.getString(titleCol)?.takeIf { it.isNotBlank() } ?: continue
                     val artist = cursor.getString(artistCol)?.takeIf { it != "<unknown>" } ?: "Local Worship"
+                    val albumName = cursor.getString(albumNameCol)?.takeIf { it != "<unknown>" && it.isNotBlank() } ?: "Local Device"
                     val albumId = cursor.getLong(albumCol)
                     val durationMs = cursor.getLong(durCol)
 
@@ -57,7 +60,7 @@ class LocalAudioScanner(private val context: Context) {
                         id = "local-$id",
                         title = title,
                         artist = artist,
-                        subtitle = "$artist • Local Device",
+                        subtitle = "$artist • $albumName",
                         artworkUrl = albumArtUri.toString(),
                         genre = HomeGenre.FOR_YOU,
                         accentHue = 0xFF4F46E5,

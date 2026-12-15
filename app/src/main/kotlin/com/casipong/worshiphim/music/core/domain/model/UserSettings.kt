@@ -17,6 +17,7 @@ data class UserSettings(
     val crossfadeSeconds: Float = 4.5f,
     val gaplessEnabled: Boolean = true,
     val loudnessNormalization: Boolean = true,
+    val loudnessBoostEnabled: Boolean = true,
     val bitPerfectUsbDac: Boolean = true,
     val keepScreenOnLyrics: Boolean = true,
     val sleepTimerIndex: Int = 0,

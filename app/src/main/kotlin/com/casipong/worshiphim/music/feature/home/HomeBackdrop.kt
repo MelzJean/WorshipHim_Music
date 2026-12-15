@@ -6,15 +6,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.AccentGold
@@ -69,54 +79,120 @@ fun HomeFeedBody(
     feed: HomeFeedContent,
     activeTrackId: String,
     isPlaying: Boolean,
+    isLoadingMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
     onSelectTrack: (WorshipTrack) -> Unit,
     onSeeTrending: () -> Unit,
     onSeeHymns: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hasContent = feed.spotlight != null ||
+        feed.quickPicks.isNotEmpty() ||
+        feed.trending.isNotEmpty() ||
+        feed.devotionalHymns.isNotEmpty() ||
+        feed.extraShelves.isNotEmpty()
+
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(listState, hasContent) {
+        if (!hasContent) return@LaunchedEffect
+        snapshotFlow {
+            val layoutInfo = listState.layoutInfo
+            val total = layoutInfo.totalItemsCount
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total > 0 && lastVisible >= total - 3
+        }
+            .distinctUntilChanged()
+            .collect { nearBottom ->
+                if (nearBottom) onLoadMore()
+            }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 16.dp, bottom = 180.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp)
     ) {
-        item(key = "hero-spotlight") {
-            HeroSpotlightSection(
-                track = feed.spotlight,
-                isPlayingCurrent = isPlaying && activeTrackId == feed.spotlight.id,
-                onPlayClick = onSelectTrack
-            )
+        if (!hasContent) {
+            item(key = "home-loading") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 96.dp, start = 24.dp, end = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = "Loading worship music...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
-        item(key = "quick-picks") {
-            QuickWorshipPicksSection(
-                tracks = feed.quickPicks,
-                onTrackClick = onSelectTrack
-            )
+        feed.spotlight?.let { spotlight ->
+            item(key = "hero-spotlight") {
+                HeroSpotlightSection(
+                    track = spotlight,
+                    isPlayingCurrent = isPlaying && activeTrackId == spotlight.id,
+                    onPlayClick = onSelectTrack
+                )
+            }
         }
-        if (feed.liveRadio.isNotEmpty()) {
-            item(key = "live-worship-radio") {
+        if (feed.quickPicks.isNotEmpty()) {
+            item(key = "quick-picks") {
+                QuickWorshipPicksSection(
+                    tracks = feed.quickPicks,
+                    onTrackClick = onSelectTrack
+                )
+            }
+        }
+
+        if (feed.trending.isNotEmpty()) {
+            item(key = "trending-ccm") {
                 WorshipCarouselSection(
-                    title = "24/7 Live Worship Radio",
-                    tracks = feed.liveRadio,
+                    title = "Trending CCM & Gospel",
+                    tracks = feed.trending,
                     onSeeAllClick = onSeeTrending,
                     onTrackClick = onSelectTrack
                 )
             }
         }
-        item(key = "trending-ccm") {
+        if (feed.devotionalHymns.isNotEmpty()) {
+            item(key = "devotional-hymns") {
+                WorshipCarouselSection(
+                    title = "Hymns & Acoustic Devotion",
+                    tracks = feed.devotionalHymns,
+                    onSeeAllClick = onSeeHymns,
+                    onTrackClick = onSelectTrack
+                )
+            }
+        }
+        items(items = feed.extraShelves, key = { it.id }) { shelf ->
             WorshipCarouselSection(
-                title = "Trending CCM & Gospel",
-                tracks = feed.trending,
+                title = shelf.title,
+                tracks = shelf.tracks,
                 onSeeAllClick = onSeeTrending,
                 onTrackClick = onSelectTrack
             )
         }
-        item(key = "devotional-hymns") {
-            WorshipCarouselSection(
-                title = "Hymns & Acoustic Devotion",
-                tracks = feed.devotionalHymns,
-                onSeeAllClick = onSeeHymns,
-                onTrackClick = onSelectTrack
-            )
+        if (isLoadingMore) {
+            item(key = "home-loading-more") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
         }
     }
 }

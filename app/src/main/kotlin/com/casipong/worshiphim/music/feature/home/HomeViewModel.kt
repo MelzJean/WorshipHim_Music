@@ -11,13 +11,15 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val selectedGenre: HomeGenre = HomeGenre.FOR_YOU,
-    val feed: HomeFeedContent = HomeCatalogData.feedForGenre(HomeGenre.FOR_YOU),
-    val isLoading: Boolean = false,
+    val feed: HomeFeedContent = HomeFeedContent(HomeCatalogData.spotlightTrack, emptyList(), emptyList(), emptyList(), emptyList()),
+    val isLoading: Boolean = true,
+    val isLoadingMore: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -26,11 +28,42 @@ class HomeViewModel(
     private val audioController: WorshipAudioController
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeUiState())
+    private val _uiState = MutableStateFlow(
+        HomeUiState(
+            feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU),
+            isLoading = catalogRepository.isRefreshing.value,
+            isLoadingMore = catalogRepository.isLoadingMore.value
+        )
+    )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     init {
-        refresh()
+        val dataFlow = combine(
+            catalogRepository.onlineTracks,
+            catalogRepository.localTracks,
+            catalogRepository.extraShelves
+        ) { _, _, _ -> Unit }
+
+        val statusFlow = combine(
+            catalogRepository.isRefreshing,
+            catalogRepository.isLoadingMore
+        ) { refreshing, loadingMore -> refreshing to loadingMore }
+
+        viewModelScope.launch {
+            combine(dataFlow, statusFlow) { _, status -> status }
+                .collect { (refreshing, loadingMore) ->
+                    val genre = _uiState.value.selectedGenre
+                    val feed = catalogRepository.getHomeFeed(genre)
+                    _uiState.update {
+                        it.copy(feed = feed, isLoading = refreshing, isLoadingMore = loadingMore)
+                    }
+                }
+        }
+        val current = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)
+        val hasAnyData = current.spotlight != null || current.quickPicks.isNotEmpty()
+        if (!hasAnyData && !catalogRepository.isRefreshing.value) {
+            refresh()
+        }
     }
 
     fun selectGenre(genre: HomeGenre) {
@@ -41,32 +74,27 @@ class HomeViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            runCatching { catalogRepository.refreshCatalog() }
-                .onSuccess {
-                    val genre = _uiState.value.selectedGenre
-                    _uiState.update {
-                        it.copy(
-                            feed = catalogRepository.getHomeFeed(genre),
-                            isLoading = false,
-                            errorMessage = null
-                        )
-                    }
-                }
+            _uiState.update { it.copy(errorMessage = null) }
+            runCatching { catalogRepository.refreshCatalog(_uiState.value.selectedGenre) }
                 .onFailure { err ->
                     _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = err.message ?: "Unable to load online worship streams"
-                        )
+                        it.copy(errorMessage = err.message ?: "Unable to load online worship streams")
                     }
                 }
         }
     }
 
+    fun loadMoreShelves() {
+        viewModelScope.launch {
+            runCatching { catalogRepository.loadMoreHomeShelves(batchSize = 3) }
+        }
+    }
+
     fun playTrack(track: WorshipTrack) {
         val feed = _uiState.value.feed
-        val queue = (listOf(feed.spotlight) + feed.quickPicks + feed.trending + feed.liveRadio + feed.devotionalHymns)
+        val spotlightList = feed.spotlight?.let { listOf(it) } ?: emptyList()
+        val shelfTracks = feed.extraShelves.flatMap { it.tracks }
+        val queue = (spotlightList + feed.quickPicks + feed.trending + feed.devotionalHymns + shelfTracks)
             .distinctBy { it.id }
         audioController.playTrack(track, queue)
     }

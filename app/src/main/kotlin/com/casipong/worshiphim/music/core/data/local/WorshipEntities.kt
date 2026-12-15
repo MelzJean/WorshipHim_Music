@@ -113,3 +113,15 @@ data class PlaylistWithTracks(
     )
     val tracks: List<SavedTrackEntity>
 )
+
+@Entity(tableName = "playback_history", primaryKeys = ["trackId", "monthKey"])
+data class PlaybackHistoryEntity(
+    val trackId: String,
+    val monthKey: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String,
+    val playCount: Int = 0,
+    val totalListenedMs: Long = 0L,
+    val lastPlayedAt: Long = 0L
+)

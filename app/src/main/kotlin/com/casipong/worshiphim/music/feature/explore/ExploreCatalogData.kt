@@ -60,15 +60,15 @@ object ExploreCatalogData {
             accentHue = 0xFF7C5CFF
         ),
         WorshipMinistry(
-            id = "min-maverick",
-            name = "Maverick City",
+            id = "min-musikatha",
+            name = "Musikatha",
             avatarUrl = "https://lh3.googleusercontent.com/aida/ALJJyrDpgsnkftUP96OXF9fosOmTLdZL1eX_xUZqOgFTGhbX9cxStl0Pjve7fecL1SA_IF94GOBdzm4y7N5RSzPl7tuFI9jRf5Jgz7Etkq6Hq1ZJ4q0zOKHckPBqaFKOlrVhGOKATZZ_Gw6qDp3kpRLvoUwcVumkEiZF2sDDAP9m22cNkN6sf-z6hhJUGDuAwK0beRgRL95YdxTqacbX98akVaf6f0gxIWw6gPTaeZJICOhYvq0QX_lWnxii1EvX",
             useSecondaryRing = true,
             accentHue = 0xFFFABC45
         ),
         WorshipMinistry(
-            id = "min-maranatha",
-            name = "Maranatha!",
+            id = "min-faithmusic",
+            name = "Faithmusic Manila",
             avatarUrl = "https://lh3.googleusercontent.com/aida/ALJJyrDHl55XsiqSwbGgqFFCeUcrYJ7C7C5cMt3vETFFbevBEPxdclulIkCH-irTXntoCtitnoehvoC5GNnbs6LaSDnY_E7YFyn3wZYOT2irTJqm-i9oO6LHOhygO6pQo8-CeVkhIMj33pXAkdhdjHWwH7ARVEKywRmr24dxRBIXIFDprtaC19hbSRYmRkA7cFsanMcxXuM_6nxFpzgRH6hCNPTqYMgNYoXSUykiDkz3n24GMqVCboh1eXhphjWLMQ",
             useSecondaryRing = false,
             accentHue = 0xFF4F46E5

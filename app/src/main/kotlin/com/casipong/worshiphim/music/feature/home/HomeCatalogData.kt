@@ -32,37 +32,37 @@ object HomeCatalogData {
 
     val quickPicks: List<WorshipTrack> = listOf(
         WorshipTrack(
-            id = "qp-way-maker",
-            title = "Way Maker",
-            artist = "Sinach",
-            subtitle = "Sinach • Anthems",
+            id = "qp-awit-pagsamba",
+            title = "Awit Ng Pagsamba",
+            artist = "Musikatha",
+            subtitle = "Musikatha • Anthems",
             artworkUrl = ART_TAPAT_KA,
             genre = HomeGenre.ANTHEMS,
             accentHue = 0xFF7C5CFF
         ),
         WorshipTrack(
-            id = "qp-oceans",
-            title = "Oceans (Live)",
-            artist = "Hillsong UNITED",
-            subtitle = "Hillsong UNITED • Soaking",
+            id = "qp-walang-hanggang",
+            title = "Walang Hanggang Sasambahin",
+            artist = "Faithmusic Manila",
+            subtitle = "Faithmusic Manila • Soaking",
             artworkUrl = ART_SEOUL_CCM,
             genre = HomeGenre.SOAKING,
             accentHue = 0xFF4F46E5
         ),
         WorshipTrack(
-            id = "qp-goodness",
-            title = "Goodness of God",
-            artist = "Bethel Music",
-            subtitle = "Bethel Music • Contemporary",
+            id = "qp-salamat",
+            title = "Salamat Salamat",
+            artist = "Malayang Pilipino Music",
+            subtitle = "Malayang Pilipino Music • Contemporary",
             artworkUrl = ART_GRACIA,
             genre = HomeGenre.CONTEMPORARY,
             accentHue = 0xFFFABC45
         ),
         WorshipTrack(
-            id = "qp-be-thou",
-            title = "Be Thou My Vision",
-            artist = "Audrey Assad",
-            subtitle = "Audrey Assad • Hymns",
+            id = "qp-dakilang",
+            title = "Dakilang Katapatan",
+            artist = "Papuri Singers",
+            subtitle = "Papuri Singers • Hymns",
             artworkUrl = ART_HYMN_ACOUSTIC,
             genre = HomeGenre.HYMNS,
             accentHue = 0xFFB45309
@@ -71,28 +71,28 @@ object HomeCatalogData {
 
     val trendingTracks: List<WorshipTrack> = listOf(
         WorshipTrack(
-            id = "tr-living-hope",
-            title = "Living Hope",
-            artist = "Phil Wickham",
-            subtitle = "Phil Wickham • Contemporary",
+            id = "tr-ikaw-lamang",
+            title = "Ikaw Lamang",
+            artist = "Rommel Guevara",
+            subtitle = "Rommel Guevara • Contemporary",
             artworkUrl = ART_TAPAT_KA,
             genre = HomeGenre.CONTEMPORARY,
             accentHue = 0xFF7C5CFF
         ),
         WorshipTrack(
-            id = "tr-promises",
-            title = "Promises",
-            artist = "Maverick City Music",
-            subtitle = "Maverick City Music • Gospel & Choir",
+            id = "tr-wala-kang",
+            title = "Wala Kang Katulad",
+            artist = "Musikatha",
+            subtitle = "Musikatha • Gospel & Choir",
             artworkUrl = ART_GRACIA,
             genre = HomeGenre.GOSPEL_CHOIR,
             accentHue = 0xFFFABC45
         ),
         WorshipTrack(
-            id = "tr-beautiful-name",
-            title = "What A Beautiful Name",
-            artist = "Hillsong Worship",
-            subtitle = "Hillsong Worship • Anthems",
+            id = "tr-dakilang-gawa",
+            title = "Dakilang Gawa",
+            artist = "Faithmusic Manila",
+            subtitle = "Faithmusic Manila • Anthems",
             artworkUrl = ART_SEOUL_CCM,
             genre = HomeGenre.ANTHEMS,
             accentHue = 0xFF4F46E5
@@ -101,28 +101,28 @@ object HomeCatalogData {
 
     val devotionalHymns: List<WorshipTrack> = listOf(
         WorshipTrack(
-            id = "hy-it-is-well",
-            title = "It Is Well",
-            artist = "Norton Hall Band",
-            subtitle = "Norton Hall Band • Hymns",
+            id = "hy-pusong-dalisay",
+            title = "Pusong Dalisay",
+            artist = "Malayang Pilipino",
+            subtitle = "Malayang Pilipino • Hymns",
             artworkUrl = ART_HYMN_ACOUSTIC,
             genre = HomeGenre.HYMNS,
             accentHue = 0xFFB45309
         ),
         WorshipTrack(
-            id = "hy-holy-spirit",
-            title = "Holy Spirit (Acoustic)",
-            artist = "Bryan & Katie Torwalt",
-            subtitle = "Bryan & Katie Torwalt • Acoustic",
+            id = "hy-sambahin-ka",
+            title = "Sambahin Ka O Yahweh",
+            artist = "Musikatha",
+            subtitle = "Musikatha • Acoustic",
             artworkUrl = ART_LOUVOR_BRASIL,
             genre = HomeGenre.ACOUSTIC,
             accentHue = 0xFF7C3AED
         ),
         WorshipTrack(
-            id = "hy-great-is-thy",
-            title = "Great Is Thy Faithfulness",
-            artist = "Maranatha! Singers",
-            subtitle = "Maranatha! Singers • Hymns",
+            id = "hy-banal",
+            title = "Banal Mong Pangalan",
+            artist = "Papuri Singers",
+            subtitle = "Papuri Singers • Hymns",
             artworkUrl = ART_CATHEDRAL_CHOIR,
             genre = HomeGenre.HYMNS,
             accentHue = 0xFFFABC45

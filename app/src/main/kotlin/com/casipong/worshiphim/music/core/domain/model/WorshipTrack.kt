@@ -3,8 +3,8 @@ package com.casipong.worshiphim.music.core.domain.model
 enum class HomeGenre(val label: String) {
     FOR_YOU("For You"),
     CONTEMPORARY("Contemporary"),
-    GOSPEL_CHOIR("Gospel & Choir"),
-    ANTHEMS("Anthems"),
+    GOSPEL_CHOIR("Tagalog Worship"),
+    ANTHEMS("Praise & Worship"),
     HYMNS("Hymns"),
     ACOUSTIC("Acoustic"),
     SOAKING("Soaking")
@@ -32,10 +32,17 @@ data class WorshipTrack(
     val isLocal: Boolean = false
 )
 
+data class WorshipShelf(
+    val id: String,
+    val title: String,
+    val genre: HomeGenre,
+    val tracks: List<WorshipTrack>
+)
+
 data class HomeFeedContent(
-    val spotlight: WorshipTrack,
+    val spotlight: WorshipTrack?,
     val quickPicks: List<WorshipTrack>,
     val trending: List<WorshipTrack>,
     val devotionalHymns: List<WorshipTrack>,
-    val liveRadio: List<WorshipTrack> = emptyList()
+    val extraShelves: List<WorshipShelf> = emptyList()
 )

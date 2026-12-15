@@ -1,22 +1,14 @@
-package com.casipong.worshiphim.music.feature.library
+﻿package com.casipong.worshiphim.music.feature.library
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,16 +18,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.LibraryCollectionItem
 import com.casipong.worshiphim.music.core.domain.model.LibraryFilter
-import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun LibraryScreen(
@@ -49,21 +40,18 @@ fun LibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val appContainer = remember(context) {
-        (context.applicationContext as? WorshipHimApplication)?.container
-    }
+    val appContainer = remember(context) { (context.applicationContext as? WorshipHimApplication)?.container }
     val libraryViewModel: LibraryViewModel? = if (appContainer != null) {
         viewModel(
             factory = LibraryViewModel.factory(
                 savedTrackDao = appContainer.database.savedTrackDao(),
                 playlistDao = appContainer.database.playlistDao(),
+                playbackHistoryDao = appContainer.database.playbackHistoryDao(),
                 downloadManager = appContainer.downloadManager,
                 audioController = appContainer.audioController
             )
         )
-    } else {
-        null
-    }
+    } else null
     val libraryState = libraryViewModel?.uiState?.collectAsState()?.value ?: LibraryUiState()
 
     var selectedFilter by rememberSaveable { mutableStateOf(LibraryFilter.ALL) }
@@ -83,19 +71,15 @@ fun LibraryScreen(
         }
     }
     val filteredPlaylists = remember(selectedFilter, customPlaylistItems) {
-        val combined = customPlaylistItems + LibraryCatalogData.savedPlaylists
         when (selectedFilter) {
-            LibraryFilter.ALL -> combined
-            LibraryFilter.DOWNLOADED -> combined.filter { it.isDownloaded }
-            else -> combined.filter { it.filterCategory == selectedFilter }
+            LibraryFilter.ALL -> customPlaylistItems
+            LibraryFilter.DOWNLOADED -> customPlaylistItems.filter { it.isDownloaded }
+            else -> customPlaylistItems.filter { it.filterCategory == selectedFilter }
         }
     }
 
     if (showNewPlaylistDialog) {
-        NewPlaylistDialog(
-            onDismiss = { showNewPlaylistDialog = false },
-            onCreate = { name, desc -> libraryViewModel?.createPlaylist(name, desc) }
-        )
+        NewPlaylistDialog(onDismiss = { showNewPlaylistDialog = false }, onCreate = { name, desc -> libraryViewModel?.createPlaylist(name, desc) })
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -113,9 +97,19 @@ fun LibraryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item(key = "library-summary") {
-                LibrarySummaryRow(onLikedClick = onOpenRecap, onOfflineClick = onOpenLocalAudio)
+                LibrarySummaryRow(
+                    likedCount = libraryState.likedTracks.size,
+                    offlineCount = libraryState.offlineDownloads.size,
+                    offlineBytes = libraryState.totalDownloadedBytes,
+                    onLikedClick = onOpenRecap,
+                    onOfflineClick = onOpenLocalAudio
+                )
                 Spacer(modifier = Modifier.height(10.dp))
-                LibraryQuickAccessRow(onRecapClick = onOpenRecap, onTeamLineUpClick = onOpenTeamLineUp)
+                LibraryQuickAccessRow(
+                    recapSubtitle = formatRecapSummary(libraryState.monthlyListenedMs),
+                    onRecapClick = onOpenRecap,
+                    onTeamLineUpClick = onOpenTeamLineUp
+                )
                 Spacer(modifier = Modifier.height(18.dp))
             }
             libraryPlaylistsSection(
@@ -133,3 +127,12 @@ fun LibraryScreen(
     }
 }
 
+private fun formatRecapSummary(monthlyListenedMs: Long): String {
+    val cal = Calendar.getInstance()
+    val month = cal.getDisplayName(Calendar.MONTH, Calendar.SHORT, Locale.getDefault()) ?: ""
+    if (monthlyListenedMs <= 0L) return "No listening yet • $month"
+    val totalMin = monthlyListenedMs / 60_000L
+    val h = totalMin / 60
+    val m = totalMin % 60
+    return if (h > 0) "${h}h ${m}m • $month" else "${m}m • $month"
+}

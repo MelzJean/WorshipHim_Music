@@ -21,6 +21,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.domain.model.QueueEntry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.library.LibraryCatalogData
@@ -45,8 +49,28 @@ fun QueueScreen(
     backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    var queueItems by remember { mutableStateOf(LibraryCatalogData.defaultQueue) }
-    var isShuffled by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val appContainer = remember(context) {
+        (context.applicationContext as? WorshipHimApplication)?.container
+    }
+    val liveQueue by appContainer?.audioController?.queue?.collectAsState()
+        ?: remember { mutableStateOf(emptyList()) }
+    val isShuffled by appContainer?.audioController?.shuffleEnabled?.collectAsState()
+        ?: remember { mutableStateOf(false) }
+
+    val queueItems = remember(liveQueue, currentTrack.id) {
+        val upcoming = liveQueue.filter { it.id != currentTrack.id }
+        if (upcoming.isNotEmpty()) {
+            upcoming.map { track ->
+                QueueEntry(
+                    track = track,
+                    durationLabel = if (track.isLiveRadio) "LIVE" else formatQueueDuration(track.durationMs)
+                )
+            }
+        } else {
+            LibraryCatalogData.defaultQueue
+        }
+    }
 
     BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
@@ -60,10 +84,7 @@ fun QueueScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             QueueTopHeader(
                 isShuffled = isShuffled,
-                onShuffleClick = {
-                    isShuffled = !isShuffled
-                    queueItems = if (isShuffled) queueItems.shuffled() else LibraryCatalogData.defaultQueue
-                },
+                onShuffleClick = { appContainer?.audioController?.toggleShuffle() },
                 onDismiss = onDismiss
             )
 
@@ -202,4 +223,10 @@ private fun QueueTopHeader(
             color = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.30f else 0.50f)
         )
     }
+}
+
+private fun formatQueueDuration(ms: Long): String {
+    if (ms <= 0L) return "--:--"
+    val totalSec = ms / 1000L
+    return "%d:%02d".format(totalSec / 60L, totalSec % 60L)
 }

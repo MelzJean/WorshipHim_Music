@@ -83,8 +83,10 @@ fun HomeScreen(
 
                     HomeFeedBody(
                         feed = playback.feed,
-                        activeTrackId = playback.displayTrack.id,
+                        activeTrackId = playback.displayTrack?.id ?: "",
                         isPlaying = playback.displayPlaying,
+                        isLoadingMore = playback.isLoadingMore,
+                        onLoadMore = playback.onLoadMore,
                         onSelectTrack = playback.onSelectTrack,
                         onSeeTrending = { selectedTab = BottomNavTab.EXPLORE },
                         onSeeHymns = { selectedTab = BottomNavTab.LIBRARY }
@@ -129,7 +131,7 @@ fun HomeScreen(
             isNowPlayingOpen = isNowPlayingOpen,
             selectedMinistry = selectedMinistry,
             selectedPlaylist = selectedPlaylist,
-            activeTrackId = playback.displayTrack.id,
+            activeTrackId = playback.displayTrack?.id ?: "",
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
             onSelectTrack = playback.onSelectTrack,
@@ -156,36 +158,39 @@ fun HomeScreen(
         com.casipong.worshiphim.music.feature.player.PlaybackErrorBanner(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp)
         )
-        FloatingBottomChrome(
-            currentTrack = playback.displayTrack,
-            isPlaying = playback.displayPlaying,
-            progress = playback.displayProgress,
-            selectedTab = selectedTab,
-            onTogglePlay = playback.onTogglePlay,
-            onMiniPlayerClick = { isNowPlayingOpen = true },
-            onTabSelected = {
-                isSearchOpen = false
-                isSettingsOpen = false
-                isLocalAudioOpen = false
-                isCreatePlaylistOpen = false
-                isRecapOpen = false
-                isTeamLineUpOpen = false
-                isUpdatesOpen = false
-                isConnectionStatusOpen = false
-                selectedMinistry = null
-                selectedPlaylist = null
-                selectedTab = it
-            },
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (playback.displayTrack != null) {
+            FloatingBottomChrome(
+                currentTrack = playback.displayTrack,
+                isPlaying = playback.displayPlaying,
+                progress = playback.displayProgress,
+                selectedTab = selectedTab,
+                onTogglePlay = playback.onTogglePlay,
+                onMiniPlayerClick = { isNowPlayingOpen = true },
+                onTabSelected = {
+                    isSearchOpen = false
+                    isSettingsOpen = false
+                    isLocalAudioOpen = false
+                    isCreatePlaylistOpen = false
+                    isRecapOpen = false
+                    isTeamLineUpOpen = false
+                    isUpdatesOpen = false
+                    isConnectionStatusOpen = false
+                    selectedMinistry = null
+                    selectedPlaylist = null
+                    selectedTab = it
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
 
         AnimatedVisibility(
-            visible = isNowPlayingOpen,
+            visible = isNowPlayingOpen && playback.displayTrack != null,
             enter = slideInVertically(initialOffsetY = { it }),
             exit = slideOutVertically(targetOffsetY = { it })
         ) {
+            val track = playback.displayTrack ?: return@AnimatedVisibility
             NowPlayingScreen(
-                track = playback.displayTrack,
+                track = track,
                 isPlaying = playback.displayPlaying,
                 progress = playback.displayProgress,
                 onProgressChange = playback.onSeekFraction,

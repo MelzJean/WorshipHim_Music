@@ -2,12 +2,18 @@ package com.casipong.worshiphim.music
 
 import android.app.Application
 import android.content.Context
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.crossfade
 import com.casipong.worshiphim.music.core.audio.NetworkQualityResolver
 import com.casipong.worshiphim.music.core.audio.WorshipAudioController
 import com.casipong.worshiphim.music.core.audio.WorshipEqualizerController
 import com.casipong.worshiphim.music.core.data.LocalAudioScanner
 import com.casipong.worshiphim.music.core.data.WorshipCatalogRepository
 import com.casipong.worshiphim.music.core.data.WorshipMusicRepository
+import com.casipong.worshiphim.music.core.data.WorshipPreferenceStore
 import com.casipong.worshiphim.music.core.data.download.WorshipDownloadManager
 import com.casipong.worshiphim.music.core.data.local.WorshipDatabase
 import com.casipong.worshiphim.music.core.datastore.SettingsRepository
@@ -15,6 +21,11 @@ import com.casipong.worshiphim.music.core.network.JamendoDataSource
 import com.casipong.worshiphim.music.core.network.LrcLibDataSource
 import com.casipong.worshiphim.music.core.network.RadioBrowserDataSource
 import com.casipong.worshiphim.music.core.network.WorshipHttpClient
+import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -26,14 +37,16 @@ class AppContainer(context: Context) {
 
     val radioBrowserDataSource by lazy { RadioBrowserDataSource(httpClient) }
     val jamendoDataSource by lazy { JamendoDataSource(httpClient, networkQualityResolver) }
+    val worshipStreamDataSource by lazy { WorshipStreamDataSource() }
     val lrcLibDataSource by lazy { LrcLibDataSource(httpClient) }
     val localAudioScanner by lazy { LocalAudioScanner(appContext) }
+    val preferenceStore by lazy { WorshipPreferenceStore(appContext) }
 
     val catalogRepository by lazy {
         WorshipCatalogRepository(
-            radioBrowser = radioBrowserDataSource,
-            jamendo = jamendoDataSource,
-            localScanner = localAudioScanner
+            streamDataSource = worshipStreamDataSource,
+            localScanner = localAudioScanner,
+            preferenceStore = preferenceStore
         )
     }
 
@@ -66,17 +79,34 @@ class AppContainer(context: Context) {
             settingsRepository = settingsRepository,
             qualityResolver = networkQualityResolver,
             savedTrackDao = database.savedTrackDao(),
-            downloadManager = downloadManager
+            playbackHistoryDao = database.playbackHistoryDao(),
+            downloadManager = downloadManager,
+            streamDataSource = worshipStreamDataSource,
+            preferenceStore = preferenceStore
         )
     }
 }
 
-class WorshipHimApplication : Application() {
+class WorshipHimApplication : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Preload worship tracks, curated radio, and local audio in the background during splash.
+        appScope.launch {
+            runCatching { container.catalogRepository.refreshCatalog() }
+        }
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        return ImageLoader.Builder(context)
+            .components {
+                add(KtorNetworkFetcherFactory(httpClient = { container.httpClient }))
+            }
+            .crossfade(true)
+            .build()
     }
 }

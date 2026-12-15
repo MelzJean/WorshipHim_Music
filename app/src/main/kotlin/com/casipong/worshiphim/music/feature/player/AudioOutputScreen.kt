@@ -1,5 +1,12 @@
 package com.casipong.worshiphim.music.feature.player
 
+import android.content.Context
+import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +19,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.AudioOutputDevice
 import com.casipong.worshiphim.music.core.domain.model.OutputDeviceKind
@@ -31,48 +39,28 @@ fun AudioOutputScreen(
     backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val devices = remember {
-        listOf(
-            AudioOutputDevice(
-                id = "dev-usb-dac",
-                name = "Hi-Res USB-C DAC",
-                subtitle = "Bit-Perfect USB Audio • Connected",
-                activeSpec = "Bit-Perfect • 24-bit/192kHz",
-                kind = OutputDeviceKind.USB_DAC
-            ),
-            AudioOutputDevice(
-                id = "dev-sanctuary",
-                name = "Main Sanctuary Soundboard",
-                subtitle = "AirPlay 2 • Lossless Wi-Fi",
-                activeSpec = "AirPlay 2 • Lossless",
-                kind = OutputDeviceKind.SANCTUARY_SOUNDBOARD
-            ),
-            AudioOutputDevice(
-                id = "dev-sony",
-                name = "Sony WH-1000XM5",
-                subtitle = "Bluetooth LDAC • Connected",
-                activeSpec = "Bluetooth LDAC • 990 kbps",
-                kind = OutputDeviceKind.HEADPHONES
-            ),
-            AudioOutputDevice(
-                id = "dev-cast",
-                name = "Living Room Speaker",
-                subtitle = "Google Cast • Ready",
-                activeSpec = "Google Cast • 24-bit/96kHz",
-                kind = OutputDeviceKind.CAST_SPEAKER
-            ),
-            AudioOutputDevice(
-                id = "dev-phone",
-                name = "This Phone Speaker",
-                subtitle = "Dolby Atmos Spatial",
-                activeSpec = "Dolby Atmos Spatial",
-                kind = OutputDeviceKind.PHONE_SPEAKER
-            )
-        )
+    val context = LocalContext.current
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    var devices by remember { mutableStateOf(loadConnectedOutputs(audioManager)) }
+
+    DisposableEffect(audioManager) {
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                devices = loadConnectedOutputs(audioManager)
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                devices = loadConnectedOutputs(audioManager)
+            }
+        }
+        audioManager?.registerAudioDeviceCallback(callback, null)
+        onDispose { audioManager?.unregisterAudioDeviceCallback(callback) }
     }
 
-    var activeDeviceId by rememberSaveable { mutableStateOf(devices.first().id) }
-    val activeDevice = devices.firstOrNull { it.id == activeDeviceId } ?: devices.first()
+    val activeDevice = devices.firstOrNull() ?: fallbackPhoneSpeaker()
+    val otherDevices = devices.drop(1)
 
     BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
@@ -100,23 +88,144 @@ fun AudioOutputScreen(
 
                 item(key = "outputs-heading") {
                     Text(
-                        text = "Available Worship Outputs",
+                        text = if (otherDevices.isNotEmpty()) "Connected Audio Outputs" else "Switch Audio Output",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
-                items(
-                    items = devices.drop(1),
-                    key = { it.id }
-                ) { device ->
-                    OutputDeviceRow(
-                        device = device,
-                        isActive = device.id == activeDeviceId,
-                        onClick = { activeDeviceId = device.id }
-                    )
+                if (otherDevices.isEmpty()) {
+                    item(key = "system-switcher") {
+                        OutputDeviceRow(
+                            device = AudioOutputDevice(
+                                id = "system-output-switcher",
+                                name = "Pair or Switch Output",
+                                subtitle = "Open Bluetooth & audio routing settings",
+                                activeSpec = "System Audio",
+                                kind = OutputDeviceKind.CAST_SPEAKER
+                            ),
+                            isActive = false,
+                            onClick = { openSystemOutputSwitcher(context) }
+                        )
+                    }
+                } else {
+                    items(items = otherDevices, key = { it.id }) { device ->
+                        OutputDeviceRow(
+                            device = device,
+                            isActive = false,
+                            onClick = { openSystemOutputSwitcher(context) }
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+private fun loadConnectedOutputs(audioManager: AudioManager?): List<AudioOutputDevice> {
+    if (audioManager == null) return listOf(fallbackPhoneSpeaker())
+    val raw = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+    val mapped = raw.mapNotNull { info -> info.toOutputDevice() }
+        .distinctBy { "${it.kind.name}-${it.name.lowercase()}" }
+        .sortedBy { outputPriority(it.kind) }
+    return mapped.ifEmpty { listOf(fallbackPhoneSpeaker()) }
+}
+
+private fun AudioDeviceInfo.toOutputDevice(): AudioOutputDevice? {
+    val kind = when (type) {
+        AudioDeviceInfo.TYPE_USB_DEVICE,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_USB_ACCESSORY -> OutputDeviceKind.USB_DAC
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> OutputDeviceKind.HEADPHONES
+        AudioDeviceInfo.TYPE_HDMI,
+        AudioDeviceInfo.TYPE_HDMI_ARC,
+        AudioDeviceInfo.TYPE_LINE_DIGITAL,
+        AudioDeviceInfo.TYPE_LINE_ANALOG,
+        AudioDeviceInfo.TYPE_AUX_LINE -> OutputDeviceKind.CAST_SPEAKER
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputDeviceKind.PHONE_SPEAKER
+        else -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                    type == AudioDeviceInfo.TYPE_BLE_BROADCAST)
+            ) {
+                OutputDeviceKind.HEADPHONES
+            } else {
+                return null
+            }
+        }
+    }
+
+    val label = productName?.toString()?.trim()?.takeIf { it.isNotBlank() }
+    val name = when (type) {
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "This Phone Speaker"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> label ?: "Wired Headphones"
+        AudioDeviceInfo.TYPE_USB_DEVICE,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_USB_ACCESSORY -> label ?: "USB Audio Device"
+        else -> label ?: "Connected Output"
+    }
+
+    val typeLabel = when (type) {
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth Audio"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "3.5mm / Wired"
+        AudioDeviceInfo.TYPE_USB_DEVICE,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB Audio"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Built-in Speaker"
+        else -> "Connected"
+    }
+
+    val maxRate = sampleRates.maxOrNull()
+    val spec = if (maxRate != null && maxRate > 0) {
+        val khz = if (maxRate % 1000 == 0) "${maxRate / 1000}" else "%.1f".format(maxRate / 1000.0)
+        "$typeLabel • ${khz}kHz"
+    } else {
+        "$typeLabel • Ready"
+    }
+
+    return AudioOutputDevice(
+        id = "audio-$id",
+        name = name,
+        subtitle = "$typeLabel • Connected",
+        activeSpec = spec,
+        kind = kind
+    )
+}
+
+private fun outputPriority(kind: OutputDeviceKind): Int = when (kind) {
+    OutputDeviceKind.USB_DAC -> 0
+    OutputDeviceKind.HEADPHONES -> 1
+    OutputDeviceKind.CAST_SPEAKER -> 2
+    OutputDeviceKind.SANCTUARY_SOUNDBOARD -> 3
+    OutputDeviceKind.PHONE_SPEAKER -> 4
+}
+
+private fun fallbackPhoneSpeaker(): AudioOutputDevice = AudioOutputDevice(
+    id = "audio-phone-speaker",
+    name = "This Phone Speaker",
+    subtitle = "Built-in Speaker • Ready",
+    activeSpec = "Built-in Speaker",
+    kind = OutputDeviceKind.PHONE_SPEAKER
+)
+
+private fun openSystemOutputSwitcher(context: Context) {
+    val candidates = buildList {
+        add(Intent("com.android.settings.panel.action.MEDIA_OUTPUT"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            add(Intent(Settings.Panel.ACTION_VOLUME))
+        }
+        add(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        add(Intent(Settings.ACTION_SOUND_SETTINGS))
+    }
+    for (intent in candidates) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) return
     }
 }
