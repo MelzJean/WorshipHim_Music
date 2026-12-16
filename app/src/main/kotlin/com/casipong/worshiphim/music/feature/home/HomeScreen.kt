@@ -86,6 +86,8 @@ fun HomeScreen(
                         activeTrackId = playback.displayTrack?.id ?: "",
                         isPlaying = playback.displayPlaying,
                         isLoadingMore = playback.isLoadingMore,
+                        isRefreshing = playback.isLoading,
+                        onRefresh = playback.onRefresh,
                         onLoadMore = playback.onLoadMore,
                         onSelectTrack = playback.onSelectTrack,
                         onSeeTrending = { selectedTab = BottomNavTab.EXPLORE },

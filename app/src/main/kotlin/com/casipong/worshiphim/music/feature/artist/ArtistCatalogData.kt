@@ -6,7 +6,6 @@ import com.casipong.worshiphim.music.core.domain.model.ArtistSongItem
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.feature.home.HomeCatalogData
 
 object ArtistCatalogData {
     private const val HERO_VICTORY =
@@ -16,54 +15,11 @@ object ArtistCatalogData {
     private const val ART_HYMN =
         "https://lh3.googleusercontent.com/aida/ALJJyrDW3xiLYC6E4JrxpIQWyWJBvCcyZZUbWQVj5PTNHeLLbyOSVs3VsCyZ0QUXeIo17ltAXXqLIpRJvTdjZSJMDZFrqCG1TIOQqATTqR3jT1uk99zmVDd2jxYxSW-Vl8mtPdNm6COwuLN4lKxIKu_WsPqP5tthR9NkLz9PLqsQ5nXmUX6ETyP2CWhbHJGOCgJGOWMuFZD-l9dBYm3s82b_K6OfmvqOPOAhU7V62rMEgqzLGu6ybkZDAOqWDrFXvsE"
 
-    fun profileForMinistry(ministry: WorshipMinistry): ArtistProfileData {
-        val popular = listOf(
-            ArtistSongItem(1, "24.6M streams", HomeCatalogData.spotlightTrack),
-            ArtistSongItem(
-                2,
-                "19.2M streams",
-                WorshipTrack(
-                    id = "vw-safe",
-                    title = "Safe (Live)",
-                    artist = ministry.name,
-                    subtitle = "${ministry.name} • Live",
-                    artworkUrl = ART_SPOTLIGHT,
-                    genre = HomeGenre.CONTEMPORARY,
-                    accentHue = ministry.accentHue
-                )
-            ),
-            ArtistSongItem(3, "15.8M streams", HomeCatalogData.quickPicks[2]),
-            ArtistSongItem(4, "11.4M streams", HomeCatalogData.trendingTracks[2])
-        )
-        val albums = listOf(
-            ArtistAlbumItem(
-                id = "alb-awit",
-                title = "Awit ng Pagsamba",
-                yearAndType = "2025 • Live Album",
-                artworkUrl = ART_SPOTLIGHT,
-                accentHue = 0xFF7C5CFF
-            ),
-            ArtistAlbumItem(
-                id = "alb-rise",
-                title = "Rise Heart",
-                yearAndType = "2023 • Studio Album",
-                artworkUrl = HomeCatalogData.spotlightTrack.artworkUrl,
-                accentHue = 0xFFFABC45
-            ),
-            ArtistAlbumItem(
-                id = "alb-acoustic",
-                title = "Acoustic Sessions",
-                yearAndType = "2022 • EP",
-                artworkUrl = ART_HYMN,
-                accentHue = 0xFF4F46E5
-            )
-        )
-        return ArtistProfileData(
-            name = ministry.name,
-            monthlyListeners = "1.8M monthly listeners • Manila, Global",
-            heroImageUrl = if (ministry.id == "min-victory") HERO_VICTORY else ministry.avatarUrl,
-            popularSongs = popular,
-            albums = albums
-        )
-    }
+    fun profileForMinistry(ministry: WorshipMinistry): ArtistProfileData = ArtistProfileData(
+        name = ministry.name,
+        monthlyListeners = ministry.name,
+        heroImageUrl = if (ministry.id == "min-victory") HERO_VICTORY else ministry.avatarUrl,
+        popularSongs = emptyList(),
+        albums = emptyList()
+    )
 }

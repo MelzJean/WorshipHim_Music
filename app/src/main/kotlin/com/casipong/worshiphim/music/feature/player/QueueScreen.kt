@@ -35,7 +35,6 @@ import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.QueueEntry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
-import com.casipong.worshiphim.music.feature.library.LibraryCatalogData
 import com.casipong.worshiphim.music.feature.lyrics.LyricsFloatingPill
 
 @Composable
@@ -59,16 +58,11 @@ fun QueueScreen(
         ?: remember { mutableStateOf(false) }
 
     val queueItems = remember(liveQueue, currentTrack.id) {
-        val upcoming = liveQueue.filter { it.id != currentTrack.id }
-        if (upcoming.isNotEmpty()) {
-            upcoming.map { track ->
-                QueueEntry(
-                    track = track,
-                    durationLabel = if (track.isLiveRadio) "LIVE" else formatQueueDuration(track.durationMs)
-                )
-            }
-        } else {
-            LibraryCatalogData.defaultQueue
+        liveQueue.filter { it.id != currentTrack.id }.map { track ->
+            QueueEntry(
+                track = track,
+                durationLabel = if (track.isLiveRadio) "LIVE" else formatQueueDuration(track.durationMs)
+            )
         }
     }
 
@@ -119,15 +113,26 @@ fun QueueScreen(
                     )
                 }
 
-                items(
-                    items = queueItems,
-                    key = { it.track.id }
-                ) { entry ->
-                    QueueTrackRow(
-                        entry = entry,
-                        onClick = { onSelectTrack(entry.track) },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                if (queueItems.isEmpty()) {
+                    item(key = "queue-empty") {
+                        Text(
+                            text = "No upcoming songs in queue.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+                } else {
+                    items(
+                        items = queueItems,
+                        key = { it.track.id }
+                    ) { entry ->
+                        QueueTrackRow(
+                            entry = entry,
+                            onClick = { onSelectTrack(entry.track) },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
                 }
             }
         }

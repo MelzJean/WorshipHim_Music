@@ -103,11 +103,20 @@ fun EqualizerScreen(
                     readoutText = if (settings.equalizerEnabled) "${selectedPreset.label} • 15-band" else "Equalizer off",
                     onBandChange = { index, value ->
                         val next = bands.toMutableList().also { it[index] = value.coerceIn(-12, 12) }
+                        container.equalizerController.setBands(next)
                         scope.launch {
                             container.settingsRepository.setEqualizerPreset("Custom")
                             container.settingsRepository.setEqualizerBands(next.toGainString())
                         }
                     },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                SpatialFeatureCardsRow(
+                    spatialStageLabel = if (settings.ambientGlowEnabled) "On" else "Off",
+                    bassBoostLabel = if (settings.loudnessBoostEnabled) "On" else "Off",
+                    onSpatialStageClick = { scope.launch { container.settingsRepository.setAmbientGlowEnabled(!settings.ambientGlowEnabled) } },
+                    onBassBoostClick = { scope.launch { container.settingsRepository.setLoudnessBoostEnabled(!settings.loudnessBoostEnabled) } },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
 

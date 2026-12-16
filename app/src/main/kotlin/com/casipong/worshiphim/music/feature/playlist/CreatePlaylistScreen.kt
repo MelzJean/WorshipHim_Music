@@ -31,30 +31,22 @@ fun CreatePlaylistScreen(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val coverOptions = remember {
-        listOf(
-            HomeCatalogData.spotlightTrack,
-            HomeCatalogData.quickPicks[2],
-            HomeCatalogData.quickPicks[3]
-        )
-    }
+    val coverOptions = remember { HomeCatalogData.allTracks.take(3) }
     val suggestedSongs = remember {
-        listOf(
-            SuggestedWorshipSong("sug-tapat-ka", HomeCatalogData.spotlightTrack, "5:12"),
-            SuggestedWorshipSong("sug-goodness", HomeCatalogData.quickPicks[2], "4:56"),
-            SuggestedWorshipSong("sug-it-is-well", HomeCatalogData.devotionalHymns[0], "4:09")
-        )
+        HomeCatalogData.allTracks.take(3).mapIndexed { index, track ->
+            SuggestedWorshipSong("sug-${track.id}", track, if (track.durationMs > 0) "%d:%02d".format(track.durationMs/60000, (track.durationMs/1000)%60) else "--:--")
+        }
     }
 
     var coverIdx by rememberSaveable { mutableIntStateOf(0) }
     var title by rememberSaveable { mutableStateOf("Evening Prayer & Hymns") }
     var notes by rememberSaveable { mutableStateOf("") }
     var visibility by rememberSaveable { mutableStateOf(PlaylistVisibility.WORSHIP_TEAM) }
-    var selectedSongIds by remember { mutableStateOf(setOf("sug-tapat-ka")) }
+    var selectedSongIds by remember { mutableStateOf(suggestedSongs.firstOrNull()?.id?.let { setOf(it) } ?: emptySet()) }
 
     BackHandler(onBack = onDismiss)
 
-    val selectedCover = coverOptions[coverIdx % coverOptions.size]
+    val selectedCover = coverOptions.getOrNull(if (coverOptions.isEmpty()) 0 else coverIdx % coverOptions.size)
 
     Box(
         modifier = modifier
@@ -70,17 +62,15 @@ fun CreatePlaylistScreen(
                     val chosenTracks = suggestedSongs
                         .filter { it.id in selectedSongIds }
                         .map { PlaylistTrackItem(it.track, it.durationLabel, isDownloaded = true) }
-                        .ifEmpty {
-                            listOf(PlaylistTrackItem(HomeCatalogData.spotlightTrack, "5:12", isDownloaded = true))
-                        }
+
                     val cleanTitle = title.trim().ifEmpty { "Evening Prayer & Hymns" }
                     onSavePlaylist(
                         PlaylistDetailData(
                             id = "custom-${cleanTitle.lowercase().replace(' ', '-')}",
                             title = cleanTitle,
-                            metaLabel = "${chosenTracks.size} songs • ${visibility.label} • Lossless",
-                            coverUrl = selectedCover.artworkUrl,
-                            accentHue = selectedCover.accentHue,
+                            metaLabel = "${chosenTracks.size} songs • ${visibility.label}",
+                            coverUrl = selectedCover?.artworkUrl.orEmpty(),
+                            accentHue = selectedCover?.accentHue ?: 0xFF7C5CFF,
                             tracks = chosenTracks
                         )
                     )
@@ -99,12 +89,12 @@ fun CreatePlaylistScreen(
             ) {
                 item(key = "playlist-metadata") {
                     PlaylistMetadataSection(
-                        coverUrl = selectedCover.artworkUrl,
-                        accentHue = selectedCover.accentHue,
+                        coverUrl = selectedCover?.artworkUrl.orEmpty(),
+                        accentHue = selectedCover?.accentHue ?: 0xFF7C5CFF,
                         title = title,
                         notes = notes,
                         visibility = visibility,
-                        onCycleCover = { coverIdx = (coverIdx + 1) % coverOptions.size },
+                        onCycleCover = { if (coverOptions.isNotEmpty()) coverIdx = (coverIdx + 1) % coverOptions.size },
                         onTitleChange = { title = it },
                         onNotesChange = { notes = it },
                         onVisibilityChange = { visibility = it }

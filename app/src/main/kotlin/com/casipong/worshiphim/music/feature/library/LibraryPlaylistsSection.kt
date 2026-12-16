@@ -12,6 +12,7 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 
 internal fun LazyListScope.libraryPlaylistsSection(
     filteredPlaylists: List<LibraryCollectionItem>,
+    customPlaylists: List<com.casipong.worshiphim.music.core.data.local.PlaylistWithTracks>,
     onOpenPlaylist: (LibraryCollectionItem) -> Unit,
     likedTracks: List<WorshipTrack>,
     offlineDownloads: List<WorshipTrack>,
@@ -19,7 +20,10 @@ internal fun LazyListScope.libraryPlaylistsSection(
     onPlayLiked: (WorshipTrack) -> Unit,
     onPlayOffline: (WorshipTrack) -> Unit,
     onPlayRecent: (WorshipTrack) -> Unit,
-    onDeleteDownload: (String) -> Unit
+    onDeleteDownload: (String) -> Unit,
+    onRemoveTrackFromPlaylist: (playlistId: String, trackId: String) -> Unit,
+    onDeletePlaylist: (String) -> Unit,
+    onUnlike: (WorshipTrack) -> Unit
 ) {
     item(key = "playlists-heading") {
         Text(
@@ -30,7 +34,30 @@ internal fun LazyListScope.libraryPlaylistsSection(
         )
     }
     items(items = filteredPlaylists, key = { it.id }) { item ->
-        SavedPlaylistRow(item = item, onClick = { onOpenPlaylist(item) })
+        SavedPlaylistRow(
+            item = item,
+            onClick = { onOpenPlaylist(item) },
+            onDelete = { onDeletePlaylist(item.id) }
+        )
+    }
+    customPlaylists.forEach { entry ->
+        if (entry.tracks.isNotEmpty()) {
+            item(key = "pl-tracks-${entry.playlist.id}") {
+                Text(
+                    text = "${entry.playlist.name} • Tracks",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+            items(items = entry.tracks.take(5), key = { "pl-${entry.playlist.id}-${it.id}" }) { track ->
+                LibraryTrackRow(
+                    track = track.toDomain(),
+                    onPlayClick = { onPlayLiked(track.toDomain()) },
+                    onDeleteDownload = { onRemoveTrackFromPlaylist(entry.playlist.id, track.id) }
+                )
+            }
+        }
     }
     if (likedTracks.isNotEmpty()) {
         item(key = "liked-heading") {
@@ -38,7 +65,7 @@ internal fun LazyListScope.libraryPlaylistsSection(
                 color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         items(items = likedTracks, key = { "liked-${it.id}" }) { track ->
-            LibraryTrackRow(track = track, onPlayClick = { onPlayLiked(track) })
+            LibraryTrackRow(track = track, onPlayClick = { onPlayLiked(track) }, onDeleteDownload = { onUnlike(track) })
         }
     }
     if (offlineDownloads.isNotEmpty()) {

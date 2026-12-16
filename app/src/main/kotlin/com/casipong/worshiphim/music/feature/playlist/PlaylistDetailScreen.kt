@@ -61,10 +61,10 @@ fun PlaylistDetailScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        DynamicMeshBackdrop(
-            track = detail.tracks.first().track,
-            modifier = Modifier.fillMaxSize()
-        )
+        val heroTrack = detail.tracks.firstOrNull()?.track
+        if (heroTrack != null) {
+            DynamicMeshBackdrop(track = heroTrack, modifier = Modifier.fillMaxSize())
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
             PlaylistStickyTopBar(
@@ -107,15 +107,26 @@ fun PlaylistDetailScreen(
                     )
                 }
 
-                items(
-                    items = detail.tracks,
-                    key = { it.track.id }
-                ) { item ->
-                    PlaylistTrackRow(
-                        item = item,
-                        isActive = item.track.id == activeTrackId,
-                        onClick = { onSelectTrack(item.track) }
-                    )
+                if (detail.tracks.isEmpty()) {
+                    item(key = "empty-setlist") {
+                        Text(
+                            text = "No tracks yet. Add or play songs to build this setlist.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+                } else {
+                    items(
+                        items = detail.tracks,
+                        key = { it.track.id }
+                    ) { item ->
+                        PlaylistTrackRow(
+                            item = item,
+                            isActive = item.track.id == activeTrackId,
+                            onClick = { onSelectTrack(item.track) }
+                        )
+                    }
                 }
             }
         }

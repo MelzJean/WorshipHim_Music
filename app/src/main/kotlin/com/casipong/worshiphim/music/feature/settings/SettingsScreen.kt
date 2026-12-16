@@ -190,7 +190,10 @@ fun SettingsScreen(
                         coffeeSupported = coffeeSupported,
                         onSyncChordsChange = { scope.launch { settingsRepo.setSyncChordsWithWorshipHim(it) } },
                         onOpenLocalAudio = {
-                            scope.launch { musicRepo.scanLocalAudio() }
+                            scope.launch {
+                                musicRepo.refreshOnlineCatalog()
+                                musicRepo.scanLocalAudio()
+                            }
                             onOpenLocalAudio()
                         },
                         onExportBackup = { exportConfirmed = true },

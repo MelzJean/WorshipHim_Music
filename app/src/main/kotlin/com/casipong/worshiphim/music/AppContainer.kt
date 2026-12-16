@@ -46,7 +46,9 @@ class AppContainer(context: Context) {
         WorshipCatalogRepository(
             streamDataSource = worshipStreamDataSource,
             localScanner = localAudioScanner,
-            preferenceStore = preferenceStore
+            preferenceStore = preferenceStore,
+            savedTrackDao = database.savedTrackDao(),
+            playbackHistoryDao = database.playbackHistoryDao()
         )
     }
 
@@ -69,7 +71,8 @@ class AppContainer(context: Context) {
             savedTrackDao = database.savedTrackDao(),
             settingsRepository = settingsRepository,
             qualityResolver = networkQualityResolver,
-            lyricsDataSource = lrcLibDataSource
+            lyricsDataSource = lrcLibDataSource,
+            streamDataSource = worshipStreamDataSource
         )
     }
 
@@ -98,6 +101,7 @@ class WorshipHimApplication : Application(), SingletonImageLoader.Factory {
         // Preload worship tracks, curated radio, and local audio in the background during splash.
         appScope.launch {
             runCatching { container.catalogRepository.refreshCatalog() }
+            runCatching { container.musicRepository.refreshOnlineCatalog() }
         }
     }
 

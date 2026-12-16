@@ -15,7 +15,6 @@ import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.File
 
 internal fun CoroutineScope.toggleLikeAction(
     track: WorshipTrack,
@@ -64,14 +63,13 @@ internal suspend fun resolveReadableOfflineUriAction(
     savedTrackDao: SavedTrackDao
 ): String? {
     val uriString = savedTrackDao.getById(trackId)?.localUri?.takeIf { it.isNotBlank() } ?: return null
-    val uri = Uri.parse(uriString)
-    val readable = when (uri.scheme) {
-        "file" -> uri.path?.let { File(it).canRead() } == true
-        else -> runCatching {
-            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
-        }.getOrDefault(false)
+    val uri = normalizePlayableUri(uriString)
+    return if (isLocalUriReadable(context, uri)) {
+        uri.toString()
+    } else {
+        savedTrackDao.clearDownload(trackId)
+        null
     }
-    return if (readable) uriString else null
 }
 
 internal suspend fun resolvePlayableUrisAction(
@@ -81,21 +79,35 @@ internal suspend fun resolvePlayableUrisAction(
     savedTrackDao: SavedTrackDao,
     streamDataSource: WorshipStreamDataSource
 ): List<String> {
-    val offlineUri = resolveReadableOfflineUriAction(context, track.id, savedTrackDao)
-    if (offlineUri != null) return listOf(offlineUri)
-    val candidate = rawStreamUrl.trim()
-    if (candidate.isBlank()) return emptyList()
-    return if (WorshipStreamDataSource.isYouTubePageUrl(candidate)) {
-        streamDataSource.resolvePlayableAudioUrls(candidate)
+    val readableOffline = resolveReadableOfflineUriAction(context, track.id, savedTrackDao)
+    if (readableOffline != null) return listOf(readableOffline)
+
+    val rawCandidate = rawStreamUrl.trim()
+    if (rawCandidate.isNotBlank() && isLocalPlayableUri(rawCandidate)) {
+        val localUri = normalizePlayableUri(rawCandidate)
+        if (isLocalUriReadable(context, localUri)) return listOf(localUri.toString())
+    }
+
+    val fallbackCandidate = when {
+        rawCandidate.isNotBlank() && !isLocalPlayableUri(rawCandidate) -> rawCandidate
+        else -> savedTrackDao.getById(track.id)?.streamUrl
+            ?.trim()
+            .orEmpty()
+            .takeIf { it.isNotBlank() && !isLocalPlayableUri(it) }
+            .orEmpty()
+    }
+    if (fallbackCandidate.isBlank()) return emptyList()
+    return if (WorshipStreamDataSource.isYouTubePageUrl(fallbackCandidate)) {
+        streamDataSource.resolvePlayableAudioUrls(fallbackCandidate)
     } else {
-        listOf(candidate)
+        listOf(fallbackCandidate)
     }
 }
 
 internal fun buildExoMediaItem(track: WorshipTrack, uriString: String): MediaItem =
     MediaItem.Builder()
         .setMediaId(track.id)
-        .setUri(uriString)
+        .setUri(normalizePlayableUri(uriString))
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(track.title)

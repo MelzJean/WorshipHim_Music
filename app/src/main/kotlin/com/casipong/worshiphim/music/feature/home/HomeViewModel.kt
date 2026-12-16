@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val selectedGenre: HomeGenre = HomeGenre.FOR_YOU,
-    val feed: HomeFeedContent = HomeFeedContent(HomeCatalogData.spotlightTrack, emptyList(), emptyList(), emptyList(), emptyList()),
+    val feed: HomeFeedContent = HomeFeedContent(null, emptyList(), emptyList(), emptyList(), emptyList()),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
     val errorMessage: String? = null
@@ -29,11 +29,15 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        HomeUiState(
-            feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU),
-            isLoading = catalogRepository.isRefreshing.value,
-            isLoadingMore = catalogRepository.isLoadingMore.value
-        )
+        run {
+            val feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)
+            val hasData = feed.quickPicks.isNotEmpty() || feed.trending.isNotEmpty() || feed.devotionalHymns.isNotEmpty()
+            HomeUiState(
+                feed = feed,
+                isLoading = !hasData && catalogRepository.isRefreshing.value,
+                isLoadingMore = catalogRepository.isLoadingMore.value
+            )
+        }
     )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -54,33 +58,48 @@ class HomeViewModel(
                 .collect { (refreshing, loadingMore) ->
                     val genre = _uiState.value.selectedGenre
                     val feed = catalogRepository.getHomeFeed(genre)
+                    val hasData = feed.quickPicks.isNotEmpty() || feed.trending.isNotEmpty() ||
+                        feed.devotionalHymns.isNotEmpty() || feed.extraShelves.isNotEmpty()
                     _uiState.update {
-                        it.copy(feed = feed, isLoading = refreshing, isLoadingMore = loadingMore)
+                        it.copy(
+                            feed = feed,
+                            isLoading = refreshing && !hasData,
+                            isLoadingMore = loadingMore
+                        )
                     }
                 }
         }
         val current = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)
-        val hasAnyData = current.spotlight != null || current.quickPicks.isNotEmpty()
-        if (!hasAnyData && !catalogRepository.isRefreshing.value) {
-            refresh()
+        val hasAnyData = current.quickPicks.isNotEmpty() || current.trending.isNotEmpty() || current.devotionalHymns.isNotEmpty()
+        if ((!hasAnyData || current.extraShelves.size < 6) && !catalogRepository.isRefreshing.value) {
+            refresh(force = !hasAnyData)
         }
     }
 
     fun selectGenre(genre: HomeGenre) {
-        _uiState.update {
-            it.copy(selectedGenre = genre, feed = catalogRepository.getHomeFeed(genre))
+        val current = _uiState.value.selectedGenre
+        if (genre == current && genre == HomeGenre.FOR_YOU) {
+            rerollForYou()
+            return
         }
+        _uiState.update { it.copy(selectedGenre = genre, feed = catalogRepository.getHomeFeed(genre)) }
+        if (genre != current) refresh()
     }
 
-    fun refresh() {
+    fun rerollForYou() { refresh(force = true) }
+
+    fun refresh(force: Boolean = false) {
         viewModelScope.launch {
             _uiState.update { it.copy(errorMessage = null) }
-            runCatching { catalogRepository.refreshCatalog(_uiState.value.selectedGenre) }
+            if (force && _uiState.value.selectedGenre == HomeGenre.FOR_YOU) {
+                catalogRepository.reshuffleSession()
+                _uiState.update { it.copy(feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)) }
+            }
+            runCatching { catalogRepository.loadInitialHomeFeed(_uiState.value.selectedGenre, force) }
                 .onFailure { err ->
-                    _uiState.update {
-                        it.copy(errorMessage = err.message ?: "Unable to load online worship streams")
-                    }
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Unable to load online worship streams") }
                 }
+            _uiState.update { it.copy(feed = catalogRepository.getHomeFeed(it.selectedGenre)) }
         }
     }
 

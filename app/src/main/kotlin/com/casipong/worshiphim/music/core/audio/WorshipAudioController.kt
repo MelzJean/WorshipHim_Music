@@ -31,15 +31,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class PlaybackUiState(
-    val currentTrack: WorshipTrack? = null,
-    val queue: List<WorshipTrack> = emptyList(),
-    val isPlaying: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
-    val qualityLabel: String = "Wi-Fi • Hi-Res"
-)
-
 class WorshipAudioController(
     private val context: Context,
     private val settingsRepository: SettingsRepository,
@@ -159,7 +150,7 @@ class WorshipAudioController(
                 controller.setMediaItem(buildExoMediaItem(track, activeCandidateUrls[nextIdx]))
                 controller.prepare(); controller.play(); return
             }
-            if (!retriedFreshExtract && WorshipStreamDataSource.isYouTubePageUrl(track.streamUrl)) {
+            if (!retriedFreshExtract && !isLocalPlayableUri(track.streamUrl) && WorshipStreamDataSource.isYouTubePageUrl(track.streamUrl)) {
                 retriedFreshExtract = true
                 scope.launch {
                     val fresh = withContext(Dispatchers.IO) {
@@ -181,14 +172,9 @@ class WorshipAudioController(
         loadQueue(queue = queue, startTrack = track, autoPlay = true)
 
     fun loadQueue(queue: List<WorshipTrack>, startTrack: WorshipTrack? = queue.firstOrNull(), autoPlay: Boolean = true) {
-        val resolvedQueue = when {
-            startTrack == null -> queue
-            queue.any { it.id == startTrack.id } -> queue
-            else -> listOf(startTrack) + queue
-        }
+        val resolvedQueue = when { startTrack == null -> queue; queue.any { it.id == startTrack.id } -> queue; else -> listOf(startTrack) + queue }
         val active = startTrack ?: resolvedQueue.firstOrNull() ?: return
-        val startIndex = resolvedQueue.indexOfFirst { it.id == active.id && it.streamUrl == active.streamUrl }
-            .takeIf { it >= 0 } ?: resolvedQueue.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
+        val startIndex = resolvedQueue.indexOfFirst { it.id == active.id && it.streamUrl == active.streamUrl }.takeIf { it >= 0 } ?: resolvedQueue.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
         val selected = resolvedQueue.getOrNull(startIndex) ?: active
         val resolved = qualityResolver.resolveStream(selected, latestSettings)
         listenTracker.flush(false)
@@ -198,9 +184,7 @@ class WorshipAudioController(
         listenTracker.start(selected)
         preResolvedNextId = null; preResolvedNextUrls = emptyList()
         scope.recordPlayHistoryAction(selected, savedTrackDao, preferenceStore)
-        val controller = mediaController ?: run {
-            pendingLoad = { loadQueue(resolvedQueue, selected, autoPlay) }; connect(); return
-        }
+        val controller = mediaController ?: run { pendingLoad = { loadQueue(resolvedQueue, selected, autoPlay) }; connect(); return }
         _playbackError.value = null
         scope.launch {
             val urls = preResolvedUrlsFor(selected) ?: withContext(Dispatchers.IO) {
@@ -215,8 +199,7 @@ class WorshipAudioController(
         }
     }
 
-    private fun preResolvedUrlsFor(track: WorshipTrack): List<String>? =
-        if (preResolvedNextId == track.id && preResolvedNextUrls.isNotEmpty()) preResolvedNextUrls else null
+    private fun preResolvedUrlsFor(track: WorshipTrack): List<String>? = if (preResolvedNextId == track.id && preResolvedNextUrls.isNotEmpty()) preResolvedNextUrls else null
 
     private fun preResolveNextIfNeeded() {
         val next = resolveNextAutoTrack(_queue.value, _currentTrack.value?.id, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet()) ?: return
@@ -239,10 +222,10 @@ class WorshipAudioController(
         val idx = list.indexOfFirst { it.id == _currentTrack.value?.id }.coerceAtLeast(0)
         loadQueue(queue = list, startTrack = list[(idx + delta + list.size) % list.size], autoPlay = true)
     }
-    fun toggleShuffle() { val next = !_shuffleEnabled.value; _shuffleEnabled.value = next; mediaController?.shuffleModeEnabled = next }
+    fun toggleShuffle() { _shuffleEnabled.value = !_shuffleEnabled.value; mediaController?.shuffleModeEnabled = _shuffleEnabled.value }
     fun cycleRepeatMode() {
-        val next = when (_repeatMode.value) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
-        _repeatMode.value = next; mediaController?.repeatMode = next
+        _repeatMode.value = when (_repeatMode.value) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
+        mediaController?.repeatMode = _repeatMode.value
     }
     private fun publishProgress() {
         val c = mediaController ?: return

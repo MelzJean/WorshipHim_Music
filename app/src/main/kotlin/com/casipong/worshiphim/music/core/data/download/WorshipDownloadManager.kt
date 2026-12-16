@@ -42,7 +42,8 @@ class WorshipDownloadManager(
     private val savedTrackDao: SavedTrackDao,
     private val settingsRepository: SettingsRepository,
     private val qualityResolver: NetworkQualityResolver,
-    private val lyricsDataSource: LrcLibDataSource
+    private val lyricsDataSource: LrcLibDataSource,
+    private val streamDataSource: com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _downloadStates = MutableStateFlow<Map<String, DownloadStatus>>(emptyMap())
@@ -63,7 +64,10 @@ class WorshipDownloadManager(
             setStatus(track.id, DownloadStatus.Failed("Wi-Fi required for downloads"))
             return
         }
-        val url = track.streamUrl.trim()
+        val rawUrl = track.streamUrl.trim()
+        val url = if (com.casipong.worshiphim.music.core.network.WorshipStreamDataSource.isYouTubePageUrl(rawUrl)) {
+            streamDataSource.resolvePlayableAudioUrl(rawUrl).orEmpty()
+        } else rawUrl
         if (url.isBlank()) {
             setStatus(track.id, DownloadStatus.Failed("No downloadable stream available"))
             return

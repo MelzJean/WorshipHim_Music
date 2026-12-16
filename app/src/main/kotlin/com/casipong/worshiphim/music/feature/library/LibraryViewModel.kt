@@ -32,7 +32,8 @@ class LibraryViewModel(
     private val playlistDao: PlaylistDao,
     private val playbackHistoryDao: PlaybackHistoryDao,
     private val downloadManager: WorshipDownloadManager,
-    private val audioController: WorshipAudioController
+    private val audioController: WorshipAudioController,
+    private val musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository
 ) : ViewModel() {
 
     private val monthKey = currentMonthKey()
@@ -63,11 +64,20 @@ class LibraryViewModel(
 
     fun playTrack(track: WorshipTrack, queue: List<WorshipTrack>) { audioController.playTrack(track, queue.ifEmpty { listOf(track) }) }
     fun deleteDownload(trackId: String) { viewModelScope.launch { downloadManager.deleteDownload(trackId) } }
+    fun toggleFavorite(track: WorshipTrack) { viewModelScope.launch { musicRepository.toggleFavorite(track) } }
     fun createPlaylist(name: String, description: String) {
         val clean = name.trim().ifBlank { return }
         viewModelScope.launch {
             playlistDao.upsertPlaylist(PlaylistEntity(id = "pl-${System.currentTimeMillis()}", name = clean, description = description.trim()))
         }
+    }
+
+    fun removeTrackFromPlaylist(playlistId: String, trackId: String) {
+        viewModelScope.launch { playlistDao.removeTrackFromPlaylist(playlistId, trackId) }
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        viewModelScope.launch { playlistDao.deletePlaylist(playlistId) }
     }
 
     companion object {
@@ -76,11 +86,12 @@ class LibraryViewModel(
             playlistDao: PlaylistDao,
             playbackHistoryDao: PlaybackHistoryDao,
             downloadManager: WorshipDownloadManager,
-            audioController: WorshipAudioController
+            audioController: WorshipAudioController,
+            musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                LibraryViewModel(savedTrackDao, playlistDao, playbackHistoryDao, downloadManager, audioController) as T
+                LibraryViewModel(savedTrackDao, playlistDao, playbackHistoryDao, downloadManager, audioController, musicRepository) as T
         }
 
         fun currentMonthKey(): String {

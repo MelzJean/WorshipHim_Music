@@ -13,8 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -74,12 +76,15 @@ fun AmbientRefractionBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeFeedBody(
     feed: HomeFeedContent,
     activeTrackId: String,
     isPlaying: Boolean,
     isLoadingMore: Boolean = false,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onLoadMore: () -> Unit = {},
     onSelectTrack: (WorshipTrack) -> Unit,
     onSeeTrending: () -> Unit,
@@ -94,23 +99,28 @@ fun HomeFeedBody(
 
     val listState = rememberLazyListState()
 
-    LaunchedEffect(listState, hasContent) {
-        if (!hasContent) return@LaunchedEffect
+    LaunchedEffect(listState, hasContent, isLoadingMore, feed.extraShelves.size) {
+        if (!hasContent || isLoadingMore) return@LaunchedEffect
         snapshotFlow {
             val layoutInfo = listState.layoutInfo
             val total = layoutInfo.totalItemsCount
             val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            total > 0 && lastVisible >= total - 3
+            total > 0 && (total <= 5 || lastVisible >= total - 3)
         }
             .distinctUntilChanged()
-            .collect { nearBottom ->
-                if (nearBottom) onLoadMore()
+            .collect { shouldLoadMore ->
+                if (shouldLoadMore) onLoadMore()
             }
     }
 
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 16.dp, bottom = 180.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp)
     ) {
@@ -194,5 +204,6 @@ fun HomeFeedBody(
                 }
             }
         }
+    }
     }
 }

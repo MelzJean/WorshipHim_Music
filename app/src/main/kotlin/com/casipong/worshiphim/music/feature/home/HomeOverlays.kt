@@ -8,7 +8,6 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.domain.model.WorshipUpdateDestination
 import com.casipong.worshiphim.music.feature.artist.ArtistProfileScreen
 import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
-import com.casipong.worshiphim.music.feature.library.LibraryCatalogData
 import com.casipong.worshiphim.music.feature.library.LocalAudioScreen
 import com.casipong.worshiphim.music.feature.lineup.TeamLineUpScreen
 import com.casipong.worshiphim.music.feature.offline.ConnectionStatusScreen
@@ -163,7 +162,7 @@ fun HomeOverlays(
                         onSelectMinistry(ExploreCatalogData.ministries.first())
                     WorshipUpdateDestination.TEAM_LINEUP -> onOpenTeamLineUp()
                     WorshipUpdateDestination.PLAYLIST_SOAKING ->
-                        onSelectPlaylist(PlaylistCatalogData.forPlaylist(LibraryCatalogData.savedPlaylists[1]))
+                        onOpenLibrary()
                     WorshipUpdateDestination.AUDIO_SETTINGS -> onOpenSettings()
                 }
             },

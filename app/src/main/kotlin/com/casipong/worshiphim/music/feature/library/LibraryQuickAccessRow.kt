@@ -21,6 +21,7 @@ import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 
 @Composable
 fun LibraryQuickAccessRow(
+    recapSubtitle: String,
     onRecapClick: () -> Unit,
     onTeamLineUpClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -33,7 +34,7 @@ fun LibraryQuickAccessRow(
     ) {
         QuickAccessPillCard(
             title = "Worship Recap",
-            subtitle = "42h 18m • Dec",
+            subtitle = recapSubtitle,
             onClick = onRecapClick,
             modifier = Modifier.weight(1f)
         )

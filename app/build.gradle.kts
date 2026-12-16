@@ -72,7 +72,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true
+        isCoreLibraryDesugaringEnabled = false
     }
     kotlin {
         compilerOptions {
@@ -117,5 +117,4 @@ dependencies {
 
     implementation(libs.newpipe.extractor)
     implementation(libs.okhttp)
-    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 }

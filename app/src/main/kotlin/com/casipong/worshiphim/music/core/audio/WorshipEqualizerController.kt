@@ -44,8 +44,7 @@ class WorshipEqualizerController {
     }
 
     fun setBandsFromString(bands: String) {
-        bandsDb = bands.toGainList()
-        applyBands()
+        setBands(bands.toGainList())
     }
 
     fun setBands(gainsDb: List<Int>) {

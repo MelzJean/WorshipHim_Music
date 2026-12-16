@@ -23,7 +23,6 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipUpdateFilter
 import com.casipong.worshiphim.music.core.domain.model.WorshipUpdateItem
 import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
-import com.casipong.worshiphim.music.feature.home.HomeCatalogData
 
 @Composable
 fun WorshipUpdatesScreen(
@@ -62,7 +61,7 @@ fun WorshipUpdatesScreen(
                 subtitle = "Norton Hall Band & Bethel Music • Yesterday",
                 filter = WorshipUpdateFilter.NEW_RELEASES,
                 destination = WorshipUpdateDestination.PLAYLIST_SOAKING,
-                avatarUrl = HomeCatalogData.devotionalHymns.first().artworkUrl,
+                avatarUrl = "https://lh3.googleusercontent.com/aida/ALJJyrDjF6fwkrdLBLLyhwTVwCPVwj8eqUhYiqILMoRkJn2QMmfSKqiJ_q8XQamnNxenTBOr5e4EyMbTQlBME_laa15F6pS0UOBysA-ESmTMzBcigMZXv9ZRrqCd-mDJlQ_Uv9LauKLlY3MRZNjUcHSx7NvNURhmSyoGm21aCW4FHj0fzurpLD97kA7qfNTkaTwMUKG15eq2SJcjdP6Tkim8etVt5fPwwiRA4p8CA2Q7ygcQFxJhVoQ2tEWsEPaT880G",
                 highlightPrimary = false,
                 isUnreadByDefault = false
             ),

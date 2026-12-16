@@ -15,7 +15,13 @@ class NewPipeDownloader(
 
     override fun execute(request: Request): Response {
         val httpMethod = request.httpMethod()
-        val url = request.url()
+        val url = request.url().trim()
+        if (url.startsWith("file://", ignoreCase = true) ||
+            url.startsWith("content://", ignoreCase = true) ||
+            url.startsWith("/")
+        ) {
+            throw IllegalArgumentException("Refusing to execute HTTP request for local URI: $url")
+        }
         val dataToSend = request.dataToSend()
         val body = when {
             dataToSend != null -> dataToSend.toRequestBody(null)

@@ -25,9 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.core.domain.model.LibraryCollectionItem
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
@@ -118,6 +120,83 @@ fun LibraryTrackRow(
                     color = colorScheme.error
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun SavedPlaylistRow(
+    item: LibraryCollectionItem,
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalLiquidGlassColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    val cardBg = if (glass.isDark) {
+        colorScheme.surfaceContainer.copy(alpha = 0.65f)
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+    }
+    val borderColor = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
+    val shape = RoundedCornerShape(16.dp)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .then(if (!glass.isDark) Modifier.shadow(2.dp, shape) else Modifier)
+            .clip(shape)
+            .background(cardBg)
+            .border(1.dp, borderColor, shape)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        WorshipArtwork(
+            artworkUrl = item.artworkUrl,
+            contentDescription = item.title,
+            accentColor = Color(item.accentHue),
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(12.dp))
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = item.subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (onDelete != null) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
+                    .clickable(onClick = onDelete)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(text = "Delete", style = MaterialTheme.typography.labelSmall, color = colorScheme.error)
+            }
+        } else if (item.isDownloaded) {
+            DownloadDoneIcon(tint = colorScheme.secondary, size = 18.dp)
+        } else {
+            ChevronRightIcon(tint = colorScheme.onSurfaceVariant, size = 18.dp)
         }
     }
 }

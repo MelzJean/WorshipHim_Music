@@ -7,8 +7,7 @@ import androidx.compose.runtime.Composable
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
-import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
-import com.casipong.worshiphim.music.feature.lyrics.SyncedLyricsSheet
+import com.casipong.worshiphim.music.feature.lyrics.SyncedLyricsScreen
 import com.casipong.worshiphim.music.feature.soaking.SoakingTimerScreen
 
 @Composable
@@ -48,10 +47,14 @@ fun NowPlayingOverlays(
     }
 
     if (isLyricsOpen) {
-        SyncedLyricsSheet(
+        SyncedLyricsScreen(
             track = track,
-            onSeekTo = onSeekTo,
-            onDismiss = onDismissLyrics
+            isPlaying = isPlaying,
+            progress = progress,
+            onProgressChange = onProgressChange,
+            onTogglePlay = onTogglePlay,
+            onDismiss = onDismissLyrics,
+            backHandlerEnabled = isLyricsOpen
         )
     }
 
@@ -104,10 +107,15 @@ fun NowPlayingOverlays(
             onOpenLyrics = onOpenLyricsFromCredits,
             onArtistClick = {
                 onDismissCredits()
-                val ministry = ExploreCatalogData.ministries.firstOrNull {
-                    track.artist.contains(it.name, ignoreCase = true)
-                } ?: ExploreCatalogData.ministries.first()
-                onOpenArtist(ministry)
+                onOpenArtist(
+                    WorshipMinistry(
+                        id = "artist-${track.artist.lowercase().replace(" ", "-")}",
+                        name = track.artist,
+                        avatarUrl = track.artworkUrl,
+                        useSecondaryRing = false,
+                        accentHue = track.accentHue
+                    )
+                )
             },
             onDismiss = onDismissCredits,
             backHandlerEnabled = isCreditsOpen

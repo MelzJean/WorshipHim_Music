@@ -41,12 +41,13 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun SplashScreen(
+    isReady: Boolean,
     onEnterSanctuary: () -> Unit,
     onSkipToHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var visible by remember { mutableStateOf(false) }
-    var targetProgress by remember { mutableFloatStateOf(0f) }
+    var minTimeElapsed by remember { mutableStateOf(false) }
 
     val contentAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -58,6 +59,11 @@ fun SplashScreen(
         animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
         label = "splashScale"
     )
+    val targetProgress = when {
+        isReady && minTimeElapsed -> 1f
+        isReady || minTimeElapsed -> 0.85f
+        else -> 0.55f
+    }
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
@@ -66,15 +72,22 @@ fun SplashScreen(
 
     LaunchedEffect(Unit) {
         visible = true
-        targetProgress = 1f
-        delay(480L)
-        onEnterSanctuary()
+        delay(700L)
+        minTimeElapsed = true
+        delay(1800L)
+        onEnterSanctuary() // max wait: continue while background preload keeps running
+    }
+    LaunchedEffect(isReady, minTimeElapsed) {
+        if (isReady && minTimeElapsed) {
+            delay(120L)
+            onEnterSanctuary()
+        }
     }
 
     val statusText = when {
-        animatedProgress < 0.35f -> "Preparing Sanctuary..."
-        animatedProgress < 0.75f -> "Tuning Spatial Audio..."
-        else -> "Loading Gospel & CCM..."
+        !minTimeElapsed -> "Preparing Sanctuary..."
+        !isReady -> "Loading worship music..."
+        else -> "Ready"
     }
 
     val glass = LocalLiquidGlassColors.current

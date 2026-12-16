@@ -34,6 +34,11 @@ class MainActivity : ComponentActivity() {
             var hasCompletedWelcomeStep by rememberSaveable { mutableStateOf(false) }
 
             val settingsState by appContainer.settingsRepository.settingsFlow.collectAsState(initial = null)
+            val onlineTracks by appContainer.catalogRepository.onlineTracks.collectAsState()
+            val localTracks by appContainer.catalogRepository.localTracks.collectAsState()
+            val initialCatalogLoadDone by appContainer.catalogRepository.hasCompletedInitialLoad.collectAsState()
+            val isStartupReady = settingsState != null &&
+                (onlineTracks.isNotEmpty() || localTracks.isNotEmpty() || initialCatalogLoadDone)
             val settings = settingsState ?: UserSettings()
             val scope = rememberCoroutineScope()
             val systemDark = isSystemInDarkTheme()
@@ -68,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 Crossfade(targetState = stage, label = "appLaunchStage") { currentStage ->
                     when (currentStage) {
                         0 -> SplashScreen(
+                            isReady = isStartupReady,
                             onEnterSanctuary = { showSplash = false },
                             onSkipToHome = {
                                 showSplash = false

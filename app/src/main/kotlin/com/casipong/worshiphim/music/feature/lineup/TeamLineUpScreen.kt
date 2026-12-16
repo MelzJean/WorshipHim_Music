@@ -24,7 +24,6 @@ import com.casipong.worshiphim.music.core.domain.model.TeamLineUpSongItem
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
-import com.casipong.worshiphim.music.feature.home.HomeCatalogData
 import kotlinx.coroutines.delay
 
 @Composable
@@ -45,42 +44,7 @@ fun TeamLineUpScreen(
     }
 
     val teamMembers = remember { ExploreCatalogData.ministries.take(3) }
-    val serviceSongs = remember {
-        listOf(
-            TeamLineUpSongItem(
-                orderNumber = "01",
-                title = "Tapat Ka Kailanman",
-                roleAndArtist = "Call to Worship • Victory Worship",
-                bpmLabel = "74 BPM",
-                useSecondaryBadge = false,
-                track = HomeCatalogData.spotlightTrack
-            ),
-            TeamLineUpSongItem(
-                orderNumber = "02",
-                title = "Safe (Live)",
-                roleAndArtist = "Praise • Victory Worship",
-                bpmLabel = "128 BPM",
-                useSecondaryBadge = true,
-                track = HomeCatalogData.quickPicks[0]
-            ),
-            TeamLineUpSongItem(
-                orderNumber = "03",
-                title = "Goodness of God",
-                roleAndArtist = "Worship • Bethel Music",
-                bpmLabel = "63 BPM",
-                useSecondaryBadge = false,
-                track = HomeCatalogData.quickPicks[2]
-            ),
-            TeamLineUpSongItem(
-                orderNumber = "04",
-                title = "It Is Well",
-                roleAndArtist = "Response • Norton Hall Band",
-                bpmLabel = "68 BPM",
-                useSecondaryBadge = true,
-                track = HomeCatalogData.devotionalHymns[0]
-            )
-        )
-    }
+    val serviceSongs = remember { emptyList<TeamLineUpSongItem>() }
 
     Box(
         modifier = modifier

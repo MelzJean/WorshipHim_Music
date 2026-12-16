@@ -48,7 +48,8 @@ fun LibraryScreen(
                 playlistDao = appContainer.database.playlistDao(),
                 playbackHistoryDao = appContainer.database.playbackHistoryDao(),
                 downloadManager = appContainer.downloadManager,
-                audioController = appContainer.audioController
+                audioController = appContainer.audioController,
+                musicRepository = appContainer.musicRepository
             )
         )
     } else null
@@ -114,6 +115,7 @@ fun LibraryScreen(
             }
             libraryPlaylistsSection(
                 filteredPlaylists = filteredPlaylists,
+                customPlaylists = libraryState.customPlaylists,
                 onOpenPlaylist = onOpenPlaylist,
                 likedTracks = libraryState.likedTracks,
                 offlineDownloads = libraryState.offlineDownloads,
@@ -121,7 +123,10 @@ fun LibraryScreen(
                 onPlayLiked = { libraryViewModel?.playTrack(it, libraryState.likedTracks) },
                 onPlayOffline = { libraryViewModel?.playTrack(it, libraryState.offlineDownloads) },
                 onPlayRecent = { libraryViewModel?.playTrack(it, libraryState.recentlyPlayed) },
-                onDeleteDownload = { libraryViewModel?.deleteDownload(it) }
+                onDeleteDownload = { libraryViewModel?.deleteDownload(it) },
+                onRemoveTrackFromPlaylist = { pid, tid -> libraryViewModel?.removeTrackFromPlaylist(pid, tid) },
+                onDeletePlaylist = { libraryViewModel?.deletePlaylist(it) },
+                onUnlike = { libraryViewModel?.toggleFavorite(it) }
             )
         }
     }

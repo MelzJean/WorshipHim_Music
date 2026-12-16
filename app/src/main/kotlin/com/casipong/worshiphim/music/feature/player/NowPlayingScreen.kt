@@ -37,7 +37,6 @@ import kotlinx.coroutines.launch
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
-import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 
 @Composable
@@ -78,6 +77,7 @@ fun NowPlayingScreen(
     var isSoakingOpen by rememberSaveable { mutableStateOf(false) }
     var isCreditsOpen by rememberSaveable { mutableStateOf(false) }
     var isAudioOutputOpen by rememberSaveable { mutableStateOf(false) }
+    var showLyricsSheet by rememberSaveable { mutableStateOf(true) }
 
     BackHandler(
         enabled = backHandlerEnabled && !isEqOpen && !isLyricsOpen && !isQueueOpen && !isSoakingOpen && !isCreditsOpen && !isAudioOutputOpen,
@@ -143,10 +143,15 @@ fun NowPlayingScreen(
                         if (isDownloaded) scope.launch { dm.deleteDownload(track.id) } else dm.enqueueDownload(track)
                     },
                     onArtistClick = {
-                        val ministry = ExploreCatalogData.ministries.firstOrNull {
-                            track.artist.contains(it.name, ignoreCase = true)
-                        } ?: ExploreCatalogData.ministries.first()
-                        onOpenArtist(ministry)
+                        onOpenArtist(
+                            WorshipMinistry(
+                                id = "artist-${track.artist.lowercase().replace(" ", "-")}",
+                                name = track.artist,
+                                avatarUrl = track.artworkUrl,
+                                useSecondaryRing = false,
+                                accentHue = track.accentHue
+                            )
+                        )
                     },
                     onOutputClick = { isAudioOutputOpen = true },
                     onSoakingClick = { isSoakingOpen = true },
@@ -174,7 +179,7 @@ fun NowPlayingScreen(
             PlaybackErrorBanner()
             PlayerBottomDock(
                 onEqClick = { isEqOpen = true },
-                onLyricsClick = { isLyricsOpen = true },
+                onLyricsClick = { showLyricsSheet = true; isLyricsOpen = true },
                 onQueueClick = { isQueueOpen = true },
                 onOutputClick = { isAudioOutputOpen = true }
             )
@@ -185,7 +190,7 @@ fun NowPlayingScreen(
             isPlaying = isPlaying,
             progress = progress,
             isEqOpen = isEqOpen,
-            isLyricsOpen = isLyricsOpen,
+            isLyricsOpen = isLyricsOpen && showLyricsSheet,
             isQueueOpen = isQueueOpen,
             isSoakingOpen = isSoakingOpen,
             isCreditsOpen = isCreditsOpen,
@@ -197,12 +202,13 @@ fun NowPlayingScreen(
             onOpenArtist = onOpenArtist,
             onOpenSettings = onOpenSettings,
             onDismissEq = { isEqOpen = false },
-            onDismissLyrics = { isLyricsOpen = false },
+            onDismissLyrics = { isLyricsOpen = false; showLyricsSheet = false },
             onDismissQueue = { isQueueOpen = false },
             onDismissSoaking = { isSoakingOpen = false },
             onDismissCredits = { isCreditsOpen = false },
             onOpenLyricsFromCredits = {
                 isCreditsOpen = false
+                showLyricsSheet = true
                 isLyricsOpen = true
             },
             onDismissAudioOutput = { isAudioOutputOpen = false }

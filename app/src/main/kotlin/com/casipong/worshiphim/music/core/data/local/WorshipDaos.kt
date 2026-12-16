@@ -18,6 +18,12 @@ interface SavedTrackDao {
     @Query("SELECT * FROM saved_tracks WHERE lastPlayedAt > 0 ORDER BY lastPlayedAt DESC LIMIT 30")
     fun observeRecentlyPlayed(): Flow<List<SavedTrackEntity>>
 
+    @Query("SELECT * FROM saved_tracks WHERE lastPlayedAt > 0 ORDER BY lastPlayedAt DESC LIMIT :limit")
+    suspend fun getRecentlyPlayed(limit: Int = 10): List<SavedTrackEntity>
+
+    @Query("SELECT * FROM saved_tracks WHERE isFavorite = 1 ORDER BY lastPlayedAt DESC, title ASC LIMIT :limit")
+    suspend fun getFavoriteTracks(limit: Int = 10): List<SavedTrackEntity>
+
     @Query("SELECT * FROM saved_tracks WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): SavedTrackEntity?
 
@@ -78,6 +84,9 @@ interface PlaylistDao {
 interface PlaybackHistoryDao {
     @Query("SELECT * FROM playback_history WHERE monthKey = :monthKey ORDER BY playCount DESC, totalListenedMs DESC")
     fun observeByMonth(monthKey: String): Flow<List<PlaybackHistoryEntity>>
+
+    @Query("SELECT * FROM playback_history ORDER BY lastPlayedAt DESC LIMIT :limit")
+    suspend fun getRecentHistory(limit: Int = 10): List<PlaybackHistoryEntity>
 
     @Query("SELECT * FROM playback_history WHERE trackId = :trackId AND monthKey = :monthKey LIMIT 1")
     suspend fun get(trackId: String, monthKey: String): PlaybackHistoryEntity?

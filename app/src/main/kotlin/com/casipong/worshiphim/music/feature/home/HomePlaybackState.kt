@@ -31,7 +31,8 @@ class HomePlaybackBridge(
     val onSeekFraction: (Float) -> Unit,
     val onStepTrack: (Int) -> Unit,
     val onRetry: () -> Unit,
-    val onLoadMore: () -> Unit = {}
+    val onLoadMore: () -> Unit = {},
+    val onRefresh: () -> Unit = {}
 )
 
 @Composable
@@ -58,12 +59,12 @@ fun rememberHomePlaybackBridge(selectedGenre: HomeGenre): HomePlaybackBridge {
     val homeState = homeViewModel?.uiState?.collectAsState()?.value
     val playbackState = appContainer?.audioController?.uiState?.collectAsState()?.value
 
-    var activeTrack by remember { mutableStateOf<WorshipTrack?>(HomeCatalogData.spotlightTrack) }
+    var activeTrack by remember { mutableStateOf<WorshipTrack?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var playbackProgress by remember { mutableFloatStateOf(0.0f) }
 
-    val feed = homeState?.feed ?: remember(selectedGenre) { HomeFeedContent(HomeCatalogData.spotlightTrack, emptyList(), emptyList(), emptyList()) }
-    val displayTrack = playbackState?.currentTrack ?: homeState?.feed?.spotlight ?: activeTrack
+    val feed = homeState?.feed ?: remember { HomeFeedContent(null, emptyList(), emptyList(), emptyList(), emptyList()) }
+    val displayTrack = playbackState?.currentTrack ?: activeTrack ?: homeState?.feed?.spotlight
     val displayPlaying = if (playbackState?.currentTrack != null) playbackState.isPlaying else isPlaying
     val displayProgress = if (playbackState != null && playbackState.durationMs > 0L) {
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -131,7 +132,8 @@ fun rememberHomePlaybackBridge(selectedGenre: HomeGenre): HomePlaybackBridge {
                 isPlaying = true
             }
         },
-        onRetry = { homeViewModel?.refresh() },
-        onLoadMore = { homeViewModel?.loadMoreShelves() }
+        onRetry = { homeViewModel?.refresh(force = true) },
+        onLoadMore = { homeViewModel?.loadMoreShelves() },
+        onRefresh = { homeViewModel?.refresh(force = true) }
     )
 }

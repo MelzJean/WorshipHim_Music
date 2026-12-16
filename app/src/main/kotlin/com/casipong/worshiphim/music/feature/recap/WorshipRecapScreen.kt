@@ -23,7 +23,6 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
-import com.casipong.worshiphim.music.feature.home.HomeCatalogData
 
 @Composable
 fun WorshipRecapScreen(
@@ -33,13 +32,7 @@ fun WorshipRecapScreen(
     modifier: Modifier = Modifier
 ) {
     val topMinistry = remember { ExploreCatalogData.ministries.first() }
-    val topTracks = remember {
-        listOf(
-            RecapTopTrackItem(1, HomeCatalogData.spotlightTrack, "42 plays"),
-            RecapTopTrackItem(2, HomeCatalogData.quickPicks[2], "31 plays"),
-            RecapTopTrackItem(3, HomeCatalogData.devotionalHymns[0], "27 plays")
-        )
-    }
+    val topTracks = remember { emptyList<RecapTopTrackItem>() }
 
     val context = LocalContext.current
     BackHandler(onBack = onDismiss)

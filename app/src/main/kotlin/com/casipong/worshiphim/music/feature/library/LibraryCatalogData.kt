@@ -3,7 +3,6 @@ package com.casipong.worshiphim.music.feature.library
 import com.casipong.worshiphim.music.core.domain.model.LibraryCollectionItem
 import com.casipong.worshiphim.music.core.domain.model.LibraryFilter
 import com.casipong.worshiphim.music.core.domain.model.QueueEntry
-import com.casipong.worshiphim.music.feature.home.HomeCatalogData
 
 object LibraryCatalogData {
     val savedPlaylists: List<LibraryCollectionItem> = listOf(
@@ -45,11 +44,5 @@ object LibraryCatalogData {
         )
     )
 
-    val defaultQueue: List<QueueEntry> = listOf(
-        QueueEntry(HomeCatalogData.trendingTracks[1], "05:18"),
-        QueueEntry(HomeCatalogData.trendingTracks[2], "04:12"),
-        QueueEntry(HomeCatalogData.devotionalHymns[0], "03:54"),
-        QueueEntry(HomeCatalogData.devotionalHymns[1], "06:04"),
-        QueueEntry(HomeCatalogData.devotionalHymns[2], "04:28")
-    )
+    val defaultQueue: List<QueueEntry> = emptyList()
 }
