@@ -36,6 +36,7 @@ import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 fun LocalStorageBannerCard(
     statusText: String,
     folderPath: String,
+    onChangeFolderClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLiquidGlassColors.current
@@ -56,6 +57,7 @@ fun LocalStorageBannerCard(
             .clip(shape)
             .background(cardBg)
             .border(1.dp, border, shape)
+            .clickable(onClick = onChangeFolderClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -75,20 +77,41 @@ fun LocalStorageBannerCard(
                     color = colorScheme.onSurface
                 )
             }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainer)
+                    .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.50f), CircleShape)
+                    .clickable(onClick = onChangeFolderClick)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "Change",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.primary
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = folderPath,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
             Text(
                 text = statusText,
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                 color = colorScheme.secondary
             )
         }
-
-        Text(
-            text = folderPath,
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-            color = colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

@@ -5,9 +5,10 @@ import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipShelf
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
 
 internal data class ShelfSeed(
@@ -24,7 +25,8 @@ internal object WorshipShelfLoader {
 
     suspend fun buildPersonalizedSeeds(
         savedTrackDao: SavedTrackDao,
-        playbackHistoryDao: PlaybackHistoryDao
+        playbackHistoryDao: PlaybackHistoryDao,
+        tagalogOnly: Boolean = true
     ): List<ShelfSeed> {
         val recent = runCatching { savedTrackDao.getRecentlyPlayed(5) }.getOrDefault(emptyList())
         val history = runCatching { playbackHistoryDao.getRecentHistory(5) }.getOrDefault(emptyList())
@@ -34,12 +36,14 @@ internal object WorshipShelfLoader {
         fun addArtistSeed(titlePrefix: String, artist: String, genre: HomeGenre) {
             val clean = artist.trim()
             if (clean.isBlank() || clean.equals("Worship Artist", ignoreCase = true)) return
+            if (tagalogOnly && !WorshipPreferenceStore.isTagalogText(clean)) return
             val key = clean.lowercase()
             if (!seeds.containsKey(key)) {
+                val query = if (tagalogOnly) "$clean Tagalog worship" else "$clean worship"
                 seeds[key] = ShelfSeed(
                     id = "personal-${key.hashCode()}",
                     title = "$titlePrefix $clean",
-                    query = "$clean worship",
+                    query = query,
                     genre = genre
                 )
             }
@@ -88,10 +92,11 @@ internal object WorshipShelfLoader {
             }
         }
 
-        val initialResults = fetchShelfBatch(streamDataSource, firstBatch, existingIds, loadMore = false)
+        val initialResults = fetchShelfBatch(streamDataSource, firstBatch, existingIds, loadMore = false) { shelf ->
+            onBatchLoaded(listOf(shelf))
+        }
         if (initialResults.isNotEmpty()) {
             collected += initialResults
-            onBatchLoaded(initialResults)
         }
 
         // Top up from remaining templates if any shelf had < 3 tracks
@@ -107,10 +112,11 @@ internal object WorshipShelfLoader {
                 }
             }
             if (nextBatch.isEmpty()) break
-            val extra = fetchShelfBatch(streamDataSource, nextBatch, existingIds, loadMore = false)
+            val extra = fetchShelfBatch(streamDataSource, nextBatch, existingIds, loadMore = false) { shelf ->
+                onBatchLoaded(listOf(shelf))
+            }
             if (extra.isNotEmpty()) {
                 collected += extra
-                onBatchLoaded(extra)
             }
         }
 
@@ -142,22 +148,26 @@ internal object WorshipShelfLoader {
         streamDataSource: WorshipStreamDataSource,
         seeds: List<ShelfSeed>,
         existingIds: MutableSet<String>,
-        loadMore: Boolean
+        loadMore: Boolean,
+        onShelfReady: (suspend (WorshipShelf) -> Unit)? = null
     ): List<WorshipShelf> {
-        val fetched = coroutineScope {
-            seeds.map { seed ->
-                async {
+        val mutex = Mutex()
+        val results = mutableListOf<WorshipShelf>()
+        coroutineScope {
+            seeds.forEach { seed ->
+                launch {
                     val tracks = runCatching {
                         streamDataSource.searchWorshipTracks(seed.query, seed.genre, TRACKS_PER_SHELF, loadMore = loadMore)
                     }.getOrDefault(emptyList())
-                    seed to tracks
+                    val shelf = mutex.withLock {
+                        val unique = tracks.filter { existingIds.add(it.id) }.take(TRACKS_PER_SHELF)
+                        if (unique.size < MIN_TRACKS_PER_SHELF) null
+                        else WorshipShelf(seed.id, seed.title, seed.genre, unique).also { results += it }
+                    }
+                    if (shelf != null) onShelfReady?.invoke(shelf)
                 }
-            }.awaitAll()
+            }
         }
-        return fetched.mapNotNull { (seed, tracks) ->
-            val unique = tracks.filter { existingIds.add(it.id) }.take(TRACKS_PER_SHELF)
-            if (unique.size < MIN_TRACKS_PER_SHELF) null
-            else WorshipShelf(seed.id, seed.title, seed.genre, unique)
-        }
+        return results.toList()
     }
 }

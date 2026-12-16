@@ -25,8 +25,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 
 @Composable
@@ -55,8 +57,7 @@ fun PlayerBottomDock(
             .clip(CircleShape)
             .background(dockBg)
             .border(1.dp, border, CircleShape)
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         DockActionItem(
@@ -67,7 +68,7 @@ fun PlayerBottomDock(
         ) { TuneEqIcon(tint = colorScheme.secondary) }
 
         DockActionItem(
-            label = "Synced Lyrics",
+            label = "Synced",
             tint = colorScheme.onSurface,
             onClick = onLyricsClick,
             modifier = Modifier.weight(1f)
@@ -108,9 +109,11 @@ private fun DockActionItem(
         icon()
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
             color = tint,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

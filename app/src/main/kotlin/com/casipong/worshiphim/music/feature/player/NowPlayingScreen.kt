@@ -3,6 +3,7 @@ package com.casipong.worshiphim.music.feature.player
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,9 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.casipong.worshiphim.music.WorshipHimApplication
@@ -70,7 +71,6 @@ fun NowPlayingScreen(
     val durationMs = appContainer?.audioController?.durationMs?.collectAsState()?.value ?: 0L
     val isShuffle = appContainer?.audioController?.shuffleEnabled?.collectAsState()?.value ?: false
     val repeatMode = appContainer?.audioController?.repeatMode?.collectAsState()?.value ?: Player.REPEAT_MODE_OFF
-    val isRepeat = repeatMode != Player.REPEAT_MODE_OFF
     var isEqOpen by rememberSaveable { mutableStateOf(false) }
     var isLyricsOpen by rememberSaveable { mutableStateOf(false) }
     var isQueueOpen by rememberSaveable { mutableStateOf(false) }
@@ -85,11 +85,28 @@ fun NowPlayingScreen(
     )
     val colorScheme = MaterialTheme.colorScheme
     val glass = LocalLiquidGlassColors.current
+    val hasSubOverlay = isEqOpen || isLyricsOpen || isQueueOpen || isSoakingOpen || isCreditsOpen || isAudioOutputOpen
+    var verticalDragAccum by remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colorScheme.surface)
+            .pointerInput(hasSubOverlay) {
+                if (hasSubOverlay) return@pointerInput
+                detectVerticalDragGestures(
+                    onDragStart = { verticalDragAccum = 0f },
+                    onVerticalDrag = { _, dragAmount -> verticalDragAccum += dragAmount },
+                    onDragEnd = {
+                        val upThresholdPx = 56.dp.toPx()
+                        val downThresholdPx = 96.dp.toPx()
+                        when {
+                            verticalDragAccum < -upThresholdPx -> isQueueOpen = true
+                            verticalDragAccum > downThresholdPx -> onDismiss()
+                        }
+                    }
+                )
+            }
     ) {
         DynamicMeshBackdrop(track = track, modifier = Modifier.fillMaxSize())
 
@@ -128,6 +145,7 @@ fun NowPlayingScreen(
                         artworkUrl = track.artworkUrl,
                         contentDescription = "${track.title} album cover",
                         accentColor = Color(track.accentHue),
+                        preferMaxRes = true,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -158,16 +176,17 @@ fun NowPlayingScreen(
                     onChordsClick = { launchWorshipHimChords(context, track.title) }
                 )
 
-                SineWaveScrubber(
+                WavyProgressSlider(
                     positionMs = positionMs,
                     durationMs = durationMs,
+                    isPlaying = isPlaying,
                     onSeekTo = { ms -> appContainer?.audioController?.seekTo(ms) }
                 )
 
                 TransportControlsRow(
                     isPlaying = isPlaying,
                     isShuffle = isShuffle,
-                    isRepeat = isRepeat,
+                    repeatMode = repeatMode,
                     onToggleShuffle = { appContainer?.audioController?.toggleShuffle() },
                     onPreviousTrack = onPreviousTrack,
                     onTogglePlay = onTogglePlay,
@@ -213,23 +232,5 @@ fun NowPlayingScreen(
             },
             onDismissAudioOutput = { isAudioOutputOpen = false }
         )
-    }
-}
-
-private fun launchWorshipHimChords(context: android.content.Context, songTitle: String) {
-    val pkg = "com.casipong.worshiphim"
-    val launch = context.packageManager.getLaunchIntentForPackage(pkg)?.apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        putExtra("search_query", songTitle)
-        putExtra("song_title", songTitle)
-    } ?: Intent(Intent.ACTION_VIEW).apply {
-        setPackage(pkg)
-        putExtra("query", songTitle)
-        putExtra("search_query", songTitle)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val launched = runCatching { context.startActivity(launch) }.isSuccess
-    if (!launched) {
-        Toast.makeText(context, "WorshipHim app not installed", Toast.LENGTH_SHORT).show()
     }
 }

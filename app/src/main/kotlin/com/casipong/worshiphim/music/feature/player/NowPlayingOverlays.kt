@@ -1,5 +1,7 @@
 package com.casipong.worshiphim.music.feature.player
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -136,5 +138,22 @@ fun NowPlayingOverlays(
             onDismiss = onDismissAudioOutput,
             backHandlerEnabled = isAudioOutputOpen
         )
+    }
+}
+
+internal fun launchWorshipHimChords(context: android.content.Context, songTitle: String) {
+    val pkg = "com.casipong.worshiphim"
+    val launch = context.packageManager.getLaunchIntentForPackage(pkg)?.apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        putExtra("search_query", songTitle)
+        putExtra("song_title", songTitle)
+    } ?: Intent(Intent.ACTION_VIEW).apply {
+        setPackage(pkg)
+        putExtra("query", songTitle)
+        putExtra("search_query", songTitle)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (runCatching { context.startActivity(launch) }.isFailure) {
+        Toast.makeText(context, "WorshipHim app not installed", Toast.LENGTH_SHORT).show()
     }
 }

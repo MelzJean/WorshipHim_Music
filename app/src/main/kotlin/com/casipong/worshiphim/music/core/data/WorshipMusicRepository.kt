@@ -55,8 +55,11 @@ class WorshipMusicRepository(
         if (jamendoList.isNotEmpty()) _jamendoTracks.value = jamendoList
     }
 
-    suspend fun scanLocalAudio(): List<WorshipTrack> {
-        val scanned = localScanner.scanDeviceAudio()
+    suspend fun scanLocalAudio(
+        folderPath: String = LocalAudioScanner.DEFAULT_FOLDER_PATH,
+        hideShortUnder60s: Boolean = true
+    ): List<WorshipTrack> {
+        val scanned = localScanner.scanDeviceAudio(folderPath, hideShortUnder60s)
         _localTracks.value = scanned
         if (scanned.isNotEmpty()) {
             savedTrackDao.upsertAll(scanned.map { SavedTrackEntity.fromDomain(it, localUri = it.streamUrl) })

@@ -13,6 +13,7 @@ import com.casipong.worshiphim.music.core.data.WorshipPreferenceStore
 import com.casipong.worshiphim.music.core.data.download.WorshipDownloadManager
 import com.casipong.worshiphim.music.core.data.local.PlaybackHistoryDao
 import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
+import com.casipong.worshiphim.music.core.datastore.PlaybackSessionStore
 import com.casipong.worshiphim.music.core.datastore.SettingsRepository
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
@@ -39,27 +40,19 @@ class WorshipAudioController(
     private val playbackHistoryDao: PlaybackHistoryDao,
     private val downloadManager: WorshipDownloadManager,
     private val streamDataSource: WorshipStreamDataSource,
-    private val preferenceStore: WorshipPreferenceStore
+    private val preferenceStore: WorshipPreferenceStore,
+    sessionStore: PlaybackSessionStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val _currentTrack = MutableStateFlow<WorshipTrack?>(null)
-    val currentTrack: StateFlow<WorshipTrack?> = _currentTrack.asStateFlow()
-    private val _isPlaying = MutableStateFlow(false)
-    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
-    private val _currentPositionMs = MutableStateFlow(0L)
-    val currentPositionMs: StateFlow<Long> = _currentPositionMs.asStateFlow()
-    private val _durationMs = MutableStateFlow(0L)
-    val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
-    private val _queue = MutableStateFlow<List<WorshipTrack>>(emptyList())
-    val queue: StateFlow<List<WorshipTrack>> = _queue.asStateFlow()
-    private val _shuffleEnabled = MutableStateFlow(false)
-    val shuffleEnabled: StateFlow<Boolean> = _shuffleEnabled.asStateFlow()
-    private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
-    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
-    private val _uiState = MutableStateFlow(PlaybackUiState())
-    val uiState: StateFlow<PlaybackUiState> = _uiState.asStateFlow()
-    private val _playbackError = MutableStateFlow<String?>(null)
-    val playbackError: StateFlow<String?> = _playbackError.asStateFlow()
+    private val _currentTrack = MutableStateFlow<WorshipTrack?>(null); val currentTrack: StateFlow<WorshipTrack?> = _currentTrack.asStateFlow()
+    private val _isPlaying = MutableStateFlow(false); val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+    private val _currentPositionMs = MutableStateFlow(0L); val currentPositionMs: StateFlow<Long> = _currentPositionMs.asStateFlow()
+    private val _durationMs = MutableStateFlow(0L); val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
+    private val _queue = MutableStateFlow<List<WorshipTrack>>(emptyList()); val queue: StateFlow<List<WorshipTrack>> = _queue.asStateFlow()
+    private val _shuffleEnabled = MutableStateFlow(false); val shuffleEnabled: StateFlow<Boolean> = _shuffleEnabled.asStateFlow()
+    private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF); val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+    private val _uiState = MutableStateFlow(PlaybackUiState()); val uiState: StateFlow<PlaybackUiState> = _uiState.asStateFlow()
+    private val _playbackError = MutableStateFlow<String?>(null); val playbackError: StateFlow<String?> = _playbackError.asStateFlow()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
@@ -71,18 +64,25 @@ class WorshipAudioController(
     private var activeCandidateIndex: Int = 0
     private var retriedFreshExtract: Boolean = false
     private val playedIds = linkedSetOf<String>()
-    private var preResolvedNextId: String? = null
-    private var preResolvedNextUrls: List<String> = emptyList()
-    private val listenTracker = PlaybackListenTracker(playbackHistoryDao, scope)
+    private var preResolveJob: Job? = null
+    private var queueExpansionJob: Job? = null
+    private var compilationSplitJob: Job? = null
+    private var replenishJob: Job? = null
+    private var crossfadeJob: Job? = null
+    private var loadTrackJob: Job? = null
+    private var restoredPendingSeekMs: Long = 0L
+    var onRepeatModeUpdated: ((Int) -> Unit)? = null
+    private val listenTracker = PlaybackListenTracker(playbackHistoryDao, scope, preferenceStore)
+    private val sessionCoordinator = PlaybackSessionCoordinator(sessionStore, scope)
 
     init {
-        scope.launch {
-            settingsRepository.settingsFlow.collectLatest { settings ->
-                latestSettings = settings
-                mediaController?.volume = 1.0f
-                scheduleSleepTimer(settings.sleepTimerIndex)
-            }
+        sessionCoordinator.restoreOnStartup { track, queue, posMs ->
+            if (_currentTrack.value != null) return@restoreOnStartup
+            restoredPendingSeekMs = posMs; val dur = track.durationMs.coerceAtLeast(0L)
+            _currentTrack.value = track; _queue.value = queue; _isPlaying.value = false; _currentPositionMs.value = posMs; _durationMs.value = dur
+            _uiState.update { it.copy(currentTrack = track, queue = queue, isPlaying = false, positionMs = posMs, durationMs = dur) }
         }
+        scope.launch { settingsRepository.settingsFlow.collectLatest { latestSettings = it; mediaController?.volume = 1.0f; scheduleSleepTimer(it.sleepTimerIndex) } }
         connect()
     }
 
@@ -104,28 +104,27 @@ class WorshipAudioController(
             controller.volume = 1.0f
             controller.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    _isPlaying.value = isPlaying
-                    _uiState.update { it.copy(isPlaying = isPlaying) }
+                    _isPlaying.value = isPlaying; _uiState.update { it.copy(isPlaying = isPlaying) }
+                    sessionCoordinator.onPlayingStateChanged(isPlaying, { _currentTrack.value }, { _queue.value }) {
+                        if ((mediaController?.mediaItemCount ?: 0) > 0) mediaController?.currentPosition ?: _currentPositionMs.value else _currentPositionMs.value
+                    }
                 }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    val matched = _queue.value.firstOrNull { it.id == mediaItem?.mediaId }
-                        ?: _queue.value.getOrNull(controller.currentMediaItemIndex)
+                    val matched = _queue.value.firstOrNull { it.id == mediaItem?.mediaId } ?: _queue.value.getOrNull(controller.currentMediaItemIndex)
                     if (matched != null) {
-                        _currentTrack.value = matched
-                        _uiState.update { it.copy(currentTrack = matched) }
-                        playedIds += matched.id
-                        scope.recordPlayHistoryAction(matched, savedTrackDao, preferenceStore)
+                        _currentTrack.value = matched; _uiState.update { it.copy(currentTrack = matched) }
+                        playedIds += matched.id; scope.recordPlayHistoryAction(matched, savedTrackDao, preferenceStore)
+                        val idx = _queue.value.indexOfFirst { it.id == matched.id }
+                        if (idx >= 0) replenishQueueIfNeeded(idx)
                     }
                     if (latestSettings.sleepTimerIndex == 3 && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) controller.pause()
                 }
-                override fun onPlayerError(error: PlaybackException) { handlePlayerError(error) }
+                override fun onRepeatModeChanged(repeatMode: Int) { _repeatMode.value = repeatMode; onRepeatModeUpdated?.invoke(repeatMode) }
+                override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    publishProgress()
-                    if (playbackState == Player.STATE_ENDED && _repeatMode.value != Player.REPEAT_MODE_ONE) {
-                        autoAdvanceOnEnd()
-                    }
+                    publishProgress(); if (playbackState == Player.STATE_ENDED && _repeatMode.value != Player.REPEAT_MODE_ONE) autoAdvanceOnEnd()
                 }
-                override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) { publishProgress() }
+                override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = publishProgress()
             })
             startProgressTicker()
             pendingLoad?.invoke(); pendingLoad = null
@@ -134,112 +133,116 @@ class WorshipAudioController(
 
     private fun autoAdvanceOnEnd() {
         listenTracker.flush(true)
-        val pre = _queue.value.firstOrNull { it.id == preResolvedNextId && preResolvedNextUrls.isNotEmpty() }
-        val next = pre ?: resolveNextAutoTrack(_queue.value, _currentTrack.value?.id, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet()) ?: return
+        val next = resolveNextAutoTrack(_queue.value, _currentTrack.value?.id, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet()) ?: return
         loadQueue(queue = _queue.value, startTrack = next, autoPlay = true)
     }
 
     private fun handlePlayerError(error: PlaybackException) {
-        val controller = mediaController
-        val track = _currentTrack.value
-        if (controller != null && track != null && isRetryableStreamError(error)) {
-            val nextIdx = activeCandidateIndex + 1
-            if (nextIdx < minOf(activeCandidateUrls.size, 3)) {
-                activeCandidateIndex = nextIdx
-                _playbackError.value = null
-                controller.setMediaItem(buildExoMediaItem(track, activeCandidateUrls[nextIdx]))
-                controller.prepare(); controller.play(); return
-            }
-            if (!retriedFreshExtract && !isLocalPlayableUri(track.streamUrl) && WorshipStreamDataSource.isYouTubePageUrl(track.streamUrl)) {
-                retriedFreshExtract = true
-                scope.launch {
-                    val fresh = withContext(Dispatchers.IO) {
-                        resolvePlayableUrisAction(context, track, track.streamUrl, savedTrackDao, streamDataSource)
-                    }
-                    if (fresh.isNotEmpty()) {
-                        activeCandidateUrls = fresh; activeCandidateIndex = 0; _playbackError.value = null
-                        controller.setMediaItem(buildExoMediaItem(track, fresh.first()))
-                        controller.prepare(); controller.play()
-                    } else _playbackError.value = friendlyPlaybackError(error)
-                }
-                return
-            }
-        }
-        _playbackError.value = friendlyPlaybackError(error)
+        val controller = mediaController; val track = _currentTrack.value
+        handlePlayerErrorAction(error, controller, track, activeCandidateUrls, activeCandidateIndex, retriedFreshExtract, context, savedTrackDao, streamDataSource, scope,
+            onRetryCandidate = { idx, url -> val a = track ?: return@handlePlayerErrorAction; activeCandidateIndex = idx; _playbackError.value = null; controller?.apply { setMediaItem(buildExoMediaItem(a, url)); prepare(); play() } },
+            onFreshStreamsReady = { fresh -> val a = track ?: return@handlePlayerErrorAction; activeCandidateUrls = fresh; activeCandidateIndex = 0; _playbackError.value = null; controller?.apply { setMediaItem(buildExoMediaItem(a, fresh.first())); prepare(); play() } },
+            onMarkRetried = { retriedFreshExtract = true }, onError = { _playbackError.value = it })
     }
 
-    fun playTrack(track: WorshipTrack, queue: List<WorshipTrack> = listOf(track)) =
-        loadQueue(queue = queue, startTrack = track, autoPlay = true)
+    private fun resetCrossfade() { crossfadeJob?.cancel(); crossfadeJob = null; mediaController?.volume = 1.0f }
 
-    fun loadQueue(queue: List<WorshipTrack>, startTrack: WorshipTrack? = queue.firstOrNull(), autoPlay: Boolean = true) {
+    fun playTrack(track: WorshipTrack, queue: List<WorshipTrack> = listOf(track)) {
+        loadTrackJob?.cancel(); queueExpansionJob?.cancel(); compilationSplitJob?.cancel(); resetCrossfade()
+        if (track.isLiveRadio) { loadQueue(queue = listOf(track), startTrack = track, autoPlay = true); return }
+        val cachedRelated = streamDataSource.getCachedRelatedTracks(track.streamUrl)
+        val initialQueue = listOf(track) + SmartQueueBuilder.buildUpNextQueue(track, queue, cachedRelated)
+        loadQueue(queue = initialQueue, startTrack = track, autoPlay = true) {
+            val (split, expand) = scope.launchPostStartBackgroundWork(track, queue, streamDataSource, { _currentTrack.value }, { _queue.value }) { updated ->
+                _queue.value = updated; _uiState.update { it.copy(queue = updated) }; preResolveNeighbors(updated, 0)
+            }
+            compilationSplitJob = split; queueExpansionJob = expand
+        }
+    }
+
+    fun loadQueue(queue: List<WorshipTrack>, startTrack: WorshipTrack? = queue.firstOrNull(), autoPlay: Boolean = true, initialSeekMs: Long = 0L, onPlaybackStarted: (() -> Unit)? = null) {
         val resolvedQueue = when { startTrack == null -> queue; queue.any { it.id == startTrack.id } -> queue; else -> listOf(startTrack) + queue }
         val active = startTrack ?: resolvedQueue.firstOrNull() ?: return
         val startIndex = resolvedQueue.indexOfFirst { it.id == active.id && it.streamUrl == active.streamUrl }.takeIf { it >= 0 } ?: resolvedQueue.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
         val selected = resolvedQueue.getOrNull(startIndex) ?: active
+        val previousStreamUrl = _currentTrack.value?.streamUrl
         val resolved = qualityResolver.resolveStream(selected, latestSettings)
+        restoredPendingSeekMs = 0L
         listenTracker.flush(false)
         _currentTrack.value = selected; _queue.value = resolvedQueue
         _uiState.update { it.copy(currentTrack = selected, queue = resolvedQueue, qualityLabel = resolved.qualityLabel) }
-        playedIds += selected.id
-        listenTracker.start(selected)
-        preResolvedNextId = null; preResolvedNextUrls = emptyList()
+        playedIds += selected.id; listenTracker.start(selected)
         scope.recordPlayHistoryAction(selected, savedTrackDao, preferenceStore)
-        val controller = mediaController ?: run { pendingLoad = { loadQueue(resolvedQueue, selected, autoPlay) }; connect(); return }
-        _playbackError.value = null
-        scope.launch {
-            val urls = preResolvedUrlsFor(selected) ?: withContext(Dispatchers.IO) {
-                resolvePlayableUrisAction(context, selected, resolved.url, savedTrackDao, streamDataSource)
-            }
+        preResolveNeighbors(resolvedQueue, startIndex); replenishQueueIfNeeded(startIndex)
+        val controller = mediaController ?: run { pendingLoad = { loadQueue(resolvedQueue, selected, autoPlay, initialSeekMs, onPlaybackStarted) }; connect(); return }
+        _playbackError.value = null; loadTrackJob?.cancel(); resetCrossfade()
+        val cachedUrls = if (previousStreamUrl == selected.streamUrl && activeCandidateUrls.isNotEmpty()) activeCandidateUrls else streamDataSource.getCachedAudioUrls(resolved.url)
+        val validCached = cachedUrls?.takeIf { it.isNotEmpty() && (!isLocalPlayableUri(it.first()) || isLocalUriReadable(context, normalizePlayableUri(it.first()))) }
+        if (!validCached.isNullOrEmpty()) { startMedia(controller, selected, validCached, autoPlay, initialSeekMs, onPlaybackStarted); return }
+        loadTrackJob = scope.launch {
+            val urls = withContext(Dispatchers.IO) { resolvePlayableUrisAction(context, selected, resolved.url, savedTrackDao, streamDataSource) }
             if (urls.isEmpty()) { _playbackError.value = "Unable to load audio stream. Please try another track."; return@launch }
-            activeCandidateUrls = urls; activeCandidateIndex = 0; retriedFreshExtract = false
-            controller.setMediaItem(buildExoMediaItem(selected, urls.first()))
-            controller.prepare()
-            if (autoPlay) controller.play()
-            preResolveNextIfNeeded()
+            startMedia(controller, selected, urls, autoPlay, initialSeekMs, onPlaybackStarted)
         }
     }
-
-    private fun preResolvedUrlsFor(track: WorshipTrack): List<String>? = if (preResolvedNextId == track.id && preResolvedNextUrls.isNotEmpty()) preResolvedNextUrls else null
-
-    private fun preResolveNextIfNeeded() {
-        val next = resolveNextAutoTrack(_queue.value, _currentTrack.value?.id, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet()) ?: return
-        if (preResolvedNextId == next.id && preResolvedNextUrls.isNotEmpty()) return
-        val resolved = qualityResolver.resolveStream(next, latestSettings)
-        scope.launch {
-            val urls = withContext(Dispatchers.IO) { resolvePlayableUrisAction(context, next, resolved.url, savedTrackDao, streamDataSource) }
-            if (urls.isNotEmpty()) { preResolvedNextId = next.id; preResolvedNextUrls = urls }
+    private fun startMedia(controller: MediaController, track: WorshipTrack, urls: List<String>, autoPlay: Boolean, initialSeekMs: Long, onPlaybackStarted: (() -> Unit)?) {
+        val primary = urls.first()
+        if (isLocalPlayableUri(primary) && !isLocalUriReadable(context, normalizePlayableUri(primary))) {
+            loadTrackJob = scope.launch {
+                val online = withContext(Dispatchers.IO) { validateOrClearOfflineUri(context, track.id, primary, savedTrackDao); resolvePlayableUrisAction(context, track, track.streamUrl, savedTrackDao, streamDataSource) }
+                if (online.isEmpty()) _playbackError.value = "Unable to load audio stream. Please try another track." else startMedia(controller, track, online, autoPlay, initialSeekMs, onPlaybackStarted)
+            }; return
         }
+        activeCandidateUrls = urls; activeCandidateIndex = 0; retriedFreshExtract = false
+        controller.setMediaItem(buildExoMediaItem(track, primary, streamDataSource.getCachedMimeType(track.streamUrl)))
+        if (initialSeekMs > 0L) controller.seekTo(initialSeekMs); controller.prepare(); if (autoPlay) controller.play(); onPlaybackStarted?.invoke()
     }
-
+    private fun preResolveNeighbors(queue: List<WorshipTrack>, currentIndex: Int) { preResolveJob = scope.preResolveNeighborsAction(context, queue, currentIndex, latestSettings, qualityResolver, savedTrackDao, streamDataSource, preResolveJob) }
     fun toggleLike(track: WorshipTrack) = scope.toggleLikeAction(track, savedTrackDao, downloadManager, latestSettings, preferenceStore)
+    fun toggleLikeCurrentTrack() { _currentTrack.value?.let(::toggleLike) }
     fun clearPlaybackError() { _playbackError.value = null }
-    fun playPause() { val c = mediaController ?: return; if (c.isPlaying) c.pause() else c.play() }
-    fun seekTo(positionMs: Long) { mediaController?.seekTo(positionMs.coerceAtLeast(0L)) }
-    fun skipNext() { stepQueue(1) }
-    fun skipPrevious() { stepQueue(-1) }
+    fun playPause() {
+        val c = mediaController
+        if (c == null || c.mediaItemCount == 0) {
+            val t = _currentTrack.value ?: return; val s = restoredPendingSeekMs; restoredPendingSeekMs = 0L
+            loadQueue(_queue.value.ifEmpty { listOf(t) }, t, true, s); return
+        }
+        if (c.isPlaying) c.pause() else c.play()
+    }
+    fun seekTo(positionMs: Long) {
+        val safe = positionMs.coerceAtLeast(0L); val c = mediaController
+        if (c == null || c.mediaItemCount == 0) { restoredPendingSeekMs = safe; _currentPositionMs.value = safe; _uiState.update { it.copy(positionMs = safe) } } else c.seekTo(safe)
+    }
+    fun saveCleanExitBlocking(positionMs: Long) = sessionCoordinator.saveCleanExitBlocking(_currentTrack.value, _queue.value, if ((mediaController?.mediaItemCount ?: 0) > 0) positionMs else _currentPositionMs.value)
+    fun skipNext() = stepQueue(1); fun skipPrevious() = stepQueue(-1)
     private fun stepQueue(delta: Int) {
         val list = _queue.value; if (list.isEmpty()) return
         val idx = list.indexOfFirst { it.id == _currentTrack.value?.id }.coerceAtLeast(0)
         loadQueue(queue = list, startTrack = list[(idx + delta + list.size) % list.size], autoPlay = true)
     }
-    fun toggleShuffle() { _shuffleEnabled.value = !_shuffleEnabled.value; mediaController?.shuffleModeEnabled = _shuffleEnabled.value }
-    fun cycleRepeatMode() {
-        _repeatMode.value = when (_repeatMode.value) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
-        mediaController?.repeatMode = _repeatMode.value
+    private fun replenishQueueIfNeeded(currentIndex: Int) {
+        if (_repeatMode.value != Player.REPEAT_MODE_OFF) return
+        val q = _queue.value; val current = _currentTrack.value ?: return
+        if (q.isEmpty() || current.isLiveRadio || currentIndex < q.size - 3 || replenishJob?.isActive == true) return
+        replenishJob = scope.replenishQueueAction(current, q, streamDataSource) { additions ->
+            val updated = (_queue.value + additions).distinctBy { it.id }
+            _queue.value = updated; _uiState.update { it.copy(queue = updated) }
+            preResolveNeighbors(updated, currentIndex)
+        }
     }
+    fun toggleShuffle() { _shuffleEnabled.value = !_shuffleEnabled.value; mediaController?.shuffleModeEnabled = _shuffleEnabled.value }
+    fun cycleRepeatMode(): Int = when (_repeatMode.value) {
+        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF
+    }.also { next -> _repeatMode.value = next; mediaController?.repeatMode = next; onRepeatModeUpdated?.invoke(next) }
     private fun publishProgress() {
         val c = mediaController ?: return
+        if (c.mediaItemCount == 0 && _currentTrack.value != null) return
         val pos = c.currentPosition.coerceAtLeast(0L)
-        val trackDur = _currentTrack.value?.durationMs?.takeIf { it > 0L } ?: 0L
-        val dur = c.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: trackDur
+        val dur = c.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: (_currentTrack.value?.durationMs?.takeIf { it > 0L } ?: 0L)
         _isPlaying.value = c.isPlaying; _currentPositionMs.value = pos; _durationMs.value = dur
         _uiState.update { it.copy(isPlaying = c.isPlaying, positionMs = pos, durationMs = dur) }
         listenTracker.onProgress(_currentTrack.value, pos, c.isPlaying)
-        if (dur > 0L && pos >= (dur * 0.75f).toLong()) preResolveNextIfNeeded()
     }
     private fun startProgressTicker() { progressJob?.cancel(); progressJob = scope.launch { while (true) { publishProgress(); delay(250L) } } }
-    private fun scheduleSleepTimer(index: Int) {
-        sleepTimerJob?.cancel(); val minutes = when (index) { 1 -> 15L; 2 -> 30L; else -> return }
-        sleepTimerJob = scope.launch { delay(minutes * 60_000L); mediaController?.pause(); settingsRepository.setSleepTimerIndex(0) }
-    }
+    private fun scheduleSleepTimer(index: Int) { sleepTimerJob?.cancel(); val mins = when (index) { 1 -> 15L; 2 -> 30L; else -> return }; sleepTimerJob = scope.launch { delay(mins * 60_000L); mediaController?.pause(); settingsRepository.setSleepTimerIndex(0) } }
 }

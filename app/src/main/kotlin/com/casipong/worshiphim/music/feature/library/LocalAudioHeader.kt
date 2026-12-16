@@ -30,7 +30,9 @@ import com.casipong.worshiphim.music.feature.artist.ArrowBackIcon
 @Composable
 fun LocalAudioHeader(
     selectedFilter: LocalAudioFilter,
+    hideShortUnder60s: Boolean,
     onFilterSelected: (LocalAudioFilter) -> Unit,
+    onToggleHideShort: () -> Unit,
     onBackClick: () -> Unit,
     onRescanClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -126,6 +128,30 @@ fun LocalAudioHeader(
                         text = filter.label,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (selected) colorScheme.onPrimary else colorScheme.onSurface
+                    )
+                }
+            }
+
+            item(key = "hide-short-60s") {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (hideShortUnder60s) colorScheme.secondaryContainer
+                            else colorScheme.surfaceContainer.copy(alpha = if (glass.isDark) 0.65f else 0.90f)
+                        )
+                        .border(
+                            1.dp,
+                            if (hideShortUnder60s) colorScheme.secondary else border,
+                            CircleShape
+                        )
+                        .clickable(onClick = onToggleHideShort)
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = if (hideShortUnder60s) "Hide < 60s ✓" else "Hide < 60s",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (hideShortUnder60s) colorScheme.onSecondaryContainer else colorScheme.onSurface
                     )
                 }
             }

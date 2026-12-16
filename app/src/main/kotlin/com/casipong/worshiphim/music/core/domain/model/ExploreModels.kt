@@ -25,3 +25,12 @@ data class WorshipMinistry(
     val useSecondaryRing: Boolean,
     val accentHue: Long
 )
+
+data class ExplorePlaylistItem(
+    val id: String,
+    val title: String,
+    val curator: String,
+    val trackCount: Long,
+    val artworkUrl: String,
+    val playlistUrl: String
+)

@@ -10,10 +10,14 @@ import com.casipong.worshiphim.music.core.data.local.PlaylistDao
 import com.casipong.worshiphim.music.core.data.local.PlaylistEntity
 import com.casipong.worshiphim.music.core.data.local.PlaylistWithTracks
 import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
+import com.casipong.worshiphim.music.core.datastore.SettingsRepository
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -33,25 +37,41 @@ class LibraryViewModel(
     private val playbackHistoryDao: PlaybackHistoryDao,
     private val downloadManager: WorshipDownloadManager,
     private val audioController: WorshipAudioController,
-    private val musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository
+    private val musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository,
+    private val settingsRepository: SettingsRepository? = null
 ) : ViewModel() {
 
     private val monthKey = currentMonthKey()
 
-    val uiState: StateFlow<LibraryUiState> = combine(
+    init {
+        settingsRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.settingsFlow
+                    .map { it.activeLocalFolderPath to it.hideShortAudioUnder60s }
+                    .distinctUntilChanged()
+                    .collectLatest { (folderPath, hideShort) ->
+                        musicRepository.scanLocalAudio(folderPath, hideShort)
+                    }
+            }
+        }
+    }
+
+    private val savedTracksTriple = combine(
         savedTrackDao.observeFavorites(),
         savedTrackDao.observeOfflineDownloads(),
-        savedTrackDao.observeRecentlyPlayed(),
+        savedTrackDao.observeRecentlyPlayed()
+    ) { liked, offline, recent -> Triple(liked, offline, recent) }
+
+    private val libraryMetaTriple = combine(
         playlistDao.observePlaylistsWithTracks(),
         savedTrackDao.observeTotalDownloadedBytes(),
         playbackHistoryDao.observeByMonth(monthKey)
-    ) { values ->
-        val liked = values[0] as List<com.casipong.worshiphim.music.core.data.local.SavedTrackEntity>
-        val offline = values[1] as List<com.casipong.worshiphim.music.core.data.local.SavedTrackEntity>
-        val recent = values[2] as List<com.casipong.worshiphim.music.core.data.local.SavedTrackEntity>
-        val playlists = values[3] as List<PlaylistWithTracks>
-        val bytes = values[4] as Long
-        val month = values[5] as List<com.casipong.worshiphim.music.core.data.local.PlaybackHistoryEntity>
+    ) { playlists, bytes, month -> Triple(playlists, bytes, month) }
+
+    val uiState: StateFlow<LibraryUiState> = combine(
+        savedTracksTriple,
+        libraryMetaTriple
+    ) { (liked, offline, recent), (playlists, bytes, month) ->
         LibraryUiState(
             likedTracks = liked.map { it.toDomain() },
             offlineDownloads = offline.map { it.toDomain() },
@@ -87,11 +107,12 @@ class LibraryViewModel(
             playbackHistoryDao: PlaybackHistoryDao,
             downloadManager: WorshipDownloadManager,
             audioController: WorshipAudioController,
-            musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository
+            musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository,
+            settingsRepository: SettingsRepository? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                LibraryViewModel(savedTrackDao, playlistDao, playbackHistoryDao, downloadManager, audioController, musicRepository) as T
+                LibraryViewModel(savedTrackDao, playlistDao, playbackHistoryDao, downloadManager, audioController, musicRepository, settingsRepository) as T
         }
 
         fun currentMonthKey(): String {

@@ -166,7 +166,7 @@ fun ShuffleIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
 }
 
 @Composable
-fun RepeatIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
+fun RepeatIcon(tint: Color, isRepeatOne: Boolean = false, modifier: Modifier = Modifier, size: Dp = 20.dp) {
     Canvas(modifier = modifier.size(size)) {
         val u = this.size.width / 24f
         val stroke = 1.9.dp.toPx()
@@ -179,5 +179,10 @@ fun RepeatIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) {
         )
         drawLine(tint, Offset(16f * u, 4f * u), Offset(18.5f * u, 6.5f * u), stroke, StrokeCap.Round)
         drawLine(tint, Offset(16f * u, 9f * u), Offset(18.5f * u, 6.5f * u), stroke, StrokeCap.Round)
+        if (isRepeatOne) {
+            val numStroke = 1.6.dp.toPx()
+            drawLine(tint, Offset(12f * u, 9.5f * u), Offset(12f * u, 14.5f * u), numStroke, StrokeCap.Round)
+            drawLine(tint, Offset(10.8f * u, 10.6f * u), Offset(12f * u, 9.5f * u), numStroke, StrokeCap.Round)
+        }
     }
 }

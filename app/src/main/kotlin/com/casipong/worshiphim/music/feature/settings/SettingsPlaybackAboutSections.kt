@@ -25,6 +25,7 @@ fun PlaybackDspSection(
     loudnessNorm: Boolean,
     usbDacBitPerfect: Boolean,
     keepScreenOnLyrics: Boolean,
+    dynamicLockscreenWallpaper: Boolean,
     sleepTimerIndex: Int,
     equalizerPresetLabel: String,
     onCrossfadeChange: (Float) -> Unit,
@@ -32,6 +33,7 @@ fun PlaybackDspSection(
     onLoudnessChange: (Boolean) -> Unit,
     onUsbDacChange: (Boolean) -> Unit,
     onKeepScreenChange: (Boolean) -> Unit,
+    onDynamicLockscreenWallpaperChange: (Boolean) -> Unit,
     onSleepTimerSelect: (Int) -> Unit,
     onOpenEqualizer: () -> Unit
 ) {
@@ -96,6 +98,13 @@ fun PlaybackDspSection(
 
         HorizontalDivider(color = dividerColor)
         SettingsSwitchRow("Keep Screen On During Lyrics", keepScreenOnLyrics, onKeepScreenChange)
+        HorizontalDivider(color = dividerColor)
+        SettingsSwitchRow(
+            title = "Dynamic Album Lockscreen Wallpaper",
+            subtitle = "Use current album art as lockscreen wallpaper while playing",
+            checked = dynamicLockscreenWallpaper,
+            onCheckedChange = onDynamicLockscreenWallpaperChange
+        )
         HorizontalDivider(color = dividerColor)
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

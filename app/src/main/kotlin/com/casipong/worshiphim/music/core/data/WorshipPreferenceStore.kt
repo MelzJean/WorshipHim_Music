@@ -28,6 +28,32 @@ class WorshipPreferenceStore(context: Context) {
         editor.apply()
     }
 
+    @Synchronized
+    fun recordPlayDuration(track: WorshipTrack, listenedMs: Long) {
+        if (listenedMs < 10_000L) return
+        val weight = (listenedMs / 30_000L).toInt().coerceIn(1, 5)
+        recordInteraction(track, weight)
+    }
+
+    @Synchronized
+    fun recordSearchQuery(query: String) {
+        val clean = query.trim()
+        if (clean.length < 2) return
+        val current = recentSearchQueries(MAX_SEARCH_HISTORY).toMutableList()
+        current.removeAll { it.equals(clean, ignoreCase = true) }
+        current.add(0, clean)
+        prefs.edit().putString(KEY_SEARCH_HISTORY, current.take(MAX_SEARCH_HISTORY).joinToString("\n")).apply()
+    }
+
+    fun recentSearchQueries(limit: Int = 8): List<String> =
+        prefs.getString(KEY_SEARCH_HISTORY, "")
+            .orEmpty()
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .take(limit)
+            .toList()
+
     fun totalSignals(): Int = prefs.getInt(KEY_TOTAL_SIGNALS, 0)
 
     fun topGenres(limit: Int = 2): List<HomeGenre> =
@@ -50,17 +76,23 @@ class WorshipPreferenceStore(context: Context) {
             }
 
     /**
-     * Starts 100% Tagalog Christian music on first launch, then gradually
-     * blends in the user's most-played artists and genres over time.
+     * Keeps For You strictly Tagalog Christian worship, rotating daily
+     * and only blending in Tagalog artists the user has interacted with.
      */
     fun personalizedQueries(): List<Pair<String, HomeGenre>> {
-        val signals = totalSignals()
-        val userQueries = buildUserQueries()
-        return when {
-            signals < WARMUP_THRESHOLD || userQueries.isEmpty() -> TAGALOG_DEFAULT_QUERIES
-            signals < ADAPTED_THRESHOLD -> (TAGALOG_DEFAULT_QUERIES.take(3) + userQueries.take(2)).distinctBy { it.first }
-            else -> (TAGALOG_DEFAULT_QUERIES.take(1) + userQueries.take(4)).distinctBy { it.first }
+        val daySeed = dailySeed()
+        val rotatedDefaults = TAGALOG_DEFAULT_QUERIES.shuffled(kotlin.random.Random(daySeed))
+        val tagalogUserQueries = buildTagalogUserQueries()
+        return if (tagalogUserQueries.isEmpty()) {
+            rotatedDefaults
+        } else {
+            (rotatedDefaults.take(4) + tagalogUserQueries.take(2)).distinctBy { it.first.lowercase() }
         }
+    }
+
+    private fun dailySeed(): Long {
+        val cal = java.util.Calendar.getInstance()
+        return (cal.get(java.util.Calendar.YEAR) * 1000L) + cal.get(java.util.Calendar.DAY_OF_YEAR)
     }
 
     fun scoreTrack(track: WorshipTrack): Int {
@@ -79,11 +111,11 @@ class WorshipPreferenceStore(context: Context) {
         return tagalogBoost + (genreHits * 4) + (artistHits * 10)
     }
 
-    private fun buildUserQueries(): List<Pair<String, HomeGenre>> {
-        val fromArtists = topArtists(3).map { artist -> "$artist worship songs" to HomeGenre.CONTEMPORARY }
-        val fromGenres = topGenres(2).map { genre -> genreQuery(genre) to genre }
-        return (fromArtists + fromGenres).distinctBy { it.first }
-    }
+    private fun buildTagalogUserQueries(): List<Pair<String, HomeGenre>> =
+        topArtists(6)
+            .filter { isTagalogText(it) }
+            .take(2)
+            .map { artist -> "$artist Tagalog worship" to HomeGenre.CONTEMPORARY }
 
     private fun genreQuery(genre: HomeGenre): String = when (genre) {
         HomeGenre.CONTEMPORARY -> "Contemporary Christian worship songs"
@@ -98,6 +130,8 @@ class WorshipPreferenceStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "worshiphim_preferences"
         private const val KEY_TOTAL_SIGNALS = "total_signals"
+        private const val KEY_SEARCH_HISTORY = "recent_search_queries"
+        private const val MAX_SEARCH_HISTORY = 12
         private const val GENRE_PREFIX = "genre_"
         private const val ARTIST_PREFIX = "artist_"
         private const val ARTIST_LABEL_PREFIX = "artist_label_"
@@ -108,23 +142,31 @@ class WorshipPreferenceStore(context: Context) {
             "tagalog", "opm", "papuri", "victory worship", "filipino",
             "tapat", "ikaw", "diyos", "panginoon", "hesus", "walang hanggan",
             "malayang pilipino", "his life", "ccf", "music ministry",
-            "salamat", "dakila", "banal", "puri", "awit", "buhay", "pag-ibig",
-            "pagsamba", "luwalhati", "kailanman", "tangi", "ako", "sa'yo", "sa iyo",
-            "aking", "puso", "espiritu", "katapatan", "biyaya", "musikatha",
-            "rommel guevara", "faithmusic", "papuri singers"
+            "salamat", "dakila", "banal", "awit", "buhay", "pag-ibig",
+            "pagsamba", "pagpupuri", "pupurihin", "luwalhati", "kailanman",
+            "tangi", "sa'yo", "sa iyo", "aking", "puso", "espiritu",
+            "katapatan", "biyaya", "musikatha", "rommel guevara",
+            "faithmusic", "papuri singers", "overflow tv", "kay buti",
+            "kaluwalhatian", "manunubos", "kaligtasan", "pag-asa",
+            "hesukristo", "walang imposible", "bagong awit", "hari ng mga hari"
         )
 
         val TAGALOG_DEFAULT_QUERIES: List<Pair<String, HomeGenre>> = listOf(
             "Tagalog Christian worship songs" to HomeGenre.CONTEMPORARY,
-            "Victory Worship Tagalog official audio" to HomeGenre.CONTEMPORARY,
+            "Victory Worship Tagalog" to HomeGenre.CONTEMPORARY,
             "OPM Christian praise and worship" to HomeGenre.ANTHEMS,
+            "Musikatha worship songs" to HomeGenre.CONTEMPORARY,
+            "Malayang Pilipino worship" to HomeGenre.CONTEMPORARY,
             "Tagalog Gospel songs papuri" to HomeGenre.GOSPEL_CHOIR,
             "Tagalog hymns acoustic worship" to HomeGenre.HYMNS
         )
 
-        fun isTagalogChristian(track: WorshipTrack): Boolean {
-            val haystack = "${track.title} ${track.artist} ${track.subtitle}".lowercase()
-            return TAGALOG_KEYWORDS.any { it in haystack }
+        fun isTagalogText(text: String): Boolean {
+            val lower = text.lowercase()
+            return TAGALOG_KEYWORDS.any { it in lower }
         }
+
+        fun isTagalogChristian(track: WorshipTrack): Boolean =
+            isTagalogText("${track.title} ${track.artist} ${track.subtitle}")
     }
 }

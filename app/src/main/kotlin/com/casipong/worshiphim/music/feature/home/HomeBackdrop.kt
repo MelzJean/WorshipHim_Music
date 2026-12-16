@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -84,11 +86,14 @@ fun HomeFeedBody(
     isPlaying: Boolean,
     isLoadingMore: Boolean = false,
     isRefreshing: Boolean = false,
+    isBackgroundRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     onLoadMore: () -> Unit = {},
     onSelectTrack: (WorshipTrack) -> Unit,
     onSeeTrending: () -> Unit,
     onSeeHymns: () -> Unit,
+    onSeeShelf: (String, List<WorshipTrack>) -> Unit = { _, _ -> },
+    hasMiniPlayer: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val hasContent = feed.spotlight != null ||
@@ -118,30 +123,22 @@ fun HomeFeedBody(
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
+        if (isBackgroundRefreshing) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .align(Alignment.TopCenter),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = Color.Transparent
+            )
+        }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 180.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = if (hasMiniPlayer) 180.dp else 104.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp)
     ) {
-        if (!hasContent) {
-            item(key = "home-loading") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 96.dp, start = 24.dp, end = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    Text(
-                        text = "Loading worship music...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
         feed.spotlight?.let { spotlight ->
             item(key = "hero-spotlight") {
                 HeroSpotlightSection(
@@ -165,7 +162,7 @@ fun HomeFeedBody(
                 WorshipCarouselSection(
                     title = "Trending CCM & Gospel",
                     tracks = feed.trending,
-                    onSeeAllClick = onSeeTrending,
+                    onSeeAllClick = { onSeeShelf("Trending CCM & Gospel", feed.trending) },
                     onTrackClick = onSelectTrack
                 )
             }
@@ -175,7 +172,7 @@ fun HomeFeedBody(
                 WorshipCarouselSection(
                     title = "Hymns & Acoustic Devotion",
                     tracks = feed.devotionalHymns,
-                    onSeeAllClick = onSeeHymns,
+                    onSeeAllClick = { onSeeShelf("Hymns & Acoustic Devotion", feed.devotionalHymns) },
                     onTrackClick = onSelectTrack
                 )
             }
@@ -184,7 +181,7 @@ fun HomeFeedBody(
             WorshipCarouselSection(
                 title = shelf.title,
                 tracks = shelf.tracks,
-                onSeeAllClick = onSeeTrending,
+                onSeeAllClick = { onSeeShelf(shelf.title, shelf.tracks) },
                 onTrackClick = onSelectTrack
             )
         }

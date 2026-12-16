@@ -143,6 +143,7 @@ fun QueueScreen(
             progress = progress,
             onTogglePlay = onTogglePlay,
             onPillClick = onDismiss,
+            opaqueSurface = true,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }

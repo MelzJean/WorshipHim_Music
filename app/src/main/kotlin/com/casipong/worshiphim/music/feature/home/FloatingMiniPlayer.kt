@@ -45,16 +45,20 @@ fun FloatingCapsuleMiniPlayer(
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
     val capsuleBg = if (glass.isDark) {
-        colorScheme.surfaceContainer.copy(alpha = 0.80f)
+        Color(0xFF0E1918).copy(alpha = 0.96f)
     } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
     }
-    val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.50f else 0.60f)
+    val border = if (glass.isDark) {
+        Color.White.copy(alpha = 0.12f)
+    } else {
+        colorScheme.outlineVariant.copy(alpha = 0.60f)
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(16.dp, CircleShape)
+            .shadow(8.dp, CircleShape)
             .clip(CircleShape)
             .background(capsuleBg)
             .border(1.dp, border, CircleShape)

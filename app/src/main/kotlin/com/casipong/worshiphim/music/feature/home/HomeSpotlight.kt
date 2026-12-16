@@ -41,13 +41,15 @@ fun WorshipArtwork(
     artworkUrl: String,
     contentDescription: String,
     accentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    preferMaxRes: Boolean = false
 ) {
     WorshipArtworkImage(
         artworkUrl = artworkUrl,
         contentDescription = contentDescription,
         accentColor = accentColor,
         modifier = modifier,
+        preferMaxRes = preferMaxRes,
         placeholder = {
             WaveformEmblemIcon(
                 tint = Color.White.copy(alpha = 0.22f),

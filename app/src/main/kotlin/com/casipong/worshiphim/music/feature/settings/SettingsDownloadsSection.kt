@@ -36,13 +36,15 @@ fun DownloadsStorageSection(
     wifiOnlyDl: Boolean,
     autoDlLiked: Boolean,
     autoDlLyrics: Boolean,
+    hideShortAudioUnder60s: Boolean,
     onDlQualitySelect: (Int) -> Unit,
     onPickFolder: () -> Unit,
     onClearCache: () -> Unit,
     onRemoveAllDownloads: () -> Unit,
     onWifiOnlyChange: (Boolean) -> Unit,
     onAutoDlLikedChange: (Boolean) -> Unit,
-    onAutoDlLyricsChange: (Boolean) -> Unit
+    onAutoDlLyricsChange: (Boolean) -> Unit,
+    onHideShortAudioChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
@@ -100,6 +102,8 @@ fun DownloadsStorageSection(
             )
         }
 
+        SettingsSwitchRow("Hide Audio Under 60 Seconds", hideShortAudioUnder60s, onHideShortAudioChange)
+        HorizontalDivider(color = dividerColor)
         SettingsSwitchRow("Download over Wi-Fi Only", wifiOnlyDl, onWifiOnlyChange)
         HorizontalDivider(color = dividerColor)
         SettingsSwitchRow("Auto-Download Liked Worship Songs", autoDlLiked, onAutoDlLikedChange)

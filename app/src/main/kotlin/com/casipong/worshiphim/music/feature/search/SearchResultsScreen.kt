@@ -2,6 +2,8 @@ package com.casipong.worshiphim.music.feature.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,37 +15,39 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.LibraryCollectionItem
 import com.casipong.worshiphim.music.core.domain.model.SearchFilter
-import com.casipong.worshiphim.music.core.domain.model.SearchSongMatch
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
 import com.casipong.worshiphim.music.feature.library.LibraryCatalogData
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun SearchResultsScreen(
     onSelectTrack: (WorshipTrack) -> Unit,
+    onOpenNowPlaying: () -> Unit = {},
     onSelectMinistry: (WorshipMinistry) -> Unit,
     onSelectPlaylist: (LibraryCollectionItem) -> Unit,
     onDismiss: () -> Unit,
+    hasMiniPlayer: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -51,31 +55,35 @@ fun SearchResultsScreen(
         (context.applicationContext as? WorshipHimApplication)?.container
     }
 
-    var query by rememberSaveable { mutableStateOf("") }
-    var selectedFilter by rememberSaveable { mutableStateOf(SearchFilter.TOP) }
-    var matchedSongs by remember { mutableStateOf<List<SearchSongMatch>>(emptyList()) }
-    var isSearching by remember { mutableStateOf(false) }
+    val searchViewModel: SearchViewModel? = if (appContainer != null) {
+        viewModel(
+            factory = SearchViewModel.factory(
+                streamDataSource = appContainer.worshipStreamDataSource,
+                catalogRepository = appContainer.catalogRepository,
+                preferenceStore = appContainer.preferenceStore
+            )
+        )
+    } else null
+    val uiState by searchViewModel?.uiState?.collectAsState() ?: remember { androidx.compose.runtime.mutableStateOf(SearchUiState()) }
+    val listState = rememberLazyListState()
 
     BackHandler(onBack = onDismiss)
 
+    val query = uiState.query
+    val selectedFilter = uiState.selectedFilter
+    val matchedSongs = uiState.matchedSongs
+    val isSearching = uiState.isSearching
     val q = query.trim()
 
-    LaunchedEffect(q) {
-        if (q.isBlank()) {
-            matchedSongs = emptyList()
-            isSearching = false
-            return@LaunchedEffect
-        }
-        isSearching = true
-        delay(350L)
-        val results = appContainer?.catalogRepository?.searchTracks(q).orEmpty()
-        matchedSongs = results.map { track ->
-            SearchSongMatch(
-                track = track,
-                durationLabel = if (track.isLiveRadio) "LIVE" else formatSearchDuration(track.durationMs)
-            )
-        }
-        isSearching = false
+    LaunchedEffect(listState, matchedSongs.size, uiState.hasMoreResults, uiState.isLoadingMore) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .distinctUntilChanged()
+            .collect { lastVisible ->
+                val totalItems = listState.layoutInfo.totalItemsCount
+                if (lastVisible != null && totalItems > 0 && lastVisible >= totalItems - 4) {
+                    searchViewModel?.loadMoreResults()
+                }
+            }
     }
 
     val matchedMinistry = remember(q) {
@@ -91,6 +99,11 @@ fun SearchResultsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
     ) {
         AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize())
 
@@ -98,14 +111,15 @@ fun SearchResultsScreen(
             SearchResultsHeader(
                 query = query,
                 selectedFilter = selectedFilter,
-                onQueryChange = { query = it },
-                onFilterSelected = { selectedFilter = it },
+                onQueryChange = { searchViewModel?.onQueryChange(it) },
+                onFilterSelected = { searchViewModel?.onFilterSelected(it) },
                 onBackClick = onDismiss
             )
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 16.dp, bottom = 180.dp),
+                contentPadding = PaddingValues(top = 16.dp, bottom = if (hasMiniPlayer) 180.dp else 104.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (q.isBlank()) {
@@ -144,8 +158,13 @@ fun SearchResultsScreen(
                                 ministry = matchedMinistry,
                                 onMinistryClick = { onSelectMinistry(matchedMinistry) },
                                 onPlayClick = {
-                                    matchedSongs.firstOrNull()?.let { onSelectTrack(it.track) }
-                                        ?: onSelectMinistry(matchedMinistry)
+                                    val firstTrack = matchedSongs.firstOrNull()?.track
+                                    if (firstTrack != null) {
+                                        onSelectTrack(firstTrack)
+                                        onOpenNowPlaying()
+                                    } else {
+                                        onSelectMinistry(matchedMinistry)
+                                    }
                                 }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -164,7 +183,13 @@ fun SearchResultsScreen(
                             )
                         }
                         items(items = matchedSongs, key = { it.track.id }) { match ->
-                            SearchSongRow(match = match, onClick = { onSelectTrack(match.track) })
+                            SearchSongRow(
+                                match = match,
+                                onClick = {
+                                    onSelectTrack(match.track)
+                                    onOpenNowPlaying()
+                                }
+                            )
                         }
                     }
 
@@ -187,6 +212,17 @@ fun SearchResultsScreen(
                         }
                     }
 
+                    if (uiState.isLoadingMore) {
+                        item(key = "search-loading-more") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+
                     if (matchedMinistry == null && matchedSongs.isEmpty() && matchedPlaylists.isEmpty()) {
                         item(key = "search-empty") {
                             SearchEmptyState(text = "No Christian or worship songs found for \"$q\".")
@@ -206,10 +242,4 @@ private fun SearchEmptyState(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp)
     )
-}
-
-private fun formatSearchDuration(ms: Long): String {
-    if (ms <= 0L) return "--:--"
-    val totalSec = ms / 1000L
-    return "%d:%02d".format(totalSec / 60L, totalSec % 60L)
 }

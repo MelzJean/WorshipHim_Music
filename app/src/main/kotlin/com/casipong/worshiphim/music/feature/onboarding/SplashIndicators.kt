@@ -9,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,14 +24,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun AnimatedGlassLoadingBar(
     progress: Float,
     primaryColor: Color,
     secondaryColor: Color,
-    trackColor: Color,
-    borderColor: Color
+    trackColor: Color
 ) {
     val shimmerTransition = rememberInfiniteTransition(label = "loadingShimmer")
     val shimmerX by shimmerTransition.animateFloat(
@@ -48,14 +48,13 @@ fun AnimatedGlassLoadingBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(10.dp)
+            .height(4.dp)
             .clip(CircleShape)
             .background(trackColor)
-            .border(1.dp, borderColor, CircleShape)
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(progress.coerceIn(0.04f, 1f))
+                .fillMaxWidth(progress.coerceIn(0.06f, 1f))
                 .fillMaxHeight()
                 .clip(CircleShape)
                 .background(
@@ -66,7 +65,7 @@ fun AnimatedGlassLoadingBar(
         )
         Canvas(
             modifier = Modifier
-                .fillMaxWidth(progress.coerceIn(0.04f, 1f))
+                .fillMaxWidth(progress.coerceIn(0.06f, 1f))
                 .fillMaxHeight()
                 .clip(CircleShape)
         ) {
@@ -94,46 +93,37 @@ fun AnimatedSanctuaryWaveform(
     modifier: Modifier = Modifier
 ) {
     val transition = rememberInfiniteTransition(label = "splashWave")
-    val anim1 by transition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bar1"
-    )
-    val anim2 by transition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(650, delayMillis = 180, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bar2"
-    )
-    val anim3 by transition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(650, delayMillis = 360, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bar3"
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavePhase"
     )
 
     Canvas(modifier = modifier) {
         val unitX = size.width / 120f
         val unitY = size.height / 120f
-        val bars = listOf(
-            Triple(14f, 18f, anim1),
-            Triple(29f, 40f, anim2),
-            Triple(44f, 62f, anim3),
-            Triple(55.5f, 92f, 1f),
-            Triple(67f, 62f, anim3),
-            Triple(82f, 40f, anim2),
-            Triple(97f, 18f, anim1)
-        )
-        bars.forEachIndexed { index, (x, baseH, scaleY) ->
-            val isCenter = index == 3
+        val baseHeights = listOf(28f, 52f, 74f, 96f, 74f, 52f, 28f)
+        val xPositions = listOf(14f, 29f, 44f, 55.5f, 67f, 82f, 97f)
+        val phaseOffsets = listOf(0.0f, 1.1f, 2.3f, 0.6f, 3.2f, 1.9f, 4.1f)
+        val minScale = 0.35f
+        val maxScale = 1.0f
+
+        baseHeights.forEachIndexed { index, baseH ->
+            val raw = (sin(phase + phaseOffsets[index]) + 1f) * 0.5f
+            val eased = FastOutSlowInEasing.transform(raw)
+            val scaleY = minScale + (maxScale - minScale) * eased
             val h = baseH * scaleY * unitY
             val top = (size.height - h) / 2f
             val w = 9f * unitX
             val r = 4.5f * unitX
+            val isCenter = index == 3
             drawRoundRect(
-                color = if (isCenter) secondaryColor else primaryColor.copy(alpha = 0.80f + 0.20f * scaleY),
-                topLeft = Offset(x * unitX, top),
+                color = if (isCenter) secondaryColor else primaryColor.copy(alpha = 0.78f + 0.22f * eased),
+                topLeft = Offset(xPositions[index] * unitX, top),
                 size = Size(w, h),
                 cornerRadius = CornerRadius(r, r)
             )

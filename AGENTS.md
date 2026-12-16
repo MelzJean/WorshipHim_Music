@@ -24,3 +24,6 @@ All AI coding agents working in this repository must follow these rules without 
 ## 5. Performance, Null Safety & Bug Prevention
 - **Optimize for smooth UX**: Minimize unnecessary recompositions (use `remember`, `@Immutable`/`@Stable` state models, stable keys in lazy lists, and background dispatchers for I/O and audio work).
 - **Inspect for nullability & bugs**: Avoid unsafe `!!` operators, guard nullable/blank inputs explicitly, and handle edge cases (empty states, missing network, lifecycle/playback interruptions) cleanly.
+
+## 6. Search Filtering Separation
+- **Search Filtering Separation**: User-initiated `SearchScreen` queries MUST use `WorshipSearchFilter.isAllowedInUserSearch` (never `isAllowedInAutoDiscovery` or `isStrictTagalogWorship`). `isAllowedInUserSearch` must never allow unverified secular artists like `"air supply"`, while always allowing tracks whose artist/channel is a verified worship ministry (so `"kanlungan mj flores"` passes) or whose title/artist contains English/Tagalog/Bisaya worship markers.

@@ -15,7 +15,9 @@ data class LrcLibTrackDto(
     val artistName: String? = null,
     val syncedLyrics: String? = null,
     val plainLyrics: String? = null
-)
+) {
+    val hasLyrics: Boolean get() = !syncedLyrics.isNullOrBlank() || !plainLyrics.isNullOrBlank()
+}
 
 data class LyricsResult(
     val syncedLyrics: String? = null,
@@ -28,33 +30,36 @@ class LrcLibDataSource(private val httpClient: HttpClient) {
 
     suspend fun fetchLyrics(artist: String, title: String): LyricsResult? {
         val cleanArtist = artist.trim()
-        val cleanTitle = title.trim()
-        if (cleanArtist.isBlank() || cleanTitle.isBlank()) return null
-        return runCatching { fetchByGet(cleanArtist, cleanTitle) }.getOrNull()
-            ?: runCatching { fetchBySearch(cleanArtist, cleanTitle) }.getOrNull()
+        val cleanTitle = cleanWorshipTitle(title).substringBefore("|").trim().ifBlank { title.trim() }
+        if (cleanTitle.isBlank()) return null
+        val dto = fetchExact(cleanArtist, cleanTitle)
+            ?: searchCandidates(listOf(cleanTitle, cleanArtist).filter { it.isNotBlank() }.joinToString(" "))
+                .let { list -> list.firstOrNull { !it.syncedLyrics.isNullOrBlank() } ?: list.firstOrNull() }
+            ?: return null
+        return LyricsResult(
+            syncedLyrics = dto.syncedLyrics?.takeIf { it.isNotBlank() },
+            plainLyrics = dto.plainLyrics?.takeIf { it.isNotBlank() }
+        ).takeIf { it.hasContent }
     }
 
-    private suspend fun fetchByGet(artist: String, title: String): LyricsResult? {
-        val dto: LrcLibTrackDto = httpClient.get("https://lrclib.net/api/get") {
+    suspend fun fetchExact(artist: String, title: String): LrcLibTrackDto? = runCatching {
+        if (artist.isBlank() || title.isBlank()) return null
+        httpClient.get("https://lrclib.net/api/get") {
             parameter("artist_name", artist)
             parameter("track_name", title)
-            header(HttpHeaders.UserAgent, "WorshipHimMusic/1.0.0")
-        }.body()
-        return dto.toResult().takeIf { it.hasContent }
-    }
+            header(HttpHeaders.UserAgent, USER_AGENT)
+        }.body<LrcLibTrackDto>().takeIf { it.hasLyrics }
+    }.getOrNull()
 
-    private suspend fun fetchBySearch(artist: String, title: String): LyricsResult? {
-        val results: List<LrcLibTrackDto> = httpClient.get("https://lrclib.net/api/search") {
-            parameter("q", "$artist $title")
-            header(HttpHeaders.UserAgent, "WorshipHimMusic/1.0.0")
-        }.body()
-        val match = results.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
-            ?: results.firstOrNull { !it.plainLyrics.isNullOrBlank() }
-        return match?.toResult()?.takeIf { it.hasContent }
-    }
+    suspend fun searchCandidates(query: String): List<LrcLibTrackDto> = runCatching {
+        if (query.isBlank()) return emptyList()
+        httpClient.get("https://lrclib.net/api/search") {
+            parameter("q", query)
+            header(HttpHeaders.UserAgent, USER_AGENT)
+        }.body<List<LrcLibTrackDto>>().filter { it.hasLyrics }
+    }.getOrDefault(emptyList())
 
-    private fun LrcLibTrackDto.toResult() = LyricsResult(
-        syncedLyrics = syncedLyrics?.takeIf { it.isNotBlank() },
-        plainLyrics = plainLyrics?.takeIf { it.isNotBlank() }
-    )
+    private companion object {
+        const val USER_AGENT = "WorshipHimMusic/1.0.0"
+    }
 }

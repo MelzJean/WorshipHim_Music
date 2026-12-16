@@ -1,6 +1,7 @@
 package com.casipong.worshiphim.music.feature.library
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -31,8 +32,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.data.LocalAudioScanner
 import com.casipong.worshiphim.music.core.domain.model.LocalAudioFilter
 import com.casipong.worshiphim.music.core.domain.model.LocalAudioTrackItem
+import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
 import kotlinx.coroutines.launch
@@ -65,15 +68,34 @@ fun LocalAudioScreen(
     var selectedFilter by rememberSaveable { mutableStateOf(LocalAudioFilter.ALL) }
     var isScanning by remember { mutableStateOf(false) }
 
+    val settings by appContainer?.settingsRepository?.settingsFlow?.collectAsState(initial = UserSettings())
+        ?: remember { mutableStateOf(UserSettings()) }
     val scannedTracks by appContainer?.musicRepository?.localTracks?.collectAsState()
         ?: remember { mutableStateOf(emptyList()) }
 
-    fun triggerScan() {
+    fun triggerScan(
+        folderPath: String = settings.activeLocalFolderPath,
+        hideShort: Boolean = settings.hideShortAudioUnder60s
+    ) {
         if (appContainer == null || isScanning) return
         scope.launch {
             isScanning = true
-            runCatching { appContainer.musicRepository.scanLocalAudio() }
+            runCatching { appContainer.musicRepository.scanLocalAudio(folderPath, hideShort) }
             isScanning = false
+        }
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val displayPath = LocalAudioScanner.resolveTreeDisplayPath(uri)
+            scope.launch {
+                appContainer?.settingsRepository?.setActiveLocalFolder(displayPath, uri.toString())
+            }
         }
     }
 
@@ -86,16 +108,16 @@ fun LocalAudioScreen(
 
     BackHandler(onBack = onDismiss)
 
-    LaunchedEffect(hasPermission) {
-        if (hasPermission && scannedTracks.isEmpty()) {
-            triggerScan()
-        } else if (!hasPermission) {
+    LaunchedEffect(hasPermission, settings.activeLocalFolderPath, settings.hideShortAudioUnder60s) {
+        if (hasPermission) {
+            triggerScan(settings.activeLocalFolderPath, settings.hideShortAudioUnder60s)
+        } else {
             permissionLauncher.launch(requiredPermission)
         }
     }
 
-    val allItems = remember(scannedTracks) {
-        if (scannedTracks.isEmpty()) {
+    val allItems = remember(scannedTracks, hasPermission) {
+        if (scannedTracks.isEmpty() && !hasPermission) {
             LocalAudioCatalogData.tracks
         } else {
             scannedTracks.map { track ->
@@ -138,7 +160,13 @@ fun LocalAudioScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             LocalAudioHeader(
                 selectedFilter = selectedFilter,
+                hideShortUnder60s = settings.hideShortAudioUnder60s,
                 onFilterSelected = { selectedFilter = it },
+                onToggleHideShort = {
+                    scope.launch {
+                        appContainer?.settingsRepository?.setHideShortAudioUnder60s(!settings.hideShortAudioUnder60s)
+                    }
+                },
                 onBackClick = onDismiss,
                 onRescanClick = {
                     if (hasPermission) triggerScan()
@@ -154,7 +182,8 @@ fun LocalAudioScreen(
                 item(key = "storage-banner") {
                     LocalStorageBannerCard(
                         statusText = bannerStatus,
-                        folderPath = "/storage/emulated/0/Music",
+                        folderPath = settings.activeLocalFolderPath,
+                        onChangeFolderClick = { folderPickerLauncher.launch(null) },
                         modifier = Modifier.padding(bottom = 10.dp)
                     )
                 }

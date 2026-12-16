@@ -15,6 +15,7 @@ import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.network.ImagePrefetcher
 
 
 @Stable
@@ -24,6 +25,7 @@ class HomePlaybackBridge(
     val displayProgress: Float,
     val feed: HomeFeedContent,
     val isLoading: Boolean,
+    val isBackgroundRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
     val errorMessage: String?,
     val onSelectTrack: (WorshipTrack) -> Unit,
@@ -53,7 +55,9 @@ fun rememberHomePlaybackBridge(selectedGenre: HomeGenre): HomePlaybackBridge {
     }
 
     LaunchedEffect(selectedGenre, homeViewModel) {
-        homeViewModel?.selectGenre(selectedGenre)
+        if (homeViewModel != null && homeViewModel.uiState.value.selectedGenre != selectedGenre) {
+            homeViewModel.selectGenre(selectedGenre)
+        }
     }
 
     val homeState = homeViewModel?.uiState?.collectAsState()?.value
@@ -64,7 +68,7 @@ fun rememberHomePlaybackBridge(selectedGenre: HomeGenre): HomePlaybackBridge {
     var playbackProgress by remember { mutableFloatStateOf(0.0f) }
 
     val feed = homeState?.feed ?: remember { HomeFeedContent(null, emptyList(), emptyList(), emptyList(), emptyList()) }
-    val displayTrack = playbackState?.currentTrack ?: activeTrack ?: homeState?.feed?.spotlight
+    val displayTrack = playbackState?.currentTrack ?: activeTrack
     val displayPlaying = if (playbackState?.currentTrack != null) playbackState.isPlaying else isPlaying
     val displayProgress = if (playbackState != null && playbackState.durationMs > 0L) {
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -78,12 +82,23 @@ fun rememberHomePlaybackBridge(selectedGenre: HomeGenre): HomePlaybackBridge {
             .distinctBy { it.id }
     }
 
+    LaunchedEffect(allTracks) {
+        if (allTracks.isNotEmpty()) {
+            ImagePrefetcher.prefetchThumbnails(
+                context = context,
+                urls = allTracks.map { it.artworkUrl },
+                maxCount = 8
+            )
+        }
+    }
+
     return HomePlaybackBridge(
         displayTrack = displayTrack,
         displayPlaying = displayPlaying,
         displayProgress = displayProgress,
         feed = feed,
-        isLoading = homeState?.isLoading == true,
+        isLoading = homeState?.isManualRefreshing == true,
+        isBackgroundRefreshing = homeState?.isBackgroundRefreshing == true,
         isLoadingMore = homeState?.isLoadingMore == true,
         errorMessage = homeState?.errorMessage,
         onSelectTrack = { track ->

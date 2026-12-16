@@ -29,7 +29,6 @@ import com.casipong.worshiphim.music.core.domain.model.SearchSongMatch
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.ui.theme.DarkOnSecondary
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
-import com.casipong.worshiphim.music.feature.artist.MoreVertDotsIcon
 import com.casipong.worshiphim.music.feature.artist.VerifiedBadgeIcon
 import com.casipong.worshiphim.music.feature.home.PlayPauseGlyph
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
@@ -136,55 +135,12 @@ fun SearchSongRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glass = LocalLiquidGlassColors.current
-    val colorScheme = MaterialTheme.colorScheme
-    val cardBg = if (glass.isDark) {
-        colorScheme.surfaceContainer.copy(alpha = 0.65f)
-    } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
-    }
-    val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
-    val shape = RoundedCornerShape(16.dp)
-
-    Row(
+    SearchTrackRow(
+        track = match.track,
+        durationLabel = match.durationLabel,
+        onClick = onClick,
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .then(if (!glass.isDark) Modifier.shadow(2.dp, shape) else Modifier)
-            .clip(shape)
-            .background(cardBg)
-            .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        WorshipArtwork(
-            artworkUrl = match.track.artworkUrl,
-            contentDescription = match.track.title,
-            accentColor = Color(match.track.accentHue),
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = match.track.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "${match.track.artist} • ${match.durationLabel}",
-                style = MaterialTheme.typography.labelMedium,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        MoreVertDotsIcon(tint = colorScheme.onSurfaceVariant)
-    }
+    )
 }
 
 @Composable

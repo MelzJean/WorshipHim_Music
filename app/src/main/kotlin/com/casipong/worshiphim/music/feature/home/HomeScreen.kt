@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import com.casipong.worshiphim.music.core.domain.model.BottomNavTab
@@ -35,6 +36,7 @@ fun HomeScreen(
     themeMode: ThemeModeOption,
     onThemeModeChange: (ThemeModeOption) -> Unit,
     onToggleTheme: () -> Unit,
+    onEmblemPositioned: (Offset, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var selectedGenre by remember { mutableStateOf(HomeGenre.FOR_YOU) }
@@ -78,7 +80,8 @@ fun HomeScreen(
                         onToggleTheme = onToggleTheme,
                         onSearchClick = { isSearchOpen = true },
                         onUpdatesClick = { isUpdatesOpen = true },
-                        onSettingsClick = { isSettingsOpen = true }
+                        onSettingsClick = { isSettingsOpen = true },
+                        onEmblemPositioned = onEmblemPositioned
                     )
 
                     HomeFeedBody(
@@ -87,11 +90,14 @@ fun HomeScreen(
                         isPlaying = playback.displayPlaying,
                         isLoadingMore = playback.isLoadingMore,
                         isRefreshing = playback.isLoading,
+                        isBackgroundRefreshing = playback.isBackgroundRefreshing,
                         onRefresh = playback.onRefresh,
                         onLoadMore = playback.onLoadMore,
                         onSelectTrack = playback.onSelectTrack,
                         onSeeTrending = { selectedTab = BottomNavTab.EXPLORE },
-                        onSeeHymns = { selectedTab = BottomNavTab.LIBRARY }
+                        onSeeHymns = { selectedTab = BottomNavTab.LIBRARY },
+                        onSeeShelf = { title, tracks -> selectedPlaylist = PlaylistCatalogData.forShelf(title, tracks) },
+                        hasMiniPlayer = playback.displayTrack != null
                     )
                 }
 
@@ -103,7 +109,8 @@ fun HomeScreen(
                         },
                         onMinistryClick = { selectedMinistry = it },
                         onSearchSubmit = { isSearchOpen = true },
-                        onToggleTheme = onToggleTheme
+                        onToggleTheme = onToggleTheme,
+                        hasMiniPlayer = playback.displayTrack != null
                     )
                 }
 
@@ -115,7 +122,9 @@ fun HomeScreen(
                         onOpenLocalAudio = { isLocalAudioOpen = true },
                         onOpenRecap = { isRecapOpen = true },
                         onOpenTeamLineUp = { isTeamLineUpOpen = true },
-                        onToggleTheme = onToggleTheme
+                        onOpenLiked = { selectedPlaylist = PlaylistCatalogData.forLikedTracks(it) },
+                        onToggleTheme = onToggleTheme,
+                        hasMiniPlayer = playback.displayTrack != null
                     )
                 }
             }
@@ -160,30 +169,28 @@ fun HomeScreen(
         com.casipong.worshiphim.music.feature.player.PlaybackErrorBanner(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp)
         )
-        if (playback.displayTrack != null) {
-            FloatingBottomChrome(
-                currentTrack = playback.displayTrack,
-                isPlaying = playback.displayPlaying,
-                progress = playback.displayProgress,
-                selectedTab = selectedTab,
-                onTogglePlay = playback.onTogglePlay,
-                onMiniPlayerClick = { isNowPlayingOpen = true },
-                onTabSelected = {
-                    isSearchOpen = false
-                    isSettingsOpen = false
-                    isLocalAudioOpen = false
-                    isCreatePlaylistOpen = false
-                    isRecapOpen = false
-                    isTeamLineUpOpen = false
-                    isUpdatesOpen = false
-                    isConnectionStatusOpen = false
-                    selectedMinistry = null
-                    selectedPlaylist = null
-                    selectedTab = it
-                },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-        }
+        FloatingBottomChrome(
+            currentTrack = playback.displayTrack,
+            isPlaying = playback.displayPlaying,
+            progress = playback.displayProgress,
+            selectedTab = selectedTab,
+            onTogglePlay = playback.onTogglePlay,
+            onMiniPlayerClick = { isNowPlayingOpen = true },
+            onTabSelected = {
+                isSearchOpen = false
+                isSettingsOpen = false
+                isLocalAudioOpen = false
+                isCreatePlaylistOpen = false
+                isRecapOpen = false
+                isTeamLineUpOpen = false
+                isUpdatesOpen = false
+                isConnectionStatusOpen = false
+                selectedMinistry = null
+                selectedPlaylist = null
+                selectedTab = it
+            },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
 
         AnimatedVisibility(
             visible = isNowPlayingOpen && playback.displayTrack != null,

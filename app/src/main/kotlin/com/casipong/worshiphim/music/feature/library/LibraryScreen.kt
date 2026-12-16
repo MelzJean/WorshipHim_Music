@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.LibraryCollectionItem
 import com.casipong.worshiphim.music.core.domain.model.LibraryFilter
+import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import java.util.Calendar
 import java.util.Locale
 
@@ -36,7 +37,9 @@ fun LibraryScreen(
     onOpenLocalAudio: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenTeamLineUp: () -> Unit,
+    onOpenLiked: (List<com.casipong.worshiphim.music.core.domain.model.WorshipTrack>) -> Unit = {},
     onToggleTheme: () -> Unit,
+    hasMiniPlayer: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -94,7 +97,7 @@ fun LibraryScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 180.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = if (hasMiniPlayer) 180.dp else 104.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item(key = "library-summary") {
@@ -102,7 +105,7 @@ fun LibraryScreen(
                     likedCount = libraryState.likedTracks.size,
                     offlineCount = libraryState.offlineDownloads.size,
                     offlineBytes = libraryState.totalDownloadedBytes,
-                    onLikedClick = onOpenRecap,
+                    onLikedClick = { onOpenLiked(libraryState.likedTracks) },
                     onOfflineClick = onOpenLocalAudio
                 )
                 Spacer(modifier = Modifier.height(10.dp))

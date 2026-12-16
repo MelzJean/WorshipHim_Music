@@ -45,12 +45,16 @@ class SettingsRepository(private val context: Context) {
         val LOUDNESS_BOOST = booleanPreferencesKey("loudness_boost_enabled")
         val BIT_PERFECT_DAC = booleanPreferencesKey("bit_perfect_usb_dac")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on_lyrics")
+        val DYNAMIC_LOCKSCREEN_WALLPAPER = booleanPreferencesKey("dynamic_lockscreen_wallpaper")
         val SLEEP_TIMER = intPreferencesKey("sleep_timer_index")
         val SYNC_CHORDS = booleanPreferencesKey("sync_chords_worshiphim")
         val ONBOARDING_DONE = booleanPreferencesKey("has_completed_onboarding")
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         val EQ_PRESET = stringPreferencesKey("eq_preset")
         val EQ_BANDS = stringPreferencesKey("eq_bands")
+        val HIDE_SHORT_AUDIO_60S = booleanPreferencesKey("hide_short_audio_under_60s")
+        val ACTIVE_LOCAL_FOLDER_PATH = stringPreferencesKey("active_local_folder_path")
+        val ACTIVE_LOCAL_FOLDER_URI = stringPreferencesKey("active_local_folder_uri")
     }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data
@@ -79,12 +83,16 @@ class SettingsRepository(private val context: Context) {
                 loudnessBoostEnabled = prefs[Keys.LOUDNESS_BOOST] ?: true,
                 bitPerfectUsbDac = prefs[Keys.BIT_PERFECT_DAC] ?: true,
                 keepScreenOnLyrics = prefs[Keys.KEEP_SCREEN_ON] ?: true,
+                dynamicLockscreenWallpaper = prefs[Keys.DYNAMIC_LOCKSCREEN_WALLPAPER] ?: false,
                 sleepTimerIndex = prefs[Keys.SLEEP_TIMER] ?: 0,
                 syncChordsWithWorshipHim = prefs[Keys.SYNC_CHORDS] ?: true,
                 hasCompletedOnboarding = prefs[Keys.ONBOARDING_DONE] ?: false,
                 equalizerEnabled = prefs[Keys.EQ_ENABLED] ?: true,
                 equalizerPreset = prefs[Keys.EQ_PRESET] ?: "Flat",
-                equalizerBands = prefs[Keys.EQ_BANDS] ?: "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"
+                equalizerBands = prefs[Keys.EQ_BANDS] ?: "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+                hideShortAudioUnder60s = prefs[Keys.HIDE_SHORT_AUDIO_60S] ?: true,
+                activeLocalFolderPath = prefs[Keys.ACTIVE_LOCAL_FOLDER_PATH] ?: "/storage/emulated/0/Music",
+                activeLocalFolderUri = prefs[Keys.ACTIVE_LOCAL_FOLDER_URI]
             )
         }
 
@@ -105,12 +113,22 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLoudnessBoostEnabled(enabled: Boolean) = update(Keys.LOUDNESS_BOOST, enabled)
     suspend fun setBitPerfectUsbDac(enabled: Boolean) = update(Keys.BIT_PERFECT_DAC, enabled)
     suspend fun setKeepScreenOnLyrics(enabled: Boolean) = update(Keys.KEEP_SCREEN_ON, enabled)
+    suspend fun setDynamicLockscreenWallpaper(enabled: Boolean) = update(Keys.DYNAMIC_LOCKSCREEN_WALLPAPER, enabled)
     suspend fun setSleepTimerIndex(index: Int) = update(Keys.SLEEP_TIMER, index)
     suspend fun setSyncChordsWithWorshipHim(enabled: Boolean) = update(Keys.SYNC_CHORDS, enabled)
     suspend fun setOnboardingCompleted(completed: Boolean) = update(Keys.ONBOARDING_DONE, completed)
     suspend fun setEqualizerEnabled(enabled: Boolean) = update(Keys.EQ_ENABLED, enabled)
     suspend fun setEqualizerPreset(preset: String) = update(Keys.EQ_PRESET, preset)
     suspend fun setEqualizerBands(bands: String) = update(Keys.EQ_BANDS, bands)
+    suspend fun setHideShortAudioUnder60s(enabled: Boolean) = update(Keys.HIDE_SHORT_AUDIO_60S, enabled)
+
+    suspend fun setActiveLocalFolder(displayPath: String, treeUri: String?) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_LOCAL_FOLDER_PATH] = displayPath.ifBlank { "/storage/emulated/0/Music" }
+            if (treeUri.isNullOrBlank()) prefs.remove(Keys.ACTIVE_LOCAL_FOLDER_URI)
+            else prefs[Keys.ACTIVE_LOCAL_FOLDER_URI] = treeUri
+        }
+    }
 
     suspend fun setDownloadDirectory(uri: String, displayLabel: String) {
         context.settingsDataStore.edit { prefs ->

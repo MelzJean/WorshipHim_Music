@@ -65,7 +65,7 @@ class WorshipDownloadManager(
             return
         }
         val rawUrl = track.streamUrl.trim()
-        val url = if (com.casipong.worshiphim.music.core.network.WorshipStreamDataSource.isYouTubePageUrl(rawUrl)) {
+        val url = if (com.casipong.worshiphim.music.core.network.WorshipStreamDataSource.isStreamPageUrl(rawUrl)) {
             streamDataSource.resolvePlayableAudioUrl(rawUrl).orEmpty()
         } else rawUrl
         if (url.isBlank()) {

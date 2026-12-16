@@ -1,5 +1,10 @@
 package com.casipong.worshiphim.music.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +33,7 @@ import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 
 @Composable
 fun FloatingBottomChrome(
-    currentTrack: WorshipTrack,
+    currentTrack: WorshipTrack?,
     isPlaying: Boolean,
     progress: Float,
     selectedTab: BottomNavTab,
@@ -44,13 +49,21 @@ fun FloatingBottomChrome(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FloatingCapsuleMiniPlayer(
-            track = currentTrack,
-            isPlaying = isPlaying,
-            progress = progress,
-            onTogglePlay = onTogglePlay,
-            onClick = onMiniPlayerClick
-        )
+        AnimatedVisibility(
+            visible = currentTrack != null,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut()
+        ) {
+            currentTrack?.let { track ->
+                FloatingCapsuleMiniPlayer(
+                    track = track,
+                    isPlaying = isPlaying,
+                    progress = progress,
+                    onTogglePlay = onTogglePlay,
+                    onClick = onMiniPlayerClick
+                )
+            }
+        }
 
         FloatingCapsuleBottomNav(
             selectedTab = selectedTab,

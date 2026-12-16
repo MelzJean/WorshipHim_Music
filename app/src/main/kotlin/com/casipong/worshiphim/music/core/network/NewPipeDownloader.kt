@@ -84,11 +84,14 @@ class NewPipeDownloader(
             }
         }
 
+        fun playbackOkHttpClient(): OkHttpClient = instance.client
+
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .followRedirects(true)
+            .followSslRedirects(true)
             .build()
     }
 }

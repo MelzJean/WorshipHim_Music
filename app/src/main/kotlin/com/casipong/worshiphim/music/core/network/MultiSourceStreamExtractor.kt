@@ -1,0 +1,237 @@
+package com.casipong.worshiphim.music.core.network
+
+import android.util.Log
+import androidx.media3.common.MimeTypes
+import okhttp3.Request
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.VideoStream
+
+object MultiSourceStreamExtractor {
+
+    fun isSoundCloudUrl(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return isHttpUrl(lower) && ("://soundcloud.com/" in lower || "://m.soundcloud.com/" in lower || "://on.soundcloud.com/" in lower)
+    }
+
+    fun isBandcampUrl(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return isHttpUrl(lower) && (".bandcamp.com/" in lower || lower.endsWith(".bandcamp.com") || "://bandcamp.com/" in lower)
+    }
+
+    fun isYouTubeUrl(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return isHttpUrl(lower) && ("youtube.com/watch" in lower || "youtu.be/" in lower || "youtube.com/shorts/" in lower || "youtube.com/live/" in lower || "youtube.com/embed/" in lower)
+    }
+
+    fun isSupportedStreamPageUrl(url: String): Boolean =
+        isYouTubeUrl(url) || isSoundCloudUrl(url) || isBandcampUrl(url)
+
+    fun detectSourceBadge(url: String): String = when {
+        isSoundCloudUrl(url) -> "SoundCloud"
+        isBandcampUrl(url) -> "Bandcamp"
+        else -> "YouTube"
+    }
+
+    fun serviceForUrl(url: String): StreamingService = when {
+        isSoundCloudUrl(url) -> ServiceList.SoundCloud
+        isBandcampUrl(url) -> ServiceList.Bandcamp
+        else -> ServiceList.YouTube
+    }
+
+    fun getStreamInfo(pageUrlOrId: String): StreamInfo {
+        NewPipeDownloader.ensureInitialized()
+        val targetUrl = StreamUrlCache.toYouTubeWatchUrl(pageUrlOrId)
+        return StreamInfo.getInfo(serviceForUrl(targetUrl), targetUrl)
+    }
+
+    fun resolveAndCache(
+        key: String,
+        pageUrlOrId: String,
+        cache: StreamUrlCache,
+        onStreamInfo: (StreamInfo) -> Unit = {}
+    ): CachedStreamEntry? = runCatching {
+        val targetUrl = StreamUrlCache.toYouTubeWatchUrl(pageUrlOrId)
+        val info = getStreamInfo(targetUrl)
+        onStreamInfo(info)
+        val (urls, mimeType) = extractBestAudioStreamsWithMime(info, targetUrl)
+        val verifiedUrls = filterPlayableContainerUrls(urls)
+        val muxedFallback = if (!isSoundCloudUrl(targetUrl) && !isBandcampUrl(targetUrl)) {
+            extractMuxedMp4FallbackUrls(info).filter { it !in verifiedUrls }
+        } else {
+            emptyList()
+        }
+        val combinedUrls = (verifiedUrls + muxedFallback).distinct()
+        val primary = combinedUrls.firstOrNull() ?: return@runCatching null
+        cache.put(key, primary, mimeType, combinedUrls.drop(1))
+        cache.get(key)
+    }.onFailure { err ->
+        cache.evictIfForbidden(key, err)
+    }.getOrNull()
+
+    fun extractBestAudioStreamsWithMime(
+        info: StreamInfo,
+        sourceUrl: String
+    ): Pair<List<String>, String> {
+        if (!isSoundCloudUrl(sourceUrl) && !isBandcampUrl(sourceUrl)) {
+            return info.extractPlayableAudioUrlsWithMime()
+        }
+        val valid = info.audioStreams.filter(::isProgressiveHttpStream)
+        val opus = valid.filter { it.isWebmOpusFormat() }.sortedByDescending { it.averageBitrate }.thenSortFallback()
+        val m4a = valid.filter { it.isM4aFormat() && !it.isWebmOpusFormat() }.sortedByDescending { it.averageBitrate }.thenSortFallback()
+        val mp3 = valid.filter { it.isMp3Format() && !it.isWebmOpusFormat() && !it.isM4aFormat() }.sortedByDescending { it.averageBitrate }.thenSortFallback()
+        val others = valid.filter { !it.isWebmOpusFormat() && !it.isM4aFormat() && !it.isMp3Format() }.sortedByDescending { it.averageBitrate }.thenSortFallback()
+        val ordered = opus + m4a + mp3 + others
+        val urls = ordered.map { it.content.trim() }.distinct()
+        val mimeType = resolveExoMimeType(ordered.firstOrNull(), MimeTypes.AUDIO_MPEG)
+        return urls to mimeType
+    }
+
+    fun extractMuxedMp4FallbackUrls(info: StreamInfo): List<String> {
+        val muxed = info.videoStreams
+            .filter { stream ->
+                !stream.isVideoOnly && stream.isUrl &&
+                    stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+                    !stream.content.isNullOrBlank() &&
+                    isHttpUrl(stream.content.trim().lowercase()) &&
+                    (stream.format == MediaFormat.MPEG_4 ||
+                        stream.format?.mimeType.orEmpty().contains("mp4", ignoreCase = true))
+            }
+            .sortedWith(
+                compareBy<VideoStream> {
+                    when (it.resolution?.lowercase()) { "144p" -> 0; "240p" -> 1; "360p" -> 2; else -> 3 }
+                }.thenBy { it.bitrate }
+            )
+        muxed.forEach { s ->
+            Log.d("WorshipStream", "fallbackVideoStream itag=${s.itag} format=${s.format?.name} res=${s.resolution} url=${s.content?.take(80)}")
+        }
+        return muxed.map { it.content.trim() }.distinct()
+    }
+
+    fun isProgressiveHttpStream(stream: AudioStream): Boolean {
+        if (!stream.isUrl) return false
+        val url = stream.content?.trim().orEmpty()
+        if (url.isBlank()) return false
+        val lower = url.lowercase()
+        if (!isHttpUrl(lower) || isManifestUrl(lower)) return false
+        return stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+    }
+
+    private fun List<AudioStream>.thenSortFallback(): List<AudioStream> =
+        sortedWith(compareByDescending<AudioStream> { it.averageBitrate }.thenByDescending { it.bitrate })
+
+    private fun AudioStream.isWebmOpusFormat(): Boolean =
+        format == MediaFormat.WEBMA_OPUS || format == MediaFormat.WEBMA ||
+            format?.mimeType.orEmpty().contains("webm", ignoreCase = true) ||
+            codec.orEmpty().contains("opus", ignoreCase = true)
+
+    private fun AudioStream.isM4aFormat(): Boolean =
+        format == MediaFormat.M4A || codec.orEmpty().contains("mp4a", ignoreCase = true)
+
+    private fun AudioStream.isMp3Format(): Boolean =
+        format == MediaFormat.MP3 || format?.mimeType.orEmpty().contains("mpeg", ignoreCase = true)
+
+    fun resolveExoMimeType(stream: AudioStream?, fallback: String = MimeTypes.AUDIO_MP4): String {
+        if (stream == null) return fallback
+        val fmt = stream.format
+        val mime = fmt?.mimeType.orEmpty().lowercase()
+        val codecLower = stream.codec.orEmpty().lowercase()
+        return when {
+            fmt == MediaFormat.WEBMA_OPUS || fmt == MediaFormat.WEBMA || "webm" in mime || "opus" in codecLower ->
+                MimeTypes.AUDIO_WEBM
+            fmt == MediaFormat.M4A || "mp4" in mime || "aac" in mime || "mp4a" in codecLower ->
+                MimeTypes.AUDIO_MP4
+            fmt == MediaFormat.MP3 || "mpeg" in mime || "mp3" in mime || "mp3" in codecLower ->
+                MimeTypes.AUDIO_MPEG
+            else -> fmt?.mimeType?.takeIf { it.isNotBlank() } ?: fallback
+        }
+    }
+
+    private fun isManifestUrl(lowerUrl: String): Boolean {
+        val cleanPath = lowerUrl.substringBefore('?').substringBefore('#')
+        return cleanPath.endsWith(".m3u8") ||
+            cleanPath.endsWith(".mpd") ||
+            "manifest.googlevideo.com" in lowerUrl ||
+            "/api/manifest/" in lowerUrl
+    }
+
+    private fun filterPlayableContainerUrls(urls: List<String>): List<String> {
+        if (urls.isEmpty()) return urls
+        val client = NewPipeDownloader.playbackOkHttpClient()
+        val verified = mutableListOf<String>()
+        val uncertain = mutableListOf<String>()
+        for (url in urls.take(8)) {
+            when (probeAudioContainer(client, url)) {
+                ProbeResult.VALID -> {
+                    verified += url
+                    if (verified.size >= 3) break
+                }
+                ProbeResult.UNCERTAIN -> uncertain += url
+                ProbeResult.INVALID -> Unit
+            }
+        }
+        return when {
+            verified.isNotEmpty() -> verified + uncertain
+            uncertain.isNotEmpty() -> uncertain
+            else -> emptyList()
+        }
+    }
+
+    private enum class ProbeResult { VALID, INVALID, UNCERTAIN }
+
+    private fun probeAudioContainer(client: okhttp3.OkHttpClient, url: String): ProbeResult = runCatching {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", NewPipeDownloader.BROWSER_USER_AGENT)
+            .header("Range", "bytes=0-15")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.code == 403 || response.code == 404 || response.code == 410) {
+                Log.w("MultiSourceStream", "Rejected ${response.code} for ${request.url.host}")
+                return@use ProbeResult.INVALID
+            }
+            if (!response.isSuccessful && response.code != 206) {
+                Log.w("MultiSourceStream", "HTTP ${response.code} for ${request.url.host}")
+                return@use ProbeResult.UNCERTAIN
+            }
+            val bytes = response.body?.bytes() ?: return@use ProbeResult.INVALID
+            if (bytes.size < 4 || !isKnownAudioHeader(bytes)) {
+                val preview = bytes.take(4).joinToString(" ") { "%02X".format(it) }
+                Log.w("MultiSourceStream", "Invalid container (${bytes.size}B, [$preview]) for ${request.url.host}")
+                return@use ProbeResult.INVALID
+            }
+            ProbeResult.VALID
+        }
+    }.getOrElse { err ->
+        Log.w("MultiSourceStream", "Probe error: ${err.message}")
+        ProbeResult.UNCERTAIN
+    }
+
+    private fun isKnownAudioHeader(b: ByteArray): Boolean {
+        val isEbml = b[0] == 0x1A.toByte() && b[1] == 0x45.toByte() && b[2] == 0xDF.toByte() && b[3] == 0xA3.toByte()
+        val isMp4 = b.size >= 8 && b[4] == 'f'.code.toByte() && b[5] == 't'.code.toByte() && b[6] == 'y'.code.toByte() && b[7] == 'p'.code.toByte()
+        val isId3 = b[0] == 'I'.code.toByte() && b[1] == 'D'.code.toByte() && b[2] == '3'.code.toByte()
+        val isOgg = b[0] == 'O'.code.toByte() && b[1] == 'g'.code.toByte() && b[2] == 'g'.code.toByte() && b[3] == 'S'.code.toByte()
+        val isFlac = b[0] == 'f'.code.toByte() && b[1] == 'L'.code.toByte() && b[2] == 'a'.code.toByte() && b[3] == 'C'.code.toByte()
+        val isMpegSync = b[0] == 0xFF.toByte() && (b[1].toInt() and 0xE0) == 0xE0
+        return isEbml || isMp4 || isId3 || isOgg || isFlac || isMpegSync
+    }
+
+    fun inferAudioMimeType(uriString: String): String? {
+        val lower = uriString.lowercase()
+        val cleanPath = lower.substringBefore('?').substringBefore('#')
+        return when {
+            cleanPath.endsWith(".webm") || "mime=audio%2fwebm" in lower || "mime=audio/webm" in lower -> MimeTypes.AUDIO_WEBM
+            cleanPath.endsWith(".m4a") || cleanPath.endsWith(".mp4") || "mime=audio%2fmp4" in lower || "mime=audio/mp4" in lower -> MimeTypes.AUDIO_MP4
+            cleanPath.endsWith(".mp3") || "mime=audio%2fmpeg" in lower || "mime=audio/mpeg" in lower -> MimeTypes.AUDIO_MPEG
+            else -> null
+        }
+    }
+
+    private fun isHttpUrl(lowerUrl: String): Boolean =
+        lowerUrl.startsWith("https://") || lowerUrl.startsWith("http://")
+}

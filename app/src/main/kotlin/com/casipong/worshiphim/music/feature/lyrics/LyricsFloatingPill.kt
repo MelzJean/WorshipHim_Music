@@ -35,14 +35,20 @@ fun LyricsFloatingPill(
     progress: Float,
     onTogglePlay: () -> Unit,
     onPillClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    opaqueSurface: Boolean = false
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
-    val pillBg = if (glass.isDark) {
-        colorScheme.surfaceContainer.copy(alpha = 0.80f)
-    } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+    val pillBg = when {
+        opaqueSurface && glass.isDark -> colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
+        opaqueSurface -> colorScheme.surfaceContainerLowest.copy(alpha = 0.98f)
+        glass.isDark -> colorScheme.surfaceContainer.copy(alpha = 0.80f)
+        else -> colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+    }
+    val pillBorder = when {
+        opaqueSurface && glass.isDark -> Color.White.copy(alpha = 0.12f)
+        else -> colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.50f else 0.60f)
     }
     val totalSeconds = 292
     val currentSeconds = (progress.coerceIn(0f, 1f) * totalSeconds).toInt()
@@ -63,7 +69,7 @@ fun LyricsFloatingPill(
             .background(pillBg)
             .border(
                 1.dp,
-                colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.50f else 0.60f),
+                pillBorder,
                 CircleShape
             )
             .clickable(onClick = onPillClick)

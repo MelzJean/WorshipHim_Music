@@ -18,7 +18,9 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val selectedGenre: HomeGenre = HomeGenre.FOR_YOU,
     val feed: HomeFeedContent = HomeFeedContent(null, emptyList(), emptyList(), emptyList(), emptyList()),
-    val isLoading: Boolean = true,
+    val isLoading: Boolean = false,
+    val isBackgroundRefreshing: Boolean = false,
+    val isManualRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
     val errorMessage: String? = null
 )
@@ -29,15 +31,12 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        run {
-            val feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)
-            val hasData = feed.quickPicks.isNotEmpty() || feed.trending.isNotEmpty() || feed.devotionalHymns.isNotEmpty()
-            HomeUiState(
-                feed = feed,
-                isLoading = !hasData && catalogRepository.isRefreshing.value,
-                isLoadingMore = catalogRepository.isLoadingMore.value
-            )
-        }
+        HomeUiState(
+            feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU),
+            isLoading = false,
+            isBackgroundRefreshing = catalogRepository.isRefreshing.value,
+            isLoadingMore = catalogRepository.isLoadingMore.value
+        )
     )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -54,25 +53,34 @@ class HomeViewModel(
         ) { refreshing, loadingMore -> refreshing to loadingMore }
 
         viewModelScope.launch {
+            val cached = catalogRepository.loadCachedFeed(HomeGenre.FOR_YOU)
+            if (cached != null && _uiState.value.selectedGenre == HomeGenre.FOR_YOU &&
+                catalogRepository.onlineTracks.value.isEmpty()
+            ) {
+                catalogRepository.prefetchFeaturedTracks(cached)
+                _uiState.update { it.copy(feed = cached, isLoading = false) }
+            }
+        }
+
+        viewModelScope.launch {
             combine(dataFlow, statusFlow) { _, status -> status }
                 .collect { (refreshing, loadingMore) ->
                     val genre = _uiState.value.selectedGenre
                     val feed = catalogRepository.getHomeFeed(genre)
-                    val hasData = feed.quickPicks.isNotEmpty() || feed.trending.isNotEmpty() ||
-                        feed.devotionalHymns.isNotEmpty() || feed.extraShelves.isNotEmpty()
+                    catalogRepository.prefetchFeaturedTracks(feed)
                     _uiState.update {
                         it.copy(
                             feed = feed,
-                            isLoading = refreshing && !hasData,
+                            isLoading = false,
+                            isBackgroundRefreshing = refreshing && !it.isManualRefreshing,
+                            isManualRefreshing = refreshing && it.isManualRefreshing,
                             isLoadingMore = loadingMore
                         )
                     }
                 }
         }
-        val current = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)
-        val hasAnyData = current.quickPicks.isNotEmpty() || current.trending.isNotEmpty() || current.devotionalHymns.isNotEmpty()
-        if ((!hasAnyData || current.extraShelves.size < 6) && !catalogRepository.isRefreshing.value) {
-            refresh(force = !hasAnyData)
+        if (!catalogRepository.isRefreshing.value) {
+            refresh(force = false, manual = false)
         }
     }
 
@@ -82,15 +90,38 @@ class HomeViewModel(
             rerollForYou()
             return
         }
-        _uiState.update { it.copy(selectedGenre = genre, feed = catalogRepository.getHomeFeed(genre)) }
-        if (genre != current) refresh()
+        _uiState.update {
+            it.copy(
+                selectedGenre = genre,
+                feed = catalogRepository.getHomeFeed(genre),
+                isLoading = false
+            )
+        }
+        if (genre != current) {
+            viewModelScope.launch {
+                val cached = catalogRepository.loadCachedFeed(genre)
+                if (cached != null && _uiState.value.selectedGenre == genre &&
+                    catalogRepository.onlineTracks.value.isEmpty()
+                ) {
+                    catalogRepository.prefetchFeaturedTracks(cached)
+                    _uiState.update { it.copy(feed = cached) }
+                }
+            }
+            refresh(force = false, manual = false)
+        }
     }
 
-    fun rerollForYou() { refresh(force = true) }
+    fun rerollForYou() { refresh(force = true, manual = true) }
 
-    fun refresh(force: Boolean = false) {
+    fun refresh(force: Boolean = false, manual: Boolean = true) {
         viewModelScope.launch {
-            _uiState.update { it.copy(errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    errorMessage = null,
+                    isManualRefreshing = manual,
+                    isBackgroundRefreshing = !manual
+                )
+            }
             if (force && _uiState.value.selectedGenre == HomeGenre.FOR_YOU) {
                 catalogRepository.reshuffleSession()
                 _uiState.update { it.copy(feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)) }
@@ -99,13 +130,24 @@ class HomeViewModel(
                 .onFailure { err ->
                     _uiState.update { it.copy(errorMessage = err.message ?: "Unable to load online worship streams") }
                 }
-            _uiState.update { it.copy(feed = catalogRepository.getHomeFeed(it.selectedGenre)) }
+            _uiState.update {
+                it.copy(
+                    feed = catalogRepository.getHomeFeed(it.selectedGenre),
+                    isManualRefreshing = false,
+                    isBackgroundRefreshing = false
+                )
+            }
         }
     }
 
     fun loadMoreShelves() {
         viewModelScope.launch {
-            runCatching { catalogRepository.loadMoreHomeShelves(batchSize = 3) }
+            runCatching {
+                catalogRepository.loadMoreHomeShelves(
+                    batchSize = 3,
+                    genre = _uiState.value.selectedGenre
+                )
+            }
         }
     }
 

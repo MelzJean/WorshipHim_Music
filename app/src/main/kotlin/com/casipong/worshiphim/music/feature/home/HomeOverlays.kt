@@ -58,6 +58,7 @@ fun HomeOverlays(
     if (isSearchOpen) {
         SearchResultsScreen(
             onSelectTrack = onSelectTrack,
+            onOpenNowPlaying = onOpenNowPlaying,
             onSelectMinistry = { ministry ->
                 onSelectMinistry(ministry)
                 onDismissSearch()
@@ -66,7 +67,8 @@ fun HomeOverlays(
                 onSelectPlaylist(PlaylistCatalogData.forPlaylist(item))
                 onDismissSearch()
             },
-            onDismiss = onDismissSearch
+            onDismiss = onDismissSearch,
+            hasMiniPlayer = activeTrackId.isNotBlank()
         )
     }
 

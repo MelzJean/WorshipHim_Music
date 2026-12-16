@@ -18,13 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
 import com.casipong.worshiphim.music.feature.home.PlayPauseGlyph
 
 @Composable
 fun TransportControlsRow(
     isPlaying: Boolean,
     isShuffle: Boolean,
-    isRepeat: Boolean,
+    repeatMode: Int,
     onToggleShuffle: () -> Unit,
     onPreviousTrack: () -> Unit,
     onTogglePlay: () -> Unit,
@@ -54,7 +55,10 @@ fun TransportControlsRow(
             SkipTrackIcon(isNext = true, tint = colorScheme.onSurface)
         }
         Box(modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onToggleRepeat), contentAlignment = Alignment.Center) {
-            RepeatIcon(tint = if (isRepeat) colorScheme.primary else colorScheme.onSurfaceVariant)
+            RepeatIcon(
+                tint = if (repeatMode != Player.REPEAT_MODE_OFF) colorScheme.primary else colorScheme.onSurfaceVariant,
+                isRepeatOne = repeatMode == Player.REPEAT_MODE_ONE
+            )
         }
     }
 }

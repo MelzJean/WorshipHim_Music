@@ -27,6 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
@@ -41,6 +44,7 @@ fun HomeHeader(
     onSearchClick: () -> Unit,
     onUpdatesClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onEmblemPositioned: (Offset, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLiquidGlassColors.current
@@ -79,6 +83,9 @@ fun HomeHeader(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
+                        .onGloballyPositioned { coords ->
+                            onEmblemPositioned(coords.positionInRoot(), coords.size.width.toFloat())
+                        }
                         .clip(RoundedCornerShape(12.dp))
                         .background(emblemBg)
                         .border(1.dp, emblemBorder, RoundedCornerShape(12.dp)),

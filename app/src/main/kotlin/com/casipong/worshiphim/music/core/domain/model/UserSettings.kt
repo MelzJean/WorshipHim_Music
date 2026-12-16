@@ -20,10 +20,14 @@ data class UserSettings(
     val loudnessBoostEnabled: Boolean = true,
     val bitPerfectUsbDac: Boolean = true,
     val keepScreenOnLyrics: Boolean = true,
+    val dynamicLockscreenWallpaper: Boolean = false,
     val sleepTimerIndex: Int = 0,
     val syncChordsWithWorshipHim: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
     val equalizerEnabled: Boolean = true,
     val equalizerPreset: String = "Flat",
-    val equalizerBands: String = "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"
+    val equalizerBands: String = "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+    val hideShortAudioUnder60s: Boolean = true,
+    val activeLocalFolderPath: String = "/storage/emulated/0/Music",
+    val activeLocalFolderUri: String? = null
 )

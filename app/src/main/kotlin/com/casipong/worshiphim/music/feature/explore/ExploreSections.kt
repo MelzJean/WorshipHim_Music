@@ -32,7 +32,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.ExploreCategory
-import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
@@ -40,7 +39,7 @@ import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 @Composable
 fun BrowseCategoriesSection(
     categories: List<ExploreCategory>,
-    onCategoryClick: (HomeGenre) -> Unit,
+    onCategoryClick: (ExploreCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -49,7 +48,7 @@ fun BrowseCategoriesSection(
             .padding(horizontal = 16.dp)
     ) {
         Text(
-            text = "Browse by Mood & Style",
+            text = "Browse by Mood & Church Service",
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -66,7 +65,7 @@ fun BrowseCategoriesSection(
                     pair.forEach { category ->
                         CategoryBentoTile(
                             category = category,
-                            onClick = { onCategoryClick(category.targetGenre) },
+                            onClick = { onCategoryClick(category) },
                             modifier = Modifier.weight(1f)
                         )
                     }

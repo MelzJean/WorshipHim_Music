@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.data.LocalAudioScanner
 import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
 import com.casipong.worshiphim.music.core.domain.model.WhatsNewDestination
 import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
@@ -81,9 +82,9 @@ fun SettingsScreen(
         if (uri != null) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
-            val label = uri.lastPathSegment?.replace("primary:", "/storage/emulated/0/")
-                ?: uri.toString()
+            val label = LocalAudioScanner.resolveTreeDisplayPath(uri)
             settingsViewModel.setDownloadDirectory(uri.toString(), label)
+            scope.launch { settingsRepo.setActiveLocalFolder(label, uri.toString()) }
         }
     }
 
@@ -151,13 +152,15 @@ fun SettingsScreen(
                         wifiOnlyDl = settings.downloadWifiOnly,
                         autoDlLiked = settings.autoDownloadLiked,
                         autoDlLyrics = settings.autoDownloadLyrics,
+                        hideShortAudioUnder60s = settings.hideShortAudioUnder60s,
                         onDlQualitySelect = { scope.launch { settingsRepo.setDownloadQualityIndex(it) } },
                         onPickFolder = { folderPickerLauncher.launch(null) },
                         onClearCache = { settingsViewModel.clearCache() },
                         onRemoveAllDownloads = { settingsViewModel.removeAllDownloads() },
                         onWifiOnlyChange = { scope.launch { settingsRepo.setDownloadWifiOnly(it) } },
                         onAutoDlLikedChange = { scope.launch { settingsRepo.setAutoDownloadLiked(it) } },
-                        onAutoDlLyricsChange = { scope.launch { settingsRepo.setAutoDownloadLyrics(it) } }
+                        onAutoDlLyricsChange = { scope.launch { settingsRepo.setAutoDownloadLyrics(it) } },
+                        onHideShortAudioChange = { scope.launch { settingsRepo.setHideShortAudioUnder60s(it) } }
                     )
                 }
 
@@ -168,6 +171,7 @@ fun SettingsScreen(
                         loudnessNorm = settings.loudnessNormalization,
                         usbDacBitPerfect = settings.bitPerfectUsbDac,
                         keepScreenOnLyrics = settings.keepScreenOnLyrics,
+                        dynamicLockscreenWallpaper = settings.dynamicLockscreenWallpaper,
                         sleepTimerIndex = settings.sleepTimerIndex,
                         equalizerPresetLabel = settings.equalizerPreset,
                         onCrossfadeChange = { scope.launch { settingsRepo.setCrossfadeSeconds(it) } },
@@ -175,6 +179,9 @@ fun SettingsScreen(
                         onLoudnessChange = { scope.launch { settingsRepo.setLoudnessNormalization(it) } },
                         onUsbDacChange = { scope.launch { settingsRepo.setBitPerfectUsbDac(it) } },
                         onKeepScreenChange = { scope.launch { settingsRepo.setKeepScreenOnLyrics(it) } },
+                        onDynamicLockscreenWallpaperChange = {
+                            scope.launch { settingsRepo.setDynamicLockscreenWallpaper(it) }
+                        },
                         onSleepTimerSelect = { scope.launch { settingsRepo.setSleepTimerIndex(it) } },
                         onOpenEqualizer = { isEqOpen = true }
                     )

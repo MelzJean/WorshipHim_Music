@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.QueueEntry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.ui.formatTrackSubtitleMeta
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.AnimatedEqualizerBars
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
@@ -126,7 +127,7 @@ fun QueueTrackRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = entry.track.artist,
+                text = formatTrackSubtitleMeta(entry.track),
                 style = MaterialTheme.typography.labelMedium,
                 color = colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -16,6 +16,7 @@ class WorshipEqualizerController {
     val isAvailable: StateFlow<Boolean> = _isAvailable.asStateFlow()
 
     private var enabled: Boolean = true
+    private var loudnessBoostActive: Boolean = false
     private var bandsDb: List<Int> = List(15) { 0 }
 
     fun attachToSession(audioSessionId: Int) {
@@ -26,12 +27,11 @@ class WorshipEqualizerController {
         runCatching {
             val cfg = buildConfig()
             dynamicsProcessing = DynamicsProcessing(0, audioSessionId, cfg).apply {
-                enabled = this@WorshipEqualizerController.enabled
-                setInputGainAllChannelsTo(INPUT_GAIN_DB)
+                enabled = true
                 configureLimiter(this)
             }
             _isAvailable.value = true
-            applyBands()
+            applyPreampAndBands()
         }.onFailure {
             dynamicsProcessing = null
             _isAvailable.value = false
@@ -40,7 +40,12 @@ class WorshipEqualizerController {
 
     fun setEnabled(value: Boolean) {
         enabled = value
-        runCatching { dynamicsProcessing?.enabled = value }
+        applyPreampAndBands()
+    }
+
+    fun setLoudnessBoostActive(active: Boolean) {
+        loudnessBoostActive = active
+        applyPreampAndBands()
     }
 
     fun setBandsFromString(bands: String) {
@@ -49,19 +54,28 @@ class WorshipEqualizerController {
 
     fun setBands(gainsDb: List<Int>) {
         bandsDb = gainsDb.take(15).map { it.coerceIn(-12, 12) }
-        applyBands()
+        applyPreampAndBands()
     }
 
-    private fun applyBands() {
+    private fun computePreampDb(): Float {
+        val maxBoost = if (enabled) (bandsDb.maxOrNull() ?: 0).coerceAtLeast(0) else 0
+        if (maxBoost == 0 && !loudnessBoostActive) return 0f
+        val scaled = 3.0f + (maxBoost / 12f) * 1.5f
+        return -scaled.coerceIn(MIN_PREAMP_CUT_DB, MAX_PREAMP_CUT_DB)
+    }
+
+    private fun applyPreampAndBands() {
         val dp = dynamicsProcessing ?: return
         runCatching {
+            dp.setInputGainAllChannelsTo(computePreampDb())
             val channelCount = dp.channelCount.coerceAtLeast(1)
             for (ch in 0 until channelCount) {
                 val eq = dp.getPostEqByChannelIndex(ch)
                 val count = eq.bandCount
                 for (i in 0 until minOf(count, bandsDb.size)) {
                     val band = eq.getBand(i)
-                    eq.setBand(i, DynamicsProcessing.EqBand(band.isEnabled, band.cutoffFrequency, bandsDb[i].toFloat()))
+                    val gain = if (enabled) bandsDb[i].toFloat() else 0f
+                    eq.setBand(i, DynamicsProcessing.EqBand(band.isEnabled, band.cutoffFrequency, gain))
                 }
                 dp.setPostEqByChannelIndex(ch, eq)
             }
@@ -113,10 +127,11 @@ class WorshipEqualizerController {
     }
 
     private companion object {
-        const val INPUT_GAIN_DB = 6.0f
-        const val LIMITER_ATTACK_MS = 1f
-        const val LIMITER_RELEASE_MS = 60f
-        const val LIMITER_RATIO = 10f
+        const val MIN_PREAMP_CUT_DB = 3.0f
+        const val MAX_PREAMP_CUT_DB = 4.5f
+        const val LIMITER_ATTACK_MS = 2f
+        const val LIMITER_RELEASE_MS = 80f
+        const val LIMITER_RATIO = 4.0f
         const val LIMITER_THRESHOLD_DB = -1.0f
         const val LIMITER_POST_GAIN_DB = 0f
     }

@@ -29,8 +29,16 @@ data class WorshipTrack(
     val bitrateKbps: Int = 320,
     val durationMs: Long = 0L,
     val isLiveRadio: Boolean = false,
-    val isLocal: Boolean = false
-)
+    val isLocal: Boolean = false,
+    val releaseYear: Int? = null,
+    val clipStartMs: Long? = null,
+    val clipEndMs: Long? = null,
+    val renditionTag: String? = null,
+    val sourceBadge: String = "YouTube"
+) {
+    val isClippedSegment: Boolean
+        get() = clipStartMs != null && clipEndMs != null
+}
 
 data class WorshipShelf(
     val id: String,
