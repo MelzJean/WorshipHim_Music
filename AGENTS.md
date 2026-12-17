@@ -27,3 +27,6 @@ All AI coding agents working in this repository must follow these rules without 
 
 ## 6. Search Filtering Separation
 - **Search Filtering Separation**: User-initiated `SearchScreen` queries MUST use `WorshipSearchFilter.isAllowedInUserSearch` (never `isAllowedInAutoDiscovery` or `isStrictTagalogWorship`). `isAllowedInUserSearch` must never allow unverified secular artists like `"air supply"`, while always allowing tracks whose artist/channel is a verified worship ministry (so `"kanlungan mj flores"` passes) or whose title/artist contains English/Tagalog/Bisaya worship markers.
+
+## 7. Build Verification
+- **DO NOT RUN `assembleDebug` OR `compileDebugKotlin` MOVING FORWARD. THE USER WILL RUN BUILDS MANUALLY.**

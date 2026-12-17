@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +57,17 @@ fun HomeScreen(
     var selectedPlaylist by remember { mutableStateOf<PlaylistDetailData?>(null) }
 
     val playback = rememberHomePlaybackBridge(selectedGenre = selectedGenre)
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = 0,
+        initialFirstVisibleItemScrollOffset = 0
+    )
+    var anchoredTop by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(playback.isInitialLoaded) {
+        if (playback.isInitialLoaded && !anchoredTop) {
+            listState.scrollToItem(0)
+            anchoredTop = true
+        }
+    }
 
     val hasOpenOverlay = isNowPlayingOpen || isSearchOpen || isSettingsOpen ||
         isLocalAudioOpen || isCreatePlaylistOpen || isRecapOpen ||
@@ -97,7 +111,8 @@ fun HomeScreen(
                         onSeeTrending = { selectedTab = BottomNavTab.EXPLORE },
                         onSeeHymns = { selectedTab = BottomNavTab.LIBRARY },
                         onSeeShelf = { title, tracks -> selectedPlaylist = PlaylistCatalogData.forShelf(title, tracks) },
-                        hasMiniPlayer = playback.displayTrack != null
+                        hasMiniPlayer = playback.displayTrack != null,
+                        listState = listState
                     )
                 }
 

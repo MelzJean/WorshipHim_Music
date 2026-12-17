@@ -50,13 +50,14 @@ object BundledWorshipSeed {
         seedTrack("nYGmUqxw4BQ", "Papuri Sa Diyos", "PAPURI!", HomeGenre.HYMNS, 274_000L, 0xFFF5A623, 2024)
     )
 
-    fun feedForGenre(genre: HomeGenre): HomeFeedContent {
-        val prioritized = if (genre == HomeGenre.FOR_YOU) {
+    fun feedForGenre(genre: HomeGenre, seed: Long = 0L): HomeFeedContent {
+        val base = if (genre == HomeGenre.FOR_YOU) {
             tracks
         } else {
             val matching = tracks.filter { it.genre == genre }
             (matching + tracks).distinctBy { it.id }
         }
+        val prioritized = if (seed == 0L) base else base.shuffled(kotlin.random.Random(seed + genre.ordinal))
         val spotlight = prioritized.firstOrNull()
         val quickPicks = prioritized.drop(1).take(4)
         val trending = prioritized.drop(5).take(6).ifEmpty { prioritized.take(6) }

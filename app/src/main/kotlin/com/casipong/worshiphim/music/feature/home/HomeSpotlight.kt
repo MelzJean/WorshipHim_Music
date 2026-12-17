@@ -1,5 +1,11 @@
 package com.casipong.worshiphim.music.feature.home
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,15 +20,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
@@ -42,7 +51,8 @@ fun WorshipArtwork(
     contentDescription: String,
     accentColor: Color,
     modifier: Modifier = Modifier,
-    preferMaxRes: Boolean = false
+    preferMaxRes: Boolean = false,
+    contentScale: ContentScale = ContentScale.Fit
 ) {
     WorshipArtworkImage(
         artworkUrl = artworkUrl,
@@ -50,6 +60,7 @@ fun WorshipArtwork(
         accentColor = accentColor,
         modifier = modifier,
         preferMaxRes = preferMaxRes,
+        contentScale = contentScale,
         placeholder = {
             WaveformEmblemIcon(
                 tint = Color.White.copy(alpha = 0.22f),
@@ -160,6 +171,60 @@ fun HeroSpotlightSection(
                     size = 22.dp
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun HeroSpotlightSkeleton(modifier: Modifier = Modifier) {
+    val colorScheme = MaterialTheme.colorScheme
+    val transition = rememberInfiniteTransition(label = "heroSkeleton")
+    val shimmerAlpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.70f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "heroSkeletonAlpha"
+    )
+    val baseColor = colorScheme.surfaceContainerHigh.copy(alpha = shimmerAlpha)
+    val barColor = colorScheme.onSurface.copy(alpha = shimmerAlpha * 0.25f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(256.dp)
+            .background(baseColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(120.dp)
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(barColor)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(barColor)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.45f)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(barColor)
+            )
         }
     }
 }

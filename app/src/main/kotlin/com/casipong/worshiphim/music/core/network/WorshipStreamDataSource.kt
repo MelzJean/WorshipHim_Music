@@ -36,6 +36,9 @@ class WorshipStreamDataSource {
     suspend fun searchTracks(query: String): List<WorshipTrack> =
         searchTracksPaged(query).tracks
 
+    suspend fun searchMinusOneTracks(title: String, artist: String): List<WorshipTrack> =
+        MinusOneSearchHelper.search(title, artist)
+
     suspend fun searchTracksPaged(query: String): PagedSearchResult = withContext(Dispatchers.IO) {
         val cleanQuery = WorshipSearchFilter.normalizeQuery(query)
         if (cleanQuery.isBlank()) return@withContext PagedSearchResult(emptyList(), hasMore = false)

@@ -58,17 +58,18 @@ fun PlayerBottomDock(
             .background(dockBg)
             .border(1.dp, border, CircleShape)
             .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         DockActionItem(
-            label = "15-Band EQ",
+            label = "Equalizer",
             tint = colorScheme.secondary,
             onClick = onEqClick,
             modifier = Modifier.weight(1f)
         ) { TuneEqIcon(tint = colorScheme.secondary) }
 
         DockActionItem(
-            label = "Synced",
+            label = "Lyrics",
             tint = colorScheme.onSurface,
             onClick = onLyricsClick,
             modifier = Modifier.weight(1f)
@@ -102,7 +103,7 @@ private fun DockActionItem(
         modifier = modifier
             .clip(CircleShape)
             .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {

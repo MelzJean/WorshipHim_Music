@@ -1,10 +1,14 @@
 ## WorshipHim Music v1.0.0
 
-Welcome to the initial release of **WorshipHim Music** — a distraction-free Gospel and Contemporary Christian Music (CCM) streaming and offline worship player.
+Welcome to the initial release of **WorshipHim Music** — a free, ad-free Gospel and Contemporary Christian Music (CCM) streaming and offline worship player built for distraction-free devotion.
 
 ### Highlights
-- **Pure Gospel & CCM Discovery**: Browse curated worship tracks, anthems, hymns, acoustic sessions, and choir recordings without needing to log into any third-party account.
-- **24/7 Live Christian Radio**: Stream live Christian, Gospel, and Worship radio stations directly via RadioBrowser with station logos and bitrate info.
-- **Spatial Liquid Glass UI**: Dual-theme Material 3 interface featuring **Dark Obsidian** (`#0B0D12`) and **Light Alabaster** (`#F7F8FA`) translucent glass surfaces with specular top-edge highlights.
-- **Network-Aware Audio & Custom Downloads**: Separate Wi-Fi and Mobile Data streaming quality selectors, custom download folder selection via Android Storage Access Framework, and local device audio scanning.
-- **Background Media3 Playback**: Seamless background playback, lock-screen media controls, gapless transitions, crossfade, and loudness normalization powered by AndroidX Media3.
+- **Pure Gospel & CCM Discovery**: Browse curated worship tracks, anthems, hymns, acoustic sessions, and choir recordings without needing to sign in.
+- **Full-Bleed Now Playing & Synced Lyrics**: Edge-to-edge album artwork with live time-synced lyrics and keep-screen-on devotion mode.
+- **Full-Bleed Lockscreen Artwork Wallpaper (Optional)**: Display the currently playing song's cover art full-bleed on your Android lockscreen with smooth gradient scrims for crisp clock and notification readability.
+- **Studio-Grade Audio & Equalizer**: 15-Band Equalizer with Sanctuary & AutoEQ presets, gapless transitions, crossfade, loudness normalization, and USB DAC bit-perfect mode.
+- **Reliable Lockscreen & Background Playback**: Seamless AndroidX Media3 background playback with responsive lockscreen play/pause/skip controls and smart stream pre-fetching.
+- **24/7 Live Christian Radio**: Stream live Christian, Gospel, and Worship radio stations with station logos and bitrate info.
+- **Network-Aware Audio & Offline Downloads**: Separate Wi-Fi and Mobile Data quality selectors, custom download folder selection, and local device audio scanning.
+- **Spatial Liquid Glass UI**: Dual-theme Material 3 interface featuring **Dark Obsidian** and **Light Alabaster** translucent glass surfaces.
+- **In-App Update Checker & Support**: Check for new releases directly from Settings or What's New, view developer info in About, or support the project via Buy Me a Coffee (GCash).

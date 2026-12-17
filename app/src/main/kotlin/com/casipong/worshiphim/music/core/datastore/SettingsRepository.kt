@@ -55,6 +55,9 @@ class SettingsRepository(private val context: Context) {
         val HIDE_SHORT_AUDIO_60S = booleanPreferencesKey("hide_short_audio_under_60s")
         val ACTIVE_LOCAL_FOLDER_PATH = stringPreferencesKey("active_local_folder_path")
         val ACTIVE_LOCAL_FOLDER_URI = stringPreferencesKey("active_local_folder_uri")
+        val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
+        val MINUS_ONE_SERVER_URL = stringPreferencesKey("minus_one_server_url")
+        val MINUS_ONE_API_KEY = stringPreferencesKey("minus_one_api_key")
     }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data
@@ -92,7 +95,12 @@ class SettingsRepository(private val context: Context) {
                 equalizerBands = prefs[Keys.EQ_BANDS] ?: "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
                 hideShortAudioUnder60s = prefs[Keys.HIDE_SHORT_AUDIO_60S] ?: true,
                 activeLocalFolderPath = prefs[Keys.ACTIVE_LOCAL_FOLDER_PATH] ?: "/storage/emulated/0/Music",
-                activeLocalFolderUri = prefs[Keys.ACTIVE_LOCAL_FOLDER_URI]
+                activeLocalFolderUri = prefs[Keys.ACTIVE_LOCAL_FOLDER_URI],
+                lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0,
+                minusOneServerUrl = prefs[Keys.MINUS_ONE_SERVER_URL]
+                    ?.takeIf { it.isNotBlank() }
+                    ?: UserSettings.DEFAULT_MINUS_ONE_SERVER_URL,
+                minusOneApiKey = prefs[Keys.MINUS_ONE_API_KEY] ?: ""
             )
         }
 
@@ -121,6 +129,14 @@ class SettingsRepository(private val context: Context) {
     suspend fun setEqualizerPreset(preset: String) = update(Keys.EQ_PRESET, preset)
     suspend fun setEqualizerBands(bands: String) = update(Keys.EQ_BANDS, bands)
     suspend fun setHideShortAudioUnder60s(enabled: Boolean) = update(Keys.HIDE_SHORT_AUDIO_60S, enabled)
+    suspend fun setLastSeenVersionCode(versionCode: Int) = update(Keys.LAST_SEEN_VERSION_CODE, versionCode)
+
+    suspend fun setMinusOneServerConfig(serverUrl: String, apiKey: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.MINUS_ONE_SERVER_URL] = serverUrl.trim().trimEnd('/')
+            prefs[Keys.MINUS_ONE_API_KEY] = apiKey.trim()
+        }
+    }
 
     suspend fun setActiveLocalFolder(displayPath: String, treeUri: String?) {
         context.settingsDataStore.edit { prefs ->

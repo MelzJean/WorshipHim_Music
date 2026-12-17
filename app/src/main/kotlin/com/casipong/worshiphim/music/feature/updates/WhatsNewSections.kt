@@ -91,6 +91,7 @@ fun PreviousReleasesCard(
     releases: List<PreviousReleaseItem>,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    onOpenFullHistory: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLiquidGlassColors.current
@@ -106,12 +107,12 @@ fun PreviousReleasesCard(
         ) {
             Text(text = "Previous Releases", style = MaterialTheme.typography.titleMedium, color = colorScheme.onSurface)
             Text(
-                text = if (expanded) "Hide Older" else "Show All",
+                text = if (onOpenFullHistory != null) "View All" else if (expanded) "Hide Older" else "Show All",
                 style = MaterialTheme.typography.labelSmall,
                 color = colorScheme.primary,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(onClick = onToggleExpanded)
+                    .clickable(onClick = onOpenFullHistory ?: onToggleExpanded)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }

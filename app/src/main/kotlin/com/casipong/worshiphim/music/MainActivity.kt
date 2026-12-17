@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.ui.theme.WorshipHimTheme
@@ -34,6 +35,7 @@ import com.casipong.worshiphim.music.feature.home.HomeScreen
 import com.casipong.worshiphim.music.feature.onboarding.AudioSetupScreen
 import com.casipong.worshiphim.music.feature.onboarding.WelcomeScreen
 import com.casipong.worshiphim.music.feature.splash.SplashOverlay
+import com.casipong.worshiphim.music.feature.updates.PostUpdateWhatsNewScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -89,7 +91,8 @@ class MainActivity : ComponentActivity() {
                 val stage = when {
                     settingsState != null && !settings.hasCompletedOnboarding && !hasCompletedWelcomeStep -> 1
                     settingsState != null && !settings.hasCompletedOnboarding -> 2
-                    else -> 3
+                    settingsState != null && settings.lastSeenVersionCode < BuildConfig.VERSION_CODE -> 3
+                    else -> 4
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
                     Crossfade(
@@ -111,7 +114,17 @@ class MainActivity : ComponentActivity() {
                             2 -> AudioSetupScreen(
                                 onBack = { hasCompletedWelcomeStep = false },
                                 onContinue = {
-                                    scope.launch { appContainer.settingsRepository.setOnboardingCompleted(true) }
+                                    scope.launch {
+                                        appContainer.settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+                                        appContainer.settingsRepository.setOnboardingCompleted(true)
+                                    }
+                                }
+                            )
+                            3 -> PostUpdateWhatsNewScreen(
+                                onContinue = {
+                                    scope.launch {
+                                        appContainer.settingsRepository.setLastSeenVersionCode(BuildConfig.VERSION_CODE)
+                                    }
                                 }
                             )
                             else -> HomeScreen(

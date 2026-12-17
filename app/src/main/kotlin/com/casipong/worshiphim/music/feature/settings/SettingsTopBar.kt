@@ -1,5 +1,8 @@
 package com.casipong.worshiphim.music.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,10 +28,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.BuildConfig
+import com.casipong.worshiphim.music.core.domain.model.WhatsNewDestination
 import com.casipong.worshiphim.music.core.ui.components.LiquidGlassDialog
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.feature.about.AboutScreen
 import com.casipong.worshiphim.music.feature.artist.ArrowBackIcon
+import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
 import com.casipong.worshiphim.music.feature.player.GraphicEqIcon
+import com.casipong.worshiphim.music.feature.support.BuyMeACoffeeScreen
+import com.casipong.worshiphim.music.feature.updates.WhatsNewScreen
 
 @Composable
 fun SettingsGearIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
@@ -135,19 +144,63 @@ fun SettingsDialogs(
         )
         "update" -> LiquidGlassDialog(
             title = "You’re Up to Date",
-            message = "WorshipHim Music v2.4.0 (Build 2408) is the latest release.",
+            message = "WorshipHim Music v${BuildConfig.VERSION_NAME.substringBefore("-")} (Build ${BuildConfig.VERSION_CODE}) is the latest release.",
             confirmLabel = "OK",
             dismissLabel = null,
             onConfirm = onDismiss,
             onDismiss = onDismiss
         )
-        "coffee" -> LiquidGlassDialog(
-            title = "Support WorshipHim Music",
-            message = "Thank you for supporting pure Gospel & CCM streaming and ad-free worship tools!",
-            confirmLabel = "God Bless!",
-            dismissLabel = null,
-            onConfirm = onDismiss,
-            onDismiss = onDismiss
+    }
+}
+
+@Composable
+fun SettingsOverlays(
+    isEqOpen: Boolean,
+    isWhatsNewOpen: Boolean,
+    isCoffeeOpen: Boolean,
+    isAboutOpen: Boolean,
+    onDismissEq: () -> Unit,
+    onDismissWhatsNew: () -> Unit,
+    onDismissCoffee: () -> Unit,
+    onDismissAbout: () -> Unit,
+    onOpenWhatsNewFromAbout: () -> Unit,
+    onOpenCoffeeFromAbout: () -> Unit,
+    onNavigateFromWhatsNew: (WhatsNewDestination) -> Unit
+) {
+    AnimatedVisibility(
+        visible = isEqOpen,
+        enter = slideInVertically(initialOffsetY = { it }),
+        exit = slideOutVertically(targetOffsetY = { it })
+    ) { EqualizerScreen(onDismiss = onDismissEq, backHandlerEnabled = isEqOpen) }
+
+    AnimatedVisibility(
+        visible = isWhatsNewOpen,
+        enter = slideInVertically(initialOffsetY = { it }),
+        exit = slideOutVertically(targetOffsetY = { it })
+    ) {
+        WhatsNewScreen(
+            onNavigate = onNavigateFromWhatsNew,
+            onDismiss = onDismissWhatsNew,
+            backHandlerEnabled = isWhatsNewOpen
+        )
+    }
+
+    AnimatedVisibility(
+        visible = isCoffeeOpen,
+        enter = slideInVertically(initialOffsetY = { it }),
+        exit = slideOutVertically(targetOffsetY = { it })
+    ) { BuyMeACoffeeScreen(onDismiss = onDismissCoffee, backHandlerEnabled = isCoffeeOpen) }
+
+    AnimatedVisibility(
+        visible = isAboutOpen,
+        enter = slideInVertically(initialOffsetY = { it }),
+        exit = slideOutVertically(targetOffsetY = { it })
+    ) {
+        AboutScreen(
+            onOpenWhatsNew = onOpenWhatsNewFromAbout,
+            onOpenCoffee = onOpenCoffeeFromAbout,
+            onDismiss = onDismissAbout,
+            backHandlerEnabled = isAboutOpen
         )
     }
 }

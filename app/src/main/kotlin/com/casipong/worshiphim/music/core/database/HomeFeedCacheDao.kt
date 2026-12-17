@@ -7,9 +7,9 @@ import androidx.room.Query
 
 @Dao
 interface HomeFeedCacheDao {
-    @Query("SELECT * FROM home_feed_cache WHERE category = :category LIMIT 1")
-    suspend fun getCachedFeed(category: String): HomeFeedCacheEntity?
+    @Query("SELECT * FROM home_feed_cache WHERE category = :categoryKey LIMIT 1")
+    suspend fun getFeed(categoryKey: String): HomeFeedCacheEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertCachedFeed(entity: HomeFeedCacheEntity)
+    suspend fun upsertFeed(entity: HomeFeedCacheEntity)
 }

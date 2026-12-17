@@ -4,9 +4,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,9 +30,8 @@ import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.data.LocalAudioScanner
 import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
 import com.casipong.worshiphim.music.core.domain.model.WhatsNewDestination
-import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
+import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
-import com.casipong.worshiphim.music.feature.updates.WhatsNewScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -67,11 +63,14 @@ fun SettingsScreen(
     val settings = storageState.settings
     val scope = rememberCoroutineScope()
 
-    var updateChecked by rememberSaveable { mutableStateOf(false) }
+    var updateState by remember { mutableStateOf(SettingsUpdateUiState()) }
+    var updateDialogResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
     var coffeeSupported by rememberSaveable { mutableStateOf(false) }
     var isEqOpen by rememberSaveable { mutableStateOf(false) }
     var isWhatsNewOpen by rememberSaveable { mutableStateOf(false) }
+    var isCoffeeOpen by rememberSaveable { mutableStateOf(false) }
+    var isAboutOpen by rememberSaveable { mutableStateOf(false) }
     var activeDialog by rememberSaveable { mutableStateOf<String?>(null) }
     var exportConfirmed by remember { mutableStateOf(false) }
     var importConfirmed by remember { mutableStateOf(false) }
@@ -88,11 +87,14 @@ fun SettingsScreen(
         }
     }
 
-    LaunchedEffect(Unit) { settingsViewModel.refreshStorageMetrics() }
+    LaunchedEffect(Unit) {
+        settingsViewModel.refreshStorageMetrics()
+        performGitHubUpdateCheck(false, { updateState = it }, { updateDialogResult = it })
+    }
     LaunchedEffect(exportConfirmed) { if (exportConfirmed) { delay(1_800L); exportConfirmed = false } }
     LaunchedEffect(importConfirmed) { if (importConfirmed) { delay(1_800L); importConfirmed = false } }
 
-    BackHandler(enabled = backHandlerEnabled && !isEqOpen && !isWhatsNewOpen, onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled && !isEqOpen && !isWhatsNewOpen && !isCoffeeOpen, onBack = onDismiss)
 
     Box(
         modifier = modifier
@@ -187,60 +189,62 @@ fun SettingsScreen(
                     )
                 }
 
+                item(key = "sec-minus-one") {
+                    SettingsMinusOneSection(
+                        savedServerUrl = settings.minusOneServerUrl,
+                        savedApiKey = settings.minusOneApiKey,
+                        onSaveConfig = { url, key -> settingsRepo.setMinusOneServerConfig(url, key) },
+                        onTestConnection = { url -> appContainer.aiMinusOneClient.checkHealth(url) }
+                    )
+                }
+
                 item(key = "sec-ecosystem-about") {
                     EcosystemAndAboutSections(
                         syncChordsEnabled = settings.syncChordsWithWorshipHim,
                         exportConfirmed = exportConfirmed,
                         importConfirmed = importConfirmed,
-                        updateChecked = updateChecked,
+                        updateState = updateState,
                         historyExpanded = historyExpanded,
                         coffeeSupported = coffeeSupported,
                         onSyncChordsChange = { scope.launch { settingsRepo.setSyncChordsWithWorshipHim(it) } },
                         onOpenLocalAudio = {
-                            scope.launch {
-                                musicRepo.refreshOnlineCatalog()
-                                musicRepo.scanLocalAudio()
-                            }
+                            scope.launch { musicRepo.refreshOnlineCatalog(); musicRepo.scanLocalAudio() }
                             onOpenLocalAudio()
                         },
                         onExportBackup = { exportConfirmed = true },
                         onImportBackup = { importConfirmed = true },
-                        onCheckUpdate = { updateChecked = true; activeDialog = "update" },
+                        onCheckUpdate = { scope.launch { performGitHubUpdateCheck(true, { updateState = it }, { updateDialogResult = it }) } },
                         onToggleHistory = { historyExpanded = !historyExpanded },
-                        onSupportCoffee = { coffeeSupported = true; activeDialog = "coffee" },
-                        onOpenWhatsNew = { isWhatsNewOpen = true }
+                        onSupportCoffee = { coffeeSupported = true; isCoffeeOpen = true },
+                        onOpenWhatsNew = { isWhatsNewOpen = true },
+                        onOpenAbout = { isAboutOpen = true }
                     )
                 }
             }
         }
 
-        AnimatedVisibility(
-            visible = isEqOpen,
-            enter = slideInVertically(initialOffsetY = { it }),
-            exit = slideOutVertically(targetOffsetY = { it })
-        ) {
-            EqualizerScreen(onDismiss = { isEqOpen = false }, backHandlerEnabled = isEqOpen)
-        }
-
-        AnimatedVisibility(
-            visible = isWhatsNewOpen,
-            enter = slideInVertically(initialOffsetY = { it }),
-            exit = slideOutVertically(targetOffsetY = { it })
-        ) {
-            WhatsNewScreen(
-                onNavigate = { destination ->
-                    isWhatsNewOpen = false
-                    when (destination) {
-                        WhatsNewDestination.EQUALIZER -> isEqOpen = true
-                        WhatsNewDestination.TEAM_LINEUP -> { onDismiss(); onOpenTeamLineUp() }
-                        WhatsNewDestination.WORSHIP_RECAP -> { onDismiss(); onOpenRecap() }
-                    }
-                },
-                onDismiss = { isWhatsNewOpen = false },
-                backHandlerEnabled = isWhatsNewOpen
-            )
-        }
+        SettingsOverlays(
+            isEqOpen = isEqOpen,
+            isWhatsNewOpen = isWhatsNewOpen,
+            isCoffeeOpen = isCoffeeOpen,
+            isAboutOpen = isAboutOpen,
+            onDismissEq = { isEqOpen = false },
+            onDismissWhatsNew = { isWhatsNewOpen = false },
+            onDismissCoffee = { isCoffeeOpen = false },
+            onDismissAbout = { isAboutOpen = false },
+            onOpenWhatsNewFromAbout = { isAboutOpen = false; isWhatsNewOpen = true },
+            onOpenCoffeeFromAbout = { isAboutOpen = false; isCoffeeOpen = true },
+            onNavigateFromWhatsNew = { destination ->
+                isWhatsNewOpen = false
+                when (destination) {
+                    WhatsNewDestination.EQUALIZER -> isEqOpen = true
+                    WhatsNewDestination.TEAM_LINEUP -> { onDismiss(); onOpenTeamLineUp() }
+                    WhatsNewDestination.WORSHIP_RECAP -> { onDismiss(); onOpenRecap() }
+                }
+            }
+        )
 
         SettingsDialogs(activeDialog = activeDialog, onDismiss = { activeDialog = null })
+        SettingsUpdateDialog(result = updateDialogResult, onDismiss = { updateDialogResult = null })
     }
 }

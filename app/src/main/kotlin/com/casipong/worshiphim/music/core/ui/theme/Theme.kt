@@ -22,7 +22,8 @@ data class LiquidGlassColors(
     val glassBorder: Color,
     val accentGold: Color,
     val accentViolet: Color,
-    val isDark: Boolean
+    val isDark: Boolean,
+    val accentPalette: AccentPaletteOption = AccentPaletteOption.SANCTUARY_GOLD
 )
 
 val LocalLiquidGlassColors = staticCompositionLocalOf {
@@ -131,15 +132,15 @@ fun WorshipHimTheme(
                 )
             } else {
                 baseScheme.copy(
-                    primary = Color(0xFF1E293B),
+                    primary = Color(0xFF0F172A),
                     onPrimary = Color(0xFFFFFFFF),
                     primaryContainer = Color(0xFFE2E8F0),
                     onPrimaryContainer = Color(0xFF0F172A),
-                    secondary = Color(0xFF475569),
+                    secondary = Color(0xFF334155),
                     onSecondary = Color(0xFFFFFFFF),
                     secondaryContainer = Color(0xFFF1F5F9),
-                    onSecondaryContainer = Color(0xFF1E293B),
-                    tertiary = Color(0xFF64748B)
+                    onSecondaryContainer = Color(0xFF0F172A),
+                    tertiary = Color(0xFF475569)
                 )
             }
         }
@@ -157,7 +158,8 @@ fun WorshipHimTheme(
                 AccentPaletteOption.SANCTUARY_GOLD -> AccentViolet
                 else -> colorScheme.primary
             },
-            isDark = darkTheme
+            isDark = darkTheme,
+            accentPalette = accentPalette
         )
     }
 

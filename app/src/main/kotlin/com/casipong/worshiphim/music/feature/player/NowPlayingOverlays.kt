@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
+import com.casipong.worshiphim.music.feature.lyrics.KaraokeLyricsSheet
 import com.casipong.worshiphim.music.feature.lyrics.SyncedLyricsScreen
 import com.casipong.worshiphim.music.feature.soaking.SoakingTimerScreen
 
@@ -23,10 +24,12 @@ fun NowPlayingOverlays(
     isSoakingOpen: Boolean,
     isCreditsOpen: Boolean,
     isAudioOutputOpen: Boolean,
+    isKaraokeOpen: Boolean,
     onProgressChange: (Float) -> Unit,
     onSeekTo: (Long) -> Unit,
     onSelectTrack: (WorshipTrack) -> Unit,
     onTogglePlay: () -> Unit,
+    onNextTrack: () -> Unit,
     onOpenArtist: (WorshipMinistry) -> Unit,
     onOpenSettings: () -> Unit,
     onDismissEq: () -> Unit,
@@ -35,7 +38,8 @@ fun NowPlayingOverlays(
     onDismissSoaking: () -> Unit,
     onDismissCredits: () -> Unit,
     onOpenLyricsFromCredits: () -> Unit,
-    onDismissAudioOutput: () -> Unit
+    onDismissAudioOutput: () -> Unit,
+    onExitKaraoke: () -> Unit
 ) {
     AnimatedVisibility(
         visible = isEqOpen,
@@ -137,6 +141,23 @@ fun NowPlayingOverlays(
             },
             onDismiss = onDismissAudioOutput,
             backHandlerEnabled = isAudioOutputOpen
+        )
+    }
+
+    AnimatedVisibility(
+        visible = isKaraokeOpen,
+        enter = slideInVertically(initialOffsetY = { it }),
+        exit = slideOutVertically(targetOffsetY = { it })
+    ) {
+        KaraokeLyricsSheet(
+            track = track,
+            isPlaying = isPlaying,
+            progress = progress,
+            onProgressChange = onProgressChange,
+            onTogglePlay = onTogglePlay,
+            onNextTrack = onNextTrack,
+            onExitKaraoke = onExitKaraoke,
+            backHandlerEnabled = isKaraokeOpen
         )
     }
 }

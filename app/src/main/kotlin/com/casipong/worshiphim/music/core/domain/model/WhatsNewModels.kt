@@ -27,10 +27,10 @@ data class PreviousReleaseItem(
 )
 
 object WhatsNewCatalog {
-    const val LATEST_VERSION_BADGE = "v2.5.0"
-    const val RELEASE_TITLE = "Sanctuary Spatial Release"
-    const val RELEASE_META = "Version 2.5.0 • Dec 15, 2026 • 42.8 MB"
-    const val RELEASE_INSTALLED_META = "Installed • Version 2.5.0 (Build 2501)"
+    const val LATEST_VERSION_BADGE = "v1.0.0"
+    const val RELEASE_TITLE = "Initial WorshipHim Release"
+    const val RELEASE_META = "Version 1.0.0 • Dec 2026"
+    const val RELEASE_INSTALLED_META = "Installed • Version 1.0.0 (Build 1)"
     const val RELEASE_SUMMARY =
         "Brings room-calibrated Sanctuary Spatial Reverb, real-time Worship Team Line-Up sync, and monthly Worship Recap insights."
 
@@ -61,20 +61,9 @@ object WhatsNewCatalog {
 
     val previousReleases = listOf(
         PreviousReleaseItem(
-            versionBuild = "v2.4.0 • Build 2408",
+            versionBuild = "v1.0.0 • Build 1",
             dateLabel = "Dec 2026",
-            summary = "Liquid Glass redesign, 15-Band EQ, and USB DAC bit-perfect playback."
-        ),
-        PreviousReleaseItem(
-            versionBuild = "v2.3.2 • Build 2320",
-            dateLabel = "Nov 2026",
-            summary = "Gapless worship transitions and custom offline download folder support.",
-            useSecondaryAccent = true
-        ),
-        PreviousReleaseItem(
-            versionBuild = "v2.3.0 • Build 2304",
-            dateLabel = "Oct 2026",
-            summary = "Offline synced lyrics cache and faster local FLAC library indexing."
+            summary = "Initial release with Liquid Glass UI, 15-Band EQ, synced lyrics, offline downloads, and full-bleed lockscreen artwork."
         )
     )
 }

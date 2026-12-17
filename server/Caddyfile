@@ -1,0 +1,4 @@
+# Replace with your domain (or :80 for HTTP-only testing)
+{$DOMAIN:minusone.yourdomain.com} {
+    reverse_proxy minus-one-api:8080
+}

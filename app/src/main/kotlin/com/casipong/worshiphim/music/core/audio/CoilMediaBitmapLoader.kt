@@ -71,20 +71,35 @@ class CoilMediaBitmapLoader(
         return future
     }
 
-    suspend fun loadBitmapSuspend(rawUrl: String, preferMaxRes: Boolean = true): Bitmap? {
+    suspend fun loadBitmapSuspend(
+        rawUrl: String,
+        preferMaxRes: Boolean = true,
+        targetWidth: Int? = null,
+        targetHeight: Int? = null
+    ): Bitmap? {
         val cleanUrl = rawUrl.trim()
         if (cleanUrl.isEmpty()) return null
         val primaryUrl = upgradeThumbnailUrl(cleanUrl, preferMaxRes = preferMaxRes)
         val fallbackUrl = fallbackThumbnailUrl(primaryUrl)
-        return executeCoilRequest(primaryUrl) ?: fallbackUrl?.let { executeCoilRequest(it) }
+        return executeCoilRequest(primaryUrl, targetWidth, targetHeight)
+            ?: fallbackUrl?.let { executeCoilRequest(it, targetWidth, targetHeight) }
     }
 
-    private suspend fun executeCoilRequest(url: String): Bitmap? {
+    private suspend fun executeCoilRequest(
+        url: String,
+        targetWidth: Int? = null,
+        targetHeight: Int? = null
+    ): Bitmap? {
         val imageLoader = SingletonImageLoader.get(context)
         val request = ImageRequest.Builder(context)
             .data(url)
             .allowHardware(false)
             .httpHeaders(requestHeaders)
+            .apply {
+                if (targetWidth != null && targetHeight != null && targetWidth > 0 && targetHeight > 0) {
+                    size(targetWidth, targetHeight)
+                }
+            }
             .build()
         val result = imageLoader.execute(request)
         return (result as? SuccessResult)?.image?.toBitmap()

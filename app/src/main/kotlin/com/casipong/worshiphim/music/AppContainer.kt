@@ -22,6 +22,7 @@ import com.casipong.worshiphim.music.core.data.local.WorshipDatabase
 import com.casipong.worshiphim.music.core.datastore.PlaybackSessionStore
 import com.casipong.worshiphim.music.core.datastore.SettingsRepository
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
+import com.casipong.worshiphim.music.core.network.AiMinusOneClient
 import com.casipong.worshiphim.music.core.network.ExploreRemoteDataSource
 import com.casipong.worshiphim.music.core.network.JamendoDataSource
 import com.casipong.worshiphim.music.core.network.LrcLibDataSource
@@ -47,6 +48,9 @@ class AppContainer(context: Context) {
     val radioBrowserDataSource by lazy { RadioBrowserDataSource(httpClient) }
     val jamendoDataSource by lazy { JamendoDataSource(httpClient, networkQualityResolver) }
     val worshipStreamDataSource by lazy { WorshipStreamDataSource() }
+    val aiMinusOneClient by lazy {
+        AiMinusOneClient(appContext, settingsRepository, worshipStreamDataSource, database.savedTrackDao())
+    }
     val exploreRemoteDataSource by lazy { ExploreRemoteDataSource() }
     val lrcLibDataSource by lazy { LrcLibDataSource(httpClient) }
     val lyricsRepository by lazy {

@@ -34,8 +34,10 @@ fun TrackInfoAndChordsSection(
     isLiked: Boolean,
     isDownloaded: Boolean = false,
     downloadStatus: DownloadStatus? = null,
+    isKaraokeEnabled: Boolean = false,
     onToggleLike: () -> Unit,
     onDownloadClick: () -> Unit = {},
+    onToggleKaraoke: () -> Unit = {},
     onArtistClick: () -> Unit,
     onOutputClick: () -> Unit,
     onSoakingClick: () -> Unit,
@@ -48,7 +50,7 @@ fun TrackInfoAndChordsSection(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(text = track.title, style = MaterialTheme.typography.headlineLarge, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(text = track.artist, style = MaterialTheme.typography.bodyLarge, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(onClick = onArtistClick))
+                Text(text = track.artist, style = MaterialTheme.typography.bodyLarge, color = colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(onClick = onArtistClick))
             }
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape)
@@ -84,6 +86,20 @@ fun TrackInfoAndChordsSection(
                     SleepMoonIcon(tint = colorScheme.secondary, size = 14.dp)
                 }
             }
+            item(key = "karaoke-toggle") {
+                val karaokeBg = if (isKaraokeEnabled) colorScheme.secondaryContainer.copy(alpha = 0.45f) else pillBg
+                val karaokeBorder = if (isKaraokeEnabled) colorScheme.secondary.copy(alpha = 0.60f) else pillBorder
+                val karaokeTint = if (isKaraokeEnabled) colorScheme.secondary else colorScheme.primary
+                QuickActionPill(
+                    label = if (isKaraokeEnabled) "Vocals Off" else "Karaoke",
+                    bg = karaokeBg,
+                    border = karaokeBorder,
+                    textColor = if (isKaraokeEnabled) colorScheme.secondary else colorScheme.onSurface,
+                    onClick = onToggleKaraoke
+                ) {
+                    KaraokeMicIcon(muted = isKaraokeEnabled, tint = karaokeTint, size = 14.dp)
+                }
+            }
             item(key = "chords-lyrics") {
                 QuickActionPill(label = "Chords • WorshipHim", bg = pillBg, border = pillBorder, onClick = onChordsClick) {
                     ExploreCategoryGlyph(icon = ExploreCategoryIcon.MUSIC_NOTE, tint = colorScheme.primary, size = 14.dp)
@@ -98,6 +114,7 @@ internal fun QuickActionPill(
     label: String,
     bg: Color,
     border: Color,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
     icon: @Composable () -> Unit
 ) {
@@ -108,6 +125,6 @@ internal fun QuickActionPill(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         icon()
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = textColor)
     }
 }

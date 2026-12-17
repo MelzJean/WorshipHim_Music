@@ -30,6 +30,7 @@ fun WorshipArtworkImage(
     accentColor: Color,
     modifier: Modifier = Modifier,
     preferMaxRes: Boolean = false,
+    contentScale: ContentScale = ContentScale.Fit,
     placeholder: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -59,19 +60,21 @@ fun WorshipArtworkImage(
                 .crossfade(150)
                 .build()
 
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(18.dp)
-                    .alpha(0.35f)
-            )
+            if (contentScale != ContentScale.Crop) {
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(18.dp)
+                        .alpha(0.35f)
+                )
+            }
             AsyncImage(
                 model = request,
                 contentDescription = contentDescription,
-                contentScale = ContentScale.Fit,
+                contentScale = contentScale,
                 onError = {
                     if (fallbackUrl != null && activeUrl != fallbackUrl) {
                         activeUrl = fallbackUrl

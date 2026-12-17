@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.WaveformEmblemIcon
 import com.casipong.worshiphim.music.feature.library.ChevronRightIcon
@@ -29,7 +30,7 @@ fun EcosystemAndAboutSections(
     syncChordsEnabled: Boolean,
     exportConfirmed: Boolean,
     importConfirmed: Boolean,
-    updateChecked: Boolean,
+    updateState: SettingsUpdateUiState,
     historyExpanded: Boolean,
     coffeeSupported: Boolean,
     onSyncChordsChange: (Boolean) -> Unit,
@@ -39,8 +40,11 @@ fun EcosystemAndAboutSections(
     onCheckUpdate: () -> Unit,
     onToggleHistory: () -> Unit,
     onSupportCoffee: () -> Unit,
-    onOpenWhatsNew: () -> Unit
+    onOpenWhatsNew: () -> Unit,
+    onOpenAbout: () -> Unit
 ) {
+    val versionTag = "v${BuildConfig.VERSION_NAME.substringBefore("-")}"
+    val buildNum = BuildConfig.VERSION_CODE
     val colorScheme = MaterialTheme.colorScheme
     val glass = LocalLiquidGlassColors.current
     val dividerColor = colorScheme.outlineVariant.copy(alpha = 0.25f)
@@ -130,7 +134,7 @@ fun EcosystemAndAboutSections(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("v2.5.0", style = MaterialTheme.typography.labelSmall, color = colorScheme.primary)
+                        Text(versionTag, style = MaterialTheme.typography.labelSmall, color = colorScheme.primary)
                         ChevronRightIcon(tint = colorScheme.primary, size = 14.dp)
                     }
                 }
@@ -140,30 +144,22 @@ fun EcosystemAndAboutSections(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAbout),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Check for Update", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                    Text(
-                        text = if (updateChecked) "You are on the latest version • v2.4.0" else "Up to date • v2.4.0 (Build 2408)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colorScheme.onSurfaceVariant
-                    )
+                    Text(updateState.statusText(versionTag, buildNum), style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
                 }
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(colorScheme.primary)
-                        .clickable(onClick = onCheckUpdate)
+                        .clickable(enabled = !updateState.isChecking, onClick = onCheckUpdate)
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
-                    Text(
-                        text = if (updateChecked) "Up to Date" else "Check Now",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colorScheme.onPrimary
-                    )
+                    Text(updateState.buttonLabel(), style = MaterialTheme.typography.labelSmall, color = colorScheme.onPrimary)
                 }
             }
 
@@ -181,8 +177,7 @@ fun EcosystemAndAboutSections(
                     Text(if (historyExpanded) "Hide" else "Show", style = MaterialTheme.typography.labelSmall, color = colorScheme.primary)
                 }
                 if (historyExpanded) {
-                    Text("v2.4.0 (Dec 2026) — Liquid Glass redesign, 15-Band EQ", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
-                    Text("v2.3.2 (Nov 2026) — Gapless worship transitions & custom folder", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                    Text("$versionTag (Dec 2026) — Initial release with Liquid Glass UI, 15-Band EQ, and synced lyrics", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -216,7 +211,7 @@ fun EcosystemAndAboutSections(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAbout),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -236,7 +231,7 @@ fun EcosystemAndAboutSections(
                     }
                     Column {
                         Text("About WorshipHim Music", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                        Text("Gospel & CCM Streaming • v2.4.0", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                        Text("Gospel & CCM Streaming • $versionTag", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
                     }
                 }
                 Text("MIT • Privacy", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)

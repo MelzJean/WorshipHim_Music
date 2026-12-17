@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,26 +30,26 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.casipong.worshiphim.music.core.domain.model.AccentPaletteOption
 import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.ui.theme.AccentGold
-import com.casipong.worshiphim.music.core.ui.theme.AccentViolet
-import com.casipong.worshiphim.music.core.ui.theme.LightPrimaryContainer
-import com.casipong.worshiphim.music.core.ui.theme.LightSecondaryContainer
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 
 @Composable
 fun AmbientRefractionBackdrop(modifier: Modifier = Modifier) {
-    val isDark = LocalLiquidGlassColors.current.isDark
-    val topLeftGlow = if (isDark) {
-        AccentViolet.copy(alpha = 0.25f)
+    val glass = LocalLiquidGlassColors.current
+    if (glass.accentPalette == AccentPaletteOption.MONOCHROME) return
+
+    val colorScheme = MaterialTheme.colorScheme
+    val topLeftGlow = if (glass.isDark) {
+        glass.accentViolet.copy(alpha = 0.25f)
     } else {
-        LightPrimaryContainer.copy(alpha = 0.60f)
+        colorScheme.primaryContainer.copy(alpha = 0.60f)
     }
-    val midRightGlow = if (isDark) {
-        AccentGold.copy(alpha = 0.15f)
+    val midRightGlow = if (glass.isDark) {
+        glass.accentGold.copy(alpha = 0.15f)
     } else {
-        LightSecondaryContainer.copy(alpha = 0.70f)
+        colorScheme.secondaryContainer.copy(alpha = 0.70f)
     }
 
     Canvas(modifier = modifier) {
@@ -94,6 +95,10 @@ fun HomeFeedBody(
     onSeeHymns: () -> Unit,
     onSeeShelf: (String, List<WorshipTrack>) -> Unit = { _, _ -> },
     hasMiniPlayer: Boolean = false,
+    listState: LazyListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = 0,
+        initialFirstVisibleItemScrollOffset = 0
+    ),
     modifier: Modifier = Modifier
 ) {
     val hasContent = feed.spotlight != null ||
@@ -102,15 +107,13 @@ fun HomeFeedBody(
         feed.devotionalHymns.isNotEmpty() ||
         feed.extraShelves.isNotEmpty()
 
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(listState, hasContent, isLoadingMore, feed.extraShelves.size) {
-        if (!hasContent || isLoadingMore) return@LaunchedEffect
+    LaunchedEffect(listState, hasContent, isLoadingMore, isRefreshing, isBackgroundRefreshing, feed.extraShelves.size) {
+        if (!hasContent || isLoadingMore || isRefreshing || isBackgroundRefreshing) return@LaunchedEffect
         snapshotFlow {
             val layoutInfo = listState.layoutInfo
             val total = layoutInfo.totalItemsCount
             val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            total > 0 && (total <= 5 || lastVisible >= total - 3)
+            total > 0 && lastVisible >= total - 2
         }
             .distinctUntilChanged()
             .collect { shouldLoadMore ->
@@ -123,33 +126,26 @@ fun HomeFeedBody(
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
-        if (isBackgroundRefreshing) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .align(Alignment.TopCenter),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.Transparent
-            )
-        }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 16.dp, bottom = if (hasMiniPlayer) 180.dp else 104.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp)
     ) {
-        feed.spotlight?.let { spotlight ->
-            item(key = "hero-spotlight") {
+        item(key = "section_for_you") {
+            val spotlight = feed.spotlight
+            if (spotlight != null) {
                 HeroSpotlightSection(
                     track = spotlight,
                     isPlayingCurrent = isPlaying && activeTrackId == spotlight.id,
                     onPlayClick = onSelectTrack
                 )
+            } else {
+                HeroSpotlightSkeleton()
             }
         }
         if (feed.quickPicks.isNotEmpty()) {
-            item(key = "quick-picks") {
+            item(key = "section_quick_picks") {
                 QuickWorshipPicksSection(
                     tracks = feed.quickPicks,
                     onTrackClick = onSelectTrack
@@ -158,7 +154,7 @@ fun HomeFeedBody(
         }
 
         if (feed.trending.isNotEmpty()) {
-            item(key = "trending-ccm") {
+            item(key = "section_trending_ccm") {
                 WorshipCarouselSection(
                     title = "Trending CCM & Gospel",
                     tracks = feed.trending,
@@ -168,7 +164,7 @@ fun HomeFeedBody(
             }
         }
         if (feed.devotionalHymns.isNotEmpty()) {
-            item(key = "devotional-hymns") {
+            item(key = "section_devotional_hymns") {
                 WorshipCarouselSection(
                     title = "Hymns & Acoustic Devotion",
                     tracks = feed.devotionalHymns,
@@ -177,7 +173,7 @@ fun HomeFeedBody(
                 )
             }
         }
-        items(items = feed.extraShelves, key = { it.id }) { shelf ->
+        items(items = feed.extraShelves, key = { "shelf_${it.id}" }) { shelf ->
             WorshipCarouselSection(
                 title = shelf.title,
                 tracks = shelf.tracks,

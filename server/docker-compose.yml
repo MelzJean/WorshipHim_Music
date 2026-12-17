@@ -1,0 +1,36 @@
+services:
+  minus-one-api:
+    build: .
+    container_name: worshiphim-minus-one
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./cache:/app/cache
+      - ./models:/app/models
+      - ./tmp:/app/tmp
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+
+  # Optional: uncomment if you have a domain pointed to your OCI VM for automatic HTTPS
+  # caddy:
+  #   image: caddy:2-alpine
+  #   container_name: worshiphim-caddy
+  #   restart: unless-stopped
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+  #   depends_on:
+  #     - minus-one-api
+
+volumes:
+  caddy_data:
+  caddy_config:

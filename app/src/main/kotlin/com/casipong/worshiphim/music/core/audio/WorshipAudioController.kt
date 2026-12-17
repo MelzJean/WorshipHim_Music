@@ -74,6 +74,7 @@ class WorshipAudioController(
     var onRepeatModeUpdated: ((Int) -> Unit)? = null
     private val listenTracker = PlaybackListenTracker(playbackHistoryDao, scope, preferenceStore)
     private val sessionCoordinator = PlaybackSessionCoordinator(sessionStore, scope)
+    private val watchdog = PlaybackWatchdogController(context, scope, qualityResolver, savedTrackDao, streamDataSource) { _currentTrack.value }
 
     init {
         sessionCoordinator.restoreOnStartup { track, queue, posMs ->
@@ -104,6 +105,7 @@ class WorshipAudioController(
             controller.volume = 1.0f
             controller.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    watchdog.onPlayingChanged(isPlaying)
                     _isPlaying.value = isPlaying; _uiState.update { it.copy(isPlaying = isPlaying) }
                     sessionCoordinator.onPlayingStateChanged(isPlaying, { _currentTrack.value }, { _queue.value }) {
                         if ((mediaController?.mediaItemCount ?: 0) > 0) mediaController?.currentPosition ?: _currentPositionMs.value else _currentPositionMs.value
@@ -114,21 +116,27 @@ class WorshipAudioController(
                     if (matched != null) {
                         _currentTrack.value = matched; _uiState.update { it.copy(currentTrack = matched) }
                         playedIds += matched.id; scope.recordPlayHistoryAction(matched, savedTrackDao, preferenceStore)
-                        val idx = _queue.value.indexOfFirst { it.id == matched.id }
-                        if (idx >= 0) replenishQueueIfNeeded(idx)
-                    }
+                        _queue.value.indexOfFirst { it.id == matched.id }.takeIf { it >= 0 }?.let(::replenishQueueIfNeeded)
+                        watchdog.onMediaItemTransition(mediaItem, matched, latestSettings) { t, urls -> applyResolvedMedia(controller, t, urls) }
+                    } else watchdog.resetForNewTrack()
                     if (latestSettings.sleepTimerIndex == 3 && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) controller.pause()
                 }
                 override fun onRepeatModeChanged(repeatMode: Int) { _repeatMode.value = repeatMode; onRepeatModeUpdated?.invoke(repeatMode) }
                 override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    publishProgress(); if (playbackState == Player.STATE_ENDED && _repeatMode.value != Player.REPEAT_MODE_ONE) autoAdvanceOnEnd()
+                    publishProgress(); watchdog.onPlaybackStateChanged(controller, playbackState, _queue.value, latestSettings, preResolveJob, { preResolveJob = it }, { t, urls -> applyResolvedMedia(controller, t, urls) }, { skipNext() }, { if (_repeatMode.value != Player.REPEAT_MODE_ONE) autoAdvanceOnEnd() })
                 }
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = publishProgress()
             })
             startProgressTicker()
             pendingLoad?.invoke(); pendingLoad = null
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun applyResolvedMedia(controller: MediaController, track: WorshipTrack, urls: List<String>) {
+        activeCandidateUrls = urls; activeCandidateIndex = 0; retriedFreshExtract = false
+        controller.setMediaItem(buildExoMediaItem(track, urls.first(), streamDataSource.getCachedMimeType(track.streamUrl)))
+        controller.prepare(); if (!watchdog.pendingExternalPause) controller.play()
     }
 
     private fun autoAdvanceOnEnd() {
@@ -167,7 +175,7 @@ class WorshipAudioController(
         val selected = resolvedQueue.getOrNull(startIndex) ?: active
         val previousStreamUrl = _currentTrack.value?.streamUrl
         val resolved = qualityResolver.resolveStream(selected, latestSettings)
-        restoredPendingSeekMs = 0L
+        restoredPendingSeekMs = 0L; watchdog.resetForNewTrack(clearPause = autoPlay)
         listenTracker.flush(false)
         _currentTrack.value = selected; _queue.value = resolvedQueue
         _uiState.update { it.copy(currentTrack = selected, queue = resolvedQueue, qualityLabel = resolved.qualityLabel) }
@@ -195,31 +203,22 @@ class WorshipAudioController(
         }
         activeCandidateUrls = urls; activeCandidateIndex = 0; retriedFreshExtract = false
         controller.setMediaItem(buildExoMediaItem(track, primary, streamDataSource.getCachedMimeType(track.streamUrl)))
-        if (initialSeekMs > 0L) controller.seekTo(initialSeekMs); controller.prepare(); if (autoPlay) controller.play(); onPlaybackStarted?.invoke()
+        if (initialSeekMs > 0L) controller.seekTo(initialSeekMs); controller.prepare(); if (autoPlay && !watchdog.pendingExternalPause) controller.play(); onPlaybackStarted?.invoke()
     }
+    fun onExternalPauseRequested() = watchdog.onExternalPauseRequested()
+    fun retryCurrentTrackFresh() { _currentTrack.value?.let { t -> if (WorshipStreamDataSource.isStreamPageUrl(t.streamUrl)) streamDataSource.evictStreamCache(t.streamUrl); loadQueue(_queue.value.ifEmpty { listOf(t) }, t, autoPlay = true) } }
     private fun preResolveNeighbors(queue: List<WorshipTrack>, currentIndex: Int) { preResolveJob = scope.preResolveNeighborsAction(context, queue, currentIndex, latestSettings, qualityResolver, savedTrackDao, streamDataSource, preResolveJob) }
     fun toggleLike(track: WorshipTrack) = scope.toggleLikeAction(track, savedTrackDao, downloadManager, latestSettings, preferenceStore)
     fun toggleLikeCurrentTrack() { _currentTrack.value?.let(::toggleLike) }
     fun clearPlaybackError() { _playbackError.value = null }
-    fun playPause() {
-        val c = mediaController
-        if (c == null || c.mediaItemCount == 0) {
-            val t = _currentTrack.value ?: return; val s = restoredPendingSeekMs; restoredPendingSeekMs = 0L
-            loadQueue(_queue.value.ifEmpty { listOf(t) }, t, true, s); return
-        }
-        if (c.isPlaying) c.pause() else c.play()
-    }
+    fun playPause() = watchdog.handlePlayPause(mediaController, _currentTrack.value, _queue.value, restoredPendingSeekMs, { restoredPendingSeekMs = 0L }) { q, t, s -> loadQueue(q, t, true, s) }
     fun seekTo(positionMs: Long) {
         val safe = positionMs.coerceAtLeast(0L); val c = mediaController
         if (c == null || c.mediaItemCount == 0) { restoredPendingSeekMs = safe; _currentPositionMs.value = safe; _uiState.update { it.copy(positionMs = safe) } } else c.seekTo(safe)
     }
     fun saveCleanExitBlocking(positionMs: Long) = sessionCoordinator.saveCleanExitBlocking(_currentTrack.value, _queue.value, if ((mediaController?.mediaItemCount ?: 0) > 0) positionMs else _currentPositionMs.value)
     fun skipNext() = stepQueue(1); fun skipPrevious() = stepQueue(-1)
-    private fun stepQueue(delta: Int) {
-        val list = _queue.value; if (list.isEmpty()) return
-        val idx = list.indexOfFirst { it.id == _currentTrack.value?.id }.coerceAtLeast(0)
-        loadQueue(queue = list, startTrack = list[(idx + delta + list.size) % list.size], autoPlay = true)
-    }
+    private fun stepQueue(delta: Int) { _queue.value.takeIf { it.isNotEmpty() }?.let { list -> val idx = list.indexOfFirst { it.id == _currentTrack.value?.id }.coerceAtLeast(0); loadQueue(queue = list, startTrack = list[(idx + delta + list.size) % list.size], autoPlay = true) } }
     private fun replenishQueueIfNeeded(currentIndex: Int) {
         if (_repeatMode.value != Player.REPEAT_MODE_OFF) return
         val q = _queue.value; val current = _currentTrack.value ?: return
@@ -230,6 +229,7 @@ class WorshipAudioController(
             preResolveNeighbors(updated, currentIndex)
         }
     }
+    fun setKaraokeModeEnabled(enabled: Boolean) { _uiState.update { it.copy(isKaraokeEnabled = enabled) } }
     fun toggleShuffle() { _shuffleEnabled.value = !_shuffleEnabled.value; mediaController?.shuffleModeEnabled = _shuffleEnabled.value }
     fun cycleRepeatMode(): Int = when (_repeatMode.value) {
         Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF

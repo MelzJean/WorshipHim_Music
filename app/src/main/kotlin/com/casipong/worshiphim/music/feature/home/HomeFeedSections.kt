@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,11 +63,13 @@ fun QuickWorshipPicksSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     pair.forEach { track ->
-                        QuickPickCard(
-                            track = track,
-                            onClick = { onTrackClick(track) },
-                            modifier = Modifier.weight(1f)
-                        )
+                        key(track.id) {
+                            QuickPickCard(
+                                track = track,
+                                onClick = { onTrackClick(track) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                     if (pair.size == 1) {
                         Spacer(modifier = Modifier.weight(1f))
@@ -234,7 +237,7 @@ private fun WorshipCarouselCard(
                 text = track.artist,
                 style = MaterialTheme.typography.labelMedium,
                 color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 2.dp)
             )

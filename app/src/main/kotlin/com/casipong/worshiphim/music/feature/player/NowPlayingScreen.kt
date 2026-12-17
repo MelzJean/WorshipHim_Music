@@ -2,17 +2,13 @@ package com.casipong.worshiphim.music.feature.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,9 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -37,8 +30,6 @@ import com.casipong.worshiphim.music.core.data.download.DownloadStatus
 import kotlinx.coroutines.launch
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
-import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 
 @Composable
 fun NowPlayingScreen(
@@ -77,15 +68,15 @@ fun NowPlayingScreen(
     var isSoakingOpen by rememberSaveable { mutableStateOf(false) }
     var isCreditsOpen by rememberSaveable { mutableStateOf(false) }
     var isAudioOutputOpen by rememberSaveable { mutableStateOf(false) }
+    var isKaraokeOpen by rememberSaveable { mutableStateOf(false) }
     var showLyricsSheet by rememberSaveable { mutableStateOf(true) }
 
     BackHandler(
-        enabled = backHandlerEnabled && !isEqOpen && !isLyricsOpen && !isQueueOpen && !isSoakingOpen && !isCreditsOpen && !isAudioOutputOpen,
+        enabled = backHandlerEnabled && !isEqOpen && !isLyricsOpen && !isQueueOpen && !isSoakingOpen && !isCreditsOpen && !isAudioOutputOpen && !isKaraokeOpen,
         onBack = onDismiss
     )
     val colorScheme = MaterialTheme.colorScheme
-    val glass = LocalLiquidGlassColors.current
-    val hasSubOverlay = isEqOpen || isLyricsOpen || isQueueOpen || isSoakingOpen || isCreditsOpen || isAudioOutputOpen
+    val hasSubOverlay = isEqOpen || isLyricsOpen || isQueueOpen || isSoakingOpen || isCreditsOpen || isAudioOutputOpen || isKaraokeOpen
     var verticalDragAccum by remember { mutableFloatStateOf(0f) }
 
     Box(
@@ -108,7 +99,10 @@ fun NowPlayingScreen(
                 )
             }
     ) {
-        DynamicMeshBackdrop(track = track, modifier = Modifier.fillMaxSize())
+        FullBleedArtworkHeader(
+            track = track,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -124,42 +118,21 @@ fun NowPlayingScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.SpaceEvenly
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.Bottom)
             ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .fillMaxWidth()
-                        .widthIn(max = 310.dp)
-                        .aspectRatio(1f)
-                        .shadow(if (glass.isDark) 24.dp else 12.dp, RoundedCornerShape(28.dp))
-                        .clip(RoundedCornerShape(28.dp))
-                        .border(
-                            1.dp,
-                            colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f),
-                            RoundedCornerShape(28.dp)
-                        )
-                ) {
-                    WorshipArtwork(
-                        artworkUrl = track.artworkUrl,
-                        contentDescription = "${track.title} album cover",
-                        accentColor = Color(track.accentHue),
-                        preferMaxRes = true,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
                 TrackInfoAndChordsSection(
                     track = track,
                     isLiked = isLiked,
                     isDownloaded = isDownloaded,
                     downloadStatus = downloadStatus,
+                    isKaraokeEnabled = isKaraokeOpen || track.sourceBadge == "AI Minus-One",
                     onToggleLike = { appContainer?.audioController?.toggleLike(track) },
                     onDownloadClick = {
                         val dm = appContainer?.downloadManager ?: return@TrackInfoAndChordsSection
                         if (isDownloaded) scope.launch { dm.deleteDownload(track.id) } else dm.enqueueDownload(track)
                     },
+                    onToggleKaraoke = { isKaraokeOpen = true },
                     onArtistClick = {
                         onOpenArtist(
                             WorshipMinistry(
@@ -214,10 +187,12 @@ fun NowPlayingScreen(
             isSoakingOpen = isSoakingOpen,
             isCreditsOpen = isCreditsOpen,
             isAudioOutputOpen = isAudioOutputOpen,
+            isKaraokeOpen = isKaraokeOpen,
             onProgressChange = onProgressChange,
             onSeekTo = { appContainer?.audioController?.seekTo(it) },
             onSelectTrack = onSelectTrack,
             onTogglePlay = onTogglePlay,
+            onNextTrack = onNextTrack,
             onOpenArtist = onOpenArtist,
             onOpenSettings = onOpenSettings,
             onDismissEq = { isEqOpen = false },
@@ -230,7 +205,8 @@ fun NowPlayingScreen(
                 showLyricsSheet = true
                 isLyricsOpen = true
             },
-            onDismissAudioOutput = { isAudioOutputOpen = false }
+            onDismissAudioOutput = { isAudioOutputOpen = false },
+            onExitKaraoke = { isKaraokeOpen = false }
         )
     }
 }

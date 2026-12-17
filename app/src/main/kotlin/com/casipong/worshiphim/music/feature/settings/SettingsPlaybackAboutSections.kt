@@ -100,8 +100,8 @@ fun PlaybackDspSection(
         SettingsSwitchRow("Keep Screen On During Lyrics", keepScreenOnLyrics, onKeepScreenChange)
         HorizontalDivider(color = dividerColor)
         SettingsSwitchRow(
-            title = "Dynamic Album Lockscreen Wallpaper",
-            subtitle = "Use current album art as lockscreen wallpaper while playing",
+            title = "Full-Bleed Lockscreen Wallpaper",
+            subtitle = "Fill the lockscreen edge-to-edge with album art while playing",
             checked = dynamicLockscreenWallpaper,
             onCheckedChange = onDynamicLockscreenWallpaperChange
         )

@@ -186,3 +186,28 @@ fun RepeatIcon(tint: Color, isRepeatOne: Boolean = false, modifier: Modifier = M
         }
     }
 }
+
+@Composable
+fun KaraokeMicIcon(muted: Boolean, tint: Color, modifier: Modifier = Modifier, size: Dp = 16.dp) {
+    Canvas(modifier = modifier.size(size)) {
+        val u = this.size.width / 24f
+        val stroke = 1.9.dp.toPx()
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(9f * u, 3f * u),
+            size = Size(6f * u, 10f * u),
+            cornerRadius = CornerRadius(3f * u, 3f * u),
+            style = Stroke(width = stroke)
+        )
+        val cradle = Path().apply {
+            moveTo(6f * u, 11f * u)
+            cubicTo(6f * u, 15.5f * u, 18f * u, 15.5f * u, 18f * u, 11f * u)
+        }
+        drawPath(cradle, tint, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        drawLine(tint, Offset(12f * u, 14.8f * u), Offset(12f * u, 19.5f * u), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(8.5f * u, 19.5f * u), Offset(15.5f * u, 19.5f * u), stroke, StrokeCap.Round)
+        if (muted) {
+            drawLine(tint, Offset(4f * u, 4f * u), Offset(20f * u, 20f * u), stroke, StrokeCap.Round)
+        }
+    }
+}

@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.domain.model.WorshipUpdateDestination
 import com.casipong.worshiphim.music.core.domain.model.WorshipUpdateFilter
 import com.casipong.worshiphim.music.core.domain.model.WorshipUpdateItem
@@ -68,7 +69,7 @@ fun WorshipUpdatesScreen(
             WorshipUpdateItem(
                 id = "upd-app-release",
                 badge = "App Update",
-                title = "WorshipHim Music v2.4.0 is live",
+                title = "WorshipHim Music v${BuildConfig.VERSION_NAME.substringBefore("-")} is live",
                 subtitle = "Liquid Glass UI, 15-Band EQ & USB DAC mode • 2d ago",
                 filter = WorshipUpdateFilter.APP_UPDATES,
                 destination = WorshipUpdateDestination.AUDIO_SETTINGS,

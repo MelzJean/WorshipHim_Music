@@ -29,5 +29,12 @@ data class UserSettings(
     val equalizerBands: String = "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
     val hideShortAudioUnder60s: Boolean = true,
     val activeLocalFolderPath: String = "/storage/emulated/0/Music",
-    val activeLocalFolderUri: String? = null
-)
+    val activeLocalFolderUri: String? = null,
+    val lastSeenVersionCode: Int = 0,
+    val minusOneServerUrl: String = DEFAULT_MINUS_ONE_SERVER_URL,
+    val minusOneApiKey: String = ""
+) {
+    companion object {
+        const val DEFAULT_MINUS_ONE_SERVER_URL = "http://161.118.215.141:8080"
+    }
+}

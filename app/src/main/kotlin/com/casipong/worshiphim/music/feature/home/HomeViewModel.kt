@@ -8,16 +8,20 @@ import com.casipong.worshiphim.music.core.data.WorshipCatalogRepository
 import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class HomeUiState(
     val selectedGenre: HomeGenre = HomeGenre.FOR_YOU,
     val feed: HomeFeedContent = HomeFeedContent(null, emptyList(), emptyList(), emptyList(), emptyList()),
+    val isInitialLoaded: Boolean = false,
     val isLoading: Boolean = false,
     val isBackgroundRefreshing: Boolean = false,
     val isManualRefreshing: Boolean = false,
@@ -25,14 +29,23 @@ data class HomeUiState(
     val errorMessage: String? = null
 )
 
+private fun HomeFeedContent.hasAnyContent(): Boolean =
+    spotlight != null ||
+        quickPicks.isNotEmpty() ||
+        trending.isNotEmpty() ||
+        devotionalHymns.isNotEmpty() ||
+        extraShelves.isNotEmpty()
+
 class HomeViewModel(
     private val catalogRepository: WorshipCatalogRepository,
     private val audioController: WorshipAudioController
 ) : ViewModel() {
 
+    private val initialFeed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU)
     private val _uiState = MutableStateFlow(
         HomeUiState(
-            feed = catalogRepository.getHomeFeed(HomeGenre.FOR_YOU),
+            feed = initialFeed,
+            isInitialLoaded = initialFeed.hasAnyContent(),
             isLoading = false,
             isBackgroundRefreshing = catalogRepository.isRefreshing.value,
             isLoadingMore = catalogRepository.isLoadingMore.value
@@ -55,10 +68,10 @@ class HomeViewModel(
         viewModelScope.launch {
             val cached = catalogRepository.loadCachedFeed(HomeGenre.FOR_YOU)
             if (cached != null && _uiState.value.selectedGenre == HomeGenre.FOR_YOU &&
-                catalogRepository.onlineTracks.value.isEmpty()
+                !catalogRepository.hasLiveTracksFor(HomeGenre.FOR_YOU)
             ) {
                 catalogRepository.prefetchFeaturedTracks(cached)
-                _uiState.update { it.copy(feed = cached, isLoading = false) }
+                _uiState.update { it.copy(feed = cached, isInitialLoaded = true, isLoading = false) }
             }
         }
 
@@ -66,11 +79,15 @@ class HomeViewModel(
             combine(dataFlow, statusFlow) { _, status -> status }
                 .collect { (refreshing, loadingMore) ->
                     val genre = _uiState.value.selectedGenre
-                    val feed = catalogRepository.getHomeFeed(genre)
-                    catalogRepository.prefetchFeaturedTracks(feed)
+                    val feed = withContext(Dispatchers.Default) {
+                        catalogRepository.getHomeFeed(genre).also {
+                            catalogRepository.prefetchFeaturedTracks(it)
+                        }
+                    }
                     _uiState.update {
                         it.copy(
                             feed = feed,
+                            isInitialLoaded = it.isInitialLoaded || feed.hasAnyContent(),
                             isLoading = false,
                             isBackgroundRefreshing = refreshing && !it.isManualRefreshing,
                             isManualRefreshing = refreshing && it.isManualRefreshing,
@@ -80,7 +97,11 @@ class HomeViewModel(
                 }
         }
         if (!catalogRepository.isRefreshing.value) {
-            refresh(force = false, manual = false)
+            viewModelScope.launch {
+                // Let the first frames & splash dock finish before starting background network/disk work.
+                delay(350L)
+                refresh(force = false, manual = false)
+            }
         }
     }
 
@@ -101,10 +122,10 @@ class HomeViewModel(
             viewModelScope.launch {
                 val cached = catalogRepository.loadCachedFeed(genre)
                 if (cached != null && _uiState.value.selectedGenre == genre &&
-                    catalogRepository.onlineTracks.value.isEmpty()
+                    !catalogRepository.hasLiveTracksFor(genre)
                 ) {
                     catalogRepository.prefetchFeaturedTracks(cached)
-                    _uiState.update { it.copy(feed = cached) }
+                    _uiState.update { it.copy(feed = cached, isInitialLoaded = true, isLoading = false) }
                 }
             }
             refresh(force = false, manual = false)
@@ -130,9 +151,13 @@ class HomeViewModel(
                 .onFailure { err ->
                     _uiState.update { it.copy(errorMessage = err.message ?: "Unable to load online worship streams") }
                 }
+            val refreshedFeed = withContext(Dispatchers.Default) {
+                catalogRepository.getHomeFeed(_uiState.value.selectedGenre)
+            }
             _uiState.update {
                 it.copy(
-                    feed = catalogRepository.getHomeFeed(it.selectedGenre),
+                    feed = refreshedFeed,
+                    isInitialLoaded = true,
                     isManualRefreshing = false,
                     isBackgroundRefreshing = false
                 )

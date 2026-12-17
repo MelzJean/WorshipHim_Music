@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -37,7 +36,8 @@ class WorshipPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var loudnessBoostEnabled: Boolean = true
-    private var lockscreenWallpaperManager: LockscreenAlbumWallpaperManager? = null
+    private var lockscreenWallpaperEnabled: Boolean = false
+    private var lockscreenWallpaperManager: LockscreenWallpaperManager? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @OptIn(UnstableApi::class)
@@ -67,6 +67,7 @@ class WorshipPlaybackService : MediaSessionService() {
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
         exoPlayer.volume = 1.0f
@@ -77,6 +78,18 @@ class WorshipPlaybackService : MediaSessionService() {
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (playWhenReady) exoPlayer.volume = 1.0f
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY && lockscreenWallpaperEnabled) {
+                    val audioController = (application as? WorshipHimApplication)?.container?.audioController ?: return
+                    val queue = audioController.queue.value
+                    val currentId = audioController.currentTrack.value?.id ?: return
+                    val nextTrack = queue.getOrNull(queue.indexOfFirst { it.id == currentId } + 1) ?: return
+                    serviceScope.launch(Dispatchers.IO) {
+                        lockscreenWallpaperManager?.prefetchForTrack(nextTrack)
+                    }
+                }
             }
         })
         player = exoPlayer
@@ -92,9 +105,11 @@ class WorshipPlaybackService : MediaSessionService() {
             .apply { setSmallIcon(R.drawable.ic_stat_worshiphim) }
         setMediaNotificationProvider(notificationProvider)
 
-        val sessionPlayer = createSessionPlayer(exoPlayer)
+        val sessionPlayer = createWorshipSessionPlayer(exoPlayer) {
+            (application as? WorshipHimApplication)?.container?.audioController
+        }
         val bitmapLoader = CoilMediaBitmapLoader(this)
-        val wallpaperManager = LockscreenAlbumWallpaperManager(this).also {
+        val wallpaperManager = LockscreenWallpaperManager(this, bitmapLoader).also {
             lockscreenWallpaperManager = it
         }
         val callback = createNotificationSessionCallback {
@@ -109,7 +124,7 @@ class WorshipPlaybackService : MediaSessionService() {
 
         (application as? WorshipHimApplication)?.let { app ->
             observeNotificationActions(app, session, serviceScope)
-            observeLockscreenWallpaper(app, wallpaperManager, bitmapLoader, serviceScope)
+            observeLockscreenWallpaper(app, wallpaperManager, serviceScope)
         }
         observeSettings(exoPlayer)
     }
@@ -130,36 +145,14 @@ class WorshipPlaybackService : MediaSessionService() {
     }
 
     @OptIn(UnstableApi::class)
-    private fun createSessionPlayer(exoPlayer: ExoPlayer): Player = object : ForwardingPlayer(exoPlayer) {
-        private val hasQueueNavigation: Boolean
-            get() = ((application as? WorshipHimApplication)?.container?.audioController?.queue?.value?.size ?: 0) > 1
-
-        override fun getAvailableCommands(): Player.Commands {
-            val base = super.getAvailableCommands()
-            return if (!hasQueueNavigation) base else base.buildUpon()
-                .addAll(
-                    Player.COMMAND_SEEK_TO_NEXT,
-                    Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-                    Player.COMMAND_SEEK_TO_PREVIOUS,
-                    Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
-                )
-                .build()
-        }
-
-        override fun isCommandAvailable(command: Int): Boolean = when (command) {
-            Player.COMMAND_SEEK_TO_NEXT,
-            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_PREVIOUS,
-            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> hasQueueNavigation || super.isCommandAvailable(command)
-            else -> super.isCommandAvailable(command)
-        }
-
-        override fun hasNextMediaItem(): Boolean = hasQueueNavigation || super.hasNextMediaItem()
-        override fun hasPreviousMediaItem(): Boolean = hasQueueNavigation || super.hasPreviousMediaItem()
-        override fun seekToNext() { (application as? WorshipHimApplication)?.container?.audioController?.skipNext() }
-        override fun seekToNextMediaItem() { seekToNext() }
-        override fun seekToPrevious() { (application as? WorshipHimApplication)?.container?.audioController?.skipPrevious() }
-        override fun seekToPreviousMediaItem() { seekToPrevious() }
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        val current = player
+        val keepForeground = startInForegroundRequired || (
+            current != null &&
+                current.playWhenReady &&
+                (current.playbackState == Player.STATE_BUFFERING || current.playbackState == Player.STATE_READY)
+            )
+        super.onUpdateNotification(session, keepForeground)
     }
 
     private fun observeSettings(exoPlayer: ExoPlayer) {
@@ -168,6 +161,7 @@ class WorshipPlaybackService : MediaSessionService() {
             app.container.settingsRepository.settingsFlow.collectLatest { settings ->
                 exoPlayer.pauseAtEndOfMediaItems = !settings.gaplessEnabled
                 loudnessBoostEnabled = settings.loudnessBoostEnabled
+                lockscreenWallpaperEnabled = settings.dynamicLockscreenWallpaper
                 applyLoudnessBoost()
                 val eq = app.container.equalizerController
                 eq.setEnabled(settings.equalizerEnabled)
