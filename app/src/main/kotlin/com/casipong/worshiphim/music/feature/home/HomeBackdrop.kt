@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.casipong.worshiphim.music.core.domain.model.AccentPaletteOption
 import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
+import com.casipong.worshiphim.music.core.domain.model.RefractionIntensity
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 
@@ -41,15 +42,20 @@ fun AmbientRefractionBackdrop(modifier: Modifier = Modifier) {
     if (glass.accentPalette == AccentPaletteOption.MONOCHROME) return
 
     val colorScheme = MaterialTheme.colorScheme
+    val intensityMultiplier = when (glass.refractionIntensity) {
+        RefractionIntensity.SUBTLE -> 0.45f
+        RefractionIntensity.BALANCED -> 1.0f
+        RefractionIntensity.ULTRA_FROST -> 1.45f
+    }
     val topLeftGlow = if (glass.isDark) {
-        glass.accentViolet.copy(alpha = 0.25f)
+        glass.accentViolet.copy(alpha = (0.25f * intensityMultiplier).coerceAtMost(1f))
     } else {
-        colorScheme.primaryContainer.copy(alpha = 0.60f)
+        colorScheme.primaryContainer.copy(alpha = (0.60f * intensityMultiplier).coerceAtMost(1f))
     }
     val midRightGlow = if (glass.isDark) {
-        glass.accentGold.copy(alpha = 0.15f)
+        glass.accentGold.copy(alpha = (0.15f * intensityMultiplier).coerceAtMost(1f))
     } else {
-        colorScheme.secondaryContainer.copy(alpha = 0.70f)
+        colorScheme.secondaryContainer.copy(alpha = (0.70f * intensityMultiplier).coerceAtMost(1f))
     }
 
     Canvas(modifier = modifier) {

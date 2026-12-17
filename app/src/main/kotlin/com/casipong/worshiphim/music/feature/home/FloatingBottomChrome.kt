@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.BottomNavTab
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.core.ui.theme.trueLiquidGlassPill
+import io.github.fletchmckee.liquid.LiquidState
+import io.github.fletchmckee.liquid.rememberLiquidState
 
 @Composable
 fun FloatingBottomChrome(
@@ -40,7 +43,8 @@ fun FloatingBottomChrome(
     onTogglePlay: () -> Unit,
     onMiniPlayerClick: () -> Unit,
     onTabSelected: (BottomNavTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    liquidState: LiquidState = rememberLiquidState()
 ) {
     Column(
         modifier = modifier
@@ -60,14 +64,16 @@ fun FloatingBottomChrome(
                     isPlaying = isPlaying,
                     progress = progress,
                     onTogglePlay = onTogglePlay,
-                    onClick = onMiniPlayerClick
+                    onClick = onMiniPlayerClick,
+                    liquidState = liquidState
                 )
             }
         }
 
         FloatingCapsuleBottomNav(
             selectedTab = selectedTab,
-            onTabSelected = onTabSelected
+            onTabSelected = onTabSelected,
+            liquidState = liquidState
         )
     }
 }
@@ -75,24 +81,16 @@ fun FloatingBottomChrome(
 @Composable
 private fun FloatingCapsuleBottomNav(
     selectedTab: BottomNavTab,
-    onTabSelected: (BottomNavTab) -> Unit
+    onTabSelected: (BottomNavTab) -> Unit,
+    liquidState: LiquidState
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
-    val navBg = if (glass.isDark) {
-        colorScheme.surfaceContainer.copy(alpha = 0.85f)
-    } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
-    }
-    val border = colorScheme.outlineVariant.copy(alpha = 0.50f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(16.dp, CircleShape)
-            .clip(CircleShape)
-            .background(navBg)
-            .border(1.dp, border, CircleShape)
+            .trueLiquidGlassPill(liquidState)
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically

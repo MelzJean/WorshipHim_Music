@@ -33,6 +33,8 @@ import com.casipong.worshiphim.music.feature.explore.ExploreScreen
 import com.casipong.worshiphim.music.feature.library.LibraryScreen
 import com.casipong.worshiphim.music.feature.player.NowPlayingScreen
 import com.casipong.worshiphim.music.feature.playlist.PlaylistCatalogData
+import io.github.fletchmckee.liquid.liquefiable
+import io.github.fletchmckee.liquid.rememberLiquidState
 
 @Composable
 fun HomeScreen(
@@ -78,12 +80,11 @@ fun HomeScreen(
         selectedTab = BottomNavTab.HOME
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize())
+    val liquidState = rememberLiquidState()
+
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(modifier = Modifier.fillMaxSize().liquefiable(liquidState)) {
+            AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize())
 
         Column(modifier = Modifier.fillMaxSize()) {
             when (selectedTab) {
@@ -180,6 +181,7 @@ fun HomeScreen(
             onOpenRecap = { isRecapOpen = true },
             onOpenNowPlaying = { isNowPlayingOpen = true }
         )
+        }
 
         com.casipong.worshiphim.music.feature.player.PlaybackErrorBanner(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp)
@@ -204,7 +206,8 @@ fun HomeScreen(
                 selectedPlaylist = null
                 selectedTab = it
             },
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter),
+            liquidState = liquidState
         )
 
         AnimatedVisibility(
@@ -223,18 +226,9 @@ fun HomeScreen(
                 onPreviousTrack = { playback.onStepTrack(-1) },
                 onNextTrack = { playback.onStepTrack(1) },
                 onDismiss = { isNowPlayingOpen = false },
-                onOpenLyrics = {
-                    isNowPlayingOpen = false
-                    selectedTab = BottomNavTab.LIBRARY
-                },
-                onOpenArtist = { ministry ->
-                    isNowPlayingOpen = false
-                    selectedMinistry = ministry
-                },
-                onOpenSettings = {
-                    isNowPlayingOpen = false
-                    isSettingsOpen = true
-                },
+                onOpenLyrics = { isNowPlayingOpen = false; selectedTab = BottomNavTab.LIBRARY },
+                onOpenArtist = { ministry -> isNowPlayingOpen = false; selectedMinistry = ministry },
+                onOpenSettings = { isNowPlayingOpen = false; isSettingsOpen = true },
                 backHandlerEnabled = isNowPlayingOpen
             )
         }

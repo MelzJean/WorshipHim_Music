@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.casipong.worshiphim.music.core.domain.model.AccentPaletteOption
+import com.casipong.worshiphim.music.core.domain.model.RefractionIntensity
 
 @Immutable
 data class LiquidGlassColors(
@@ -23,7 +24,8 @@ data class LiquidGlassColors(
     val accentGold: Color,
     val accentViolet: Color,
     val isDark: Boolean,
-    val accentPalette: AccentPaletteOption = AccentPaletteOption.SANCTUARY_GOLD
+    val accentPalette: AccentPaletteOption = AccentPaletteOption.SANCTUARY_GOLD,
+    val refractionIntensity: RefractionIntensity = RefractionIntensity.BALANCED
 )
 
 val LocalLiquidGlassColors = staticCompositionLocalOf {
@@ -104,6 +106,7 @@ private val LightColorScheme = lightColorScheme(
 fun WorshipHimTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accentPalette: AccentPaletteOption = AccentPaletteOption.SANCTUARY_GOLD,
+    refractionIntensity: RefractionIntensity = RefractionIntensity.BALANCED,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -146,10 +149,27 @@ fun WorshipHimTheme(
         }
     }
 
-    val glassColors = remember(darkTheme, accentPalette, colorScheme) {
+    val glassColors = remember(darkTheme, accentPalette, refractionIntensity, colorScheme) {
+        val (surface, border) = when (refractionIntensity) {
+            RefractionIntensity.SUBTLE -> if (darkTheme) {
+                DarkGlassSurface.copy(alpha = 0.55f) to DarkGlassBorder.copy(alpha = 0.08f)
+            } else {
+                LightGlassSurface.copy(alpha = 0.55f) to LightGlassBorder.copy(alpha = 0.45f)
+            }
+            RefractionIntensity.BALANCED -> if (darkTheme) {
+                DarkGlassSurface to DarkGlassBorder
+            } else {
+                LightGlassSurface to LightGlassBorder
+            }
+            RefractionIntensity.ULTRA_FROST -> if (darkTheme) {
+                DarkGlassSurface.copy(alpha = 0.94f) to Color.White.copy(alpha = 0.28f)
+            } else {
+                LightGlassSurface.copy(alpha = 0.94f) to Color.White.copy(alpha = 0.92f)
+            }
+        }
         LiquidGlassColors(
-            glassSurface = if (darkTheme) DarkGlassSurface else LightGlassSurface,
-            glassBorder = if (darkTheme) DarkGlassBorder else LightGlassBorder,
+            glassSurface = surface,
+            glassBorder = border,
             accentGold = when (accentPalette) {
                 AccentPaletteOption.SANCTUARY_GOLD -> AccentGold
                 else -> colorScheme.secondary
@@ -159,7 +179,8 @@ fun WorshipHimTheme(
                 else -> colorScheme.primary
             },
             isDark = darkTheme,
-            accentPalette = accentPalette
+            accentPalette = accentPalette,
+            refractionIntensity = refractionIntensity
         )
     }
 

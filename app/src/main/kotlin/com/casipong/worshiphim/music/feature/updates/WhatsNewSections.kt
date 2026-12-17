@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.PreviousReleaseItem
+import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.artist.ArrowBackIcon
 
@@ -63,7 +64,7 @@ fun WhatsNewTopBar(
             }
 
             Text(
-                text = "What's New",
+                text = if (BuildConfig.VERSION_CODE <= 1) "Release Highlights" else "What's New",
                 style = MaterialTheme.typography.titleLarge,
                 color = colorScheme.onSurface
             )

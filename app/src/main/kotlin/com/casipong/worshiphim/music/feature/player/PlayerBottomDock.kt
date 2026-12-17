@@ -29,7 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.core.ui.theme.trueLiquidGlassPill
+import io.github.fletchmckee.liquid.LiquidState
+import io.github.fletchmckee.liquid.rememberLiquidState
 
 @Composable
 fun PlayerBottomDock(
@@ -37,26 +39,17 @@ fun PlayerBottomDock(
     onLyricsClick: () -> Unit,
     onQueueClick: () -> Unit,
     onOutputClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    liquidState: LiquidState = rememberLiquidState()
 ) {
-    val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
-    val dockBg = if (glass.isDark) {
-        colorScheme.surfaceContainer.copy(alpha = 0.75f)
-    } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
-    }
-    val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 16.dp)
-            .shadow(if (glass.isDark) 16.dp else 8.dp, CircleShape)
-            .clip(CircleShape)
-            .background(dockBg)
-            .border(1.dp, border, CircleShape)
+            .trueLiquidGlassPill(liquidState)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically

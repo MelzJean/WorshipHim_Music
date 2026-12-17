@@ -57,7 +57,6 @@ class WorshipAudioController(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var latestSettings: UserSettings = UserSettings()
-    private var sleepTimerJob: Job? = null
     private var progressJob: Job? = null
     private var pendingLoad: (() -> Unit)? = null
     private var activeCandidateUrls: List<String> = emptyList()
@@ -68,13 +67,13 @@ class WorshipAudioController(
     private var queueExpansionJob: Job? = null
     private var compilationSplitJob: Job? = null
     private var replenishJob: Job? = null
-    private var crossfadeJob: Job? = null
     private var loadTrackJob: Job? = null
     private var restoredPendingSeekMs: Long = 0L
     var onRepeatModeUpdated: ((Int) -> Unit)? = null
     private val listenTracker = PlaybackListenTracker(playbackHistoryDao, scope, preferenceStore)
     private val sessionCoordinator = PlaybackSessionCoordinator(sessionStore, scope)
     private val watchdog = PlaybackWatchdogController(context, scope, qualityResolver, savedTrackDao, streamDataSource) { _currentTrack.value }
+    private val transitions = PlaybackTransitionHelper(context, scope, qualityResolver, savedTrackDao, streamDataSource)
 
     init {
         sessionCoordinator.restoreOnStartup { track, queue, posMs ->
@@ -83,7 +82,7 @@ class WorshipAudioController(
             _currentTrack.value = track; _queue.value = queue; _isPlaying.value = false; _currentPositionMs.value = posMs; _durationMs.value = dur
             _uiState.update { it.copy(currentTrack = track, queue = queue, isPlaying = false, positionMs = posMs, durationMs = dur) }
         }
-        scope.launch { settingsRepository.settingsFlow.collectLatest { latestSettings = it; mediaController?.volume = 1.0f; scheduleSleepTimer(it.sleepTimerIndex) } }
+        scope.launch { settingsRepository.settingsFlow.collectLatest { latestSettings = it; if (!transitions.isCrossfading) mediaController?.volume = 1.0f; transitions.scheduleSleepTimer(it.sleepTimerIndex, mediaController) { settingsRepository.setSleepTimerIndex(0) }; syncGapless() } }
         connect()
     }
 
@@ -114,10 +113,12 @@ class WorshipAudioController(
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val matched = _queue.value.firstOrNull { it.id == mediaItem?.mediaId } ?: _queue.value.getOrNull(controller.currentMediaItemIndex)
                     if (matched != null) {
+                        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { listenTracker.flush(true); listenTracker.start(matched) }
                         _currentTrack.value = matched; _uiState.update { it.copy(currentTrack = matched) }
                         playedIds += matched.id; scope.recordPlayHistoryAction(matched, savedTrackDao, preferenceStore)
-                        _queue.value.indexOfFirst { it.id == matched.id }.takeIf { it >= 0 }?.let(::replenishQueueIfNeeded)
+                        _queue.value.indexOfFirst { it.id == matched.id }.takeIf { it >= 0 }?.let { idx -> replenishQueueIfNeeded(idx); preResolveNeighbors(_queue.value, idx) }
                         watchdog.onMediaItemTransition(mediaItem, matched, latestSettings) { t, urls -> applyResolvedMedia(controller, t, urls) }
+                        syncGapless()
                     } else watchdog.resetForNewTrack()
                     if (latestSettings.sleepTimerIndex == 3 && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) controller.pause()
                 }
@@ -125,6 +126,7 @@ class WorshipAudioController(
                 override fun onPlayerError(error: PlaybackException) = handlePlayerError(error)
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     publishProgress(); watchdog.onPlaybackStateChanged(controller, playbackState, _queue.value, latestSettings, preResolveJob, { preResolveJob = it }, { t, urls -> applyResolvedMedia(controller, t, urls) }, { skipNext() }, { if (_repeatMode.value != Player.REPEAT_MODE_ONE) autoAdvanceOnEnd() })
+                    if (playbackState == Player.STATE_READY) syncGapless()
                 }
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = publishProgress()
             })
@@ -153,7 +155,7 @@ class WorshipAudioController(
             onMarkRetried = { retriedFreshExtract = true }, onError = { _playbackError.value = it })
     }
 
-    private fun resetCrossfade() { crossfadeJob?.cancel(); crossfadeJob = null; mediaController?.volume = 1.0f }
+    private fun resetCrossfade(clearPendingFadeIn: Boolean = true) = transitions.reset(mediaController, clearPendingFadeIn)
 
     fun playTrack(track: WorshipTrack, queue: List<WorshipTrack> = listOf(track)) {
         loadTrackJob?.cancel(); queueExpansionJob?.cancel(); compilationSplitJob?.cancel(); resetCrossfade()
@@ -183,7 +185,7 @@ class WorshipAudioController(
         scope.recordPlayHistoryAction(selected, savedTrackDao, preferenceStore)
         preResolveNeighbors(resolvedQueue, startIndex); replenishQueueIfNeeded(startIndex)
         val controller = mediaController ?: run { pendingLoad = { loadQueue(resolvedQueue, selected, autoPlay, initialSeekMs, onPlaybackStarted) }; connect(); return }
-        _playbackError.value = null; loadTrackJob?.cancel(); resetCrossfade()
+        _playbackError.value = null; loadTrackJob?.cancel(); resetCrossfade(clearPendingFadeIn = !transitions.hasPendingFadeIn)
         val cachedUrls = if (previousStreamUrl == selected.streamUrl && activeCandidateUrls.isNotEmpty()) activeCandidateUrls else streamDataSource.getCachedAudioUrls(resolved.url)
         val validCached = cachedUrls?.takeIf { it.isNotEmpty() && (!isLocalPlayableUri(it.first()) || isLocalUriReadable(context, normalizePlayableUri(it.first()))) }
         if (!validCached.isNullOrEmpty()) { startMedia(controller, selected, validCached, autoPlay, initialSeekMs, onPlaybackStarted); return }
@@ -203,7 +205,7 @@ class WorshipAudioController(
         }
         activeCandidateUrls = urls; activeCandidateIndex = 0; retriedFreshExtract = false
         controller.setMediaItem(buildExoMediaItem(track, primary, streamDataSource.getCachedMimeType(track.streamUrl)))
-        if (initialSeekMs > 0L) controller.seekTo(initialSeekMs); controller.prepare(); if (autoPlay && !watchdog.pendingExternalPause) controller.play(); onPlaybackStarted?.invoke()
+        if (initialSeekMs > 0L) controller.seekTo(initialSeekMs); controller.prepare(); if (autoPlay && !watchdog.pendingExternalPause) controller.play(); transitions.applyPendingFadeIn(controller, autoPlay); onPlaybackStarted?.invoke()
     }
     fun onExternalPauseRequested() = watchdog.onExternalPauseRequested()
     fun retryCurrentTrackFresh() { _currentTrack.value?.let { t -> if (WorshipStreamDataSource.isStreamPageUrl(t.streamUrl)) streamDataSource.evictStreamCache(t.streamUrl); loadQueue(_queue.value.ifEmpty { listOf(t) }, t, autoPlay = true) } }
@@ -212,13 +214,10 @@ class WorshipAudioController(
     fun toggleLikeCurrentTrack() { _currentTrack.value?.let(::toggleLike) }
     fun clearPlaybackError() { _playbackError.value = null }
     fun playPause() = watchdog.handlePlayPause(mediaController, _currentTrack.value, _queue.value, restoredPendingSeekMs, { restoredPendingSeekMs = 0L }) { q, t, s -> loadQueue(q, t, true, s) }
-    fun seekTo(positionMs: Long) {
-        val safe = positionMs.coerceAtLeast(0L); val c = mediaController
-        if (c == null || c.mediaItemCount == 0) { restoredPendingSeekMs = safe; _currentPositionMs.value = safe; _uiState.update { it.copy(positionMs = safe) } } else c.seekTo(safe)
-    }
+    fun seekTo(positionMs: Long) { resetCrossfade(); val safe = positionMs.coerceAtLeast(0L); val c = mediaController; if (c == null || c.mediaItemCount == 0) { restoredPendingSeekMs = safe; _currentPositionMs.value = safe; _uiState.update { it.copy(positionMs = safe) } } else c.seekTo(safe) }
     fun saveCleanExitBlocking(positionMs: Long) = sessionCoordinator.saveCleanExitBlocking(_currentTrack.value, _queue.value, if ((mediaController?.mediaItemCount ?: 0) > 0) positionMs else _currentPositionMs.value)
     fun skipNext() = stepQueue(1); fun skipPrevious() = stepQueue(-1)
-    private fun stepQueue(delta: Int) { _queue.value.takeIf { it.isNotEmpty() }?.let { list -> val idx = list.indexOfFirst { it.id == _currentTrack.value?.id }.coerceAtLeast(0); loadQueue(queue = list, startTrack = list[(idx + delta + list.size) % list.size], autoPlay = true) } }
+    private fun stepQueue(delta: Int) { _queue.value.takeIf { it.isNotEmpty() }?.let { list -> resetCrossfade(); val idx = list.indexOfFirst { it.id == _currentTrack.value?.id }.coerceAtLeast(0); loadQueue(queue = list, startTrack = list[(idx + delta + list.size) % list.size], autoPlay = true) } }
     private fun replenishQueueIfNeeded(currentIndex: Int) {
         if (_repeatMode.value != Player.REPEAT_MODE_OFF) return
         val q = _queue.value; val current = _currentTrack.value ?: return
@@ -242,7 +241,8 @@ class WorshipAudioController(
         _isPlaying.value = c.isPlaying; _currentPositionMs.value = pos; _durationMs.value = dur
         _uiState.update { it.copy(isPlaying = c.isPlaying, positionMs = pos, durationMs = dur) }
         listenTracker.onProgress(_currentTrack.value, pos, c.isPlaying)
+        transitions.maybeStartCrossfade(c, pos, dur, latestSettings, _currentTrack.value, _queue.value, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet()) { autoAdvanceOnEnd() }
     }
+    private fun syncGapless() = transitions.syncGaplessIfReady(mediaController, _currentTrack.value, _queue.value, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet(), latestSettings)
     private fun startProgressTicker() { progressJob?.cancel(); progressJob = scope.launch { while (true) { publishProgress(); delay(250L) } } }
-    private fun scheduleSleepTimer(index: Int) { sleepTimerJob?.cancel(); val mins = when (index) { 1 -> 15L; 2 -> 30L; else -> return }; sleepTimerJob = scope.launch { delay(mins * 60_000L); mediaController?.pause(); settingsRepository.setSleepTimerIndex(0) } }
 }

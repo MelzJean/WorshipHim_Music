@@ -129,7 +129,11 @@ fun EcosystemAndAboutSections(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("What's New", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
+                    Text(
+                        text = if (buildNum <= 1) "Release Highlights" else "What's New",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colorScheme.onSurface
+                    )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -163,21 +167,23 @@ fun EcosystemAndAboutSections(
                 }
             }
 
-            HorizontalDivider(color = dividerColor)
+            if (buildNum > 1) {
+                HorizontalDivider(color = dividerColor)
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onToggleHistory),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Update History", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                    Text(if (historyExpanded) "Hide" else "Show", style = MaterialTheme.typography.labelSmall, color = colorScheme.primary)
-                }
-                if (historyExpanded) {
-                    Text("$versionTag (Dec 2026) — Initial release with Liquid Glass UI, 15-Band EQ, and synced lyrics", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onToggleHistory),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Update History", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
+                        Text(if (historyExpanded) "Hide" else "Show", style = MaterialTheme.typography.labelSmall, color = colorScheme.primary)
+                    }
+                    if (historyExpanded) {
+                        Text("$versionTag (Dec 2026) — Initial release with Liquid Glass UI, 15-Band EQ, and synced lyrics", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                    }
                 }
             }
 

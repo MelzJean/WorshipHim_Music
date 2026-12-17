@@ -38,6 +38,7 @@ import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 @Composable
 fun ServiceInfoCard(
     teamMembers: List<WorshipMinistry>,
+    songCount: Int = 0,
     onRehearseClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -85,7 +86,7 @@ fun ServiceInfoCard(
                     color = colorScheme.onSurface
                 )
                 Text(
-                    text = "4 songs • 24 mins total • WorshipHim Sync",
+                    text = if (songCount > 0) "$songCount songs • WorshipHim Sync" else "0 songs • WorshipHim Sync",
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -94,15 +95,15 @@ fun ServiceInfoCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .shadow(8.dp, CircleShape)
+                    .shadow(if (songCount > 0) 8.dp else 0.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(colorScheme.primary)
+                    .background(if (songCount > 0) colorScheme.primary else colorScheme.surfaceContainerHighest)
                     .clickable(onClick = onRehearseClick),
                 contentAlignment = Alignment.Center
             ) {
                 PlayPauseGlyph(
                     isPlaying = false,
-                    tint = colorScheme.onPrimary,
+                    tint = if (songCount > 0) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                     size = 20.dp
                 )
             }

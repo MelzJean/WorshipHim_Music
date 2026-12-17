@@ -31,7 +31,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.core.ui.theme.trueLiquidGlassPill
+import io.github.fletchmckee.liquid.LiquidState
+import io.github.fletchmckee.liquid.rememberLiquidState
 
 @Composable
 fun FloatingCapsuleMiniPlayer(
@@ -40,28 +42,16 @@ fun FloatingCapsuleMiniPlayer(
     progress: Float,
     onTogglePlay: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    liquidState: LiquidState = rememberLiquidState()
 ) {
-    val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
-    val capsuleBg = if (glass.isDark) {
-        Color(0xFF0E1918).copy(alpha = 0.96f)
-    } else {
-        colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
-    }
-    val border = if (glass.isDark) {
-        Color.White.copy(alpha = 0.12f)
-    } else {
-        colorScheme.outlineVariant.copy(alpha = 0.60f)
-    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(8.dp, CircleShape)
+            .trueLiquidGlassPill(liquidState)
             .clip(CircleShape)
-            .background(capsuleBg)
-            .border(1.dp, border, CircleShape)
             .clickable(onClick = onClick)
     ) {
         Row(

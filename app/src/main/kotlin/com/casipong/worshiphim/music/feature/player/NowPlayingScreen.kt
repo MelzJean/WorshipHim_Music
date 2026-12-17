@@ -30,6 +30,8 @@ import com.casipong.worshiphim.music.core.data.download.DownloadStatus
 import kotlinx.coroutines.launch
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import io.github.fletchmckee.liquid.liquefiable
+import io.github.fletchmckee.liquid.rememberLiquidState
 
 @Composable
 fun NowPlayingScreen(
@@ -78,6 +80,7 @@ fun NowPlayingScreen(
     val colorScheme = MaterialTheme.colorScheme
     val hasSubOverlay = isEqOpen || isLyricsOpen || isQueueOpen || isSoakingOpen || isCreditsOpen || isAudioOutputOpen || isKaraokeOpen
     var verticalDragAccum by remember { mutableFloatStateOf(0f) }
+    val liquidState = rememberLiquidState()
 
     Box(
         modifier = modifier
@@ -99,10 +102,12 @@ fun NowPlayingScreen(
                 )
             }
     ) {
-        FullBleedArtworkHeader(
-            track = track,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
+        Box(modifier = Modifier.fillMaxSize().liquefiable(liquidState)) {
+            FullBleedArtworkHeader(
+                track = track,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -173,7 +178,8 @@ fun NowPlayingScreen(
                 onEqClick = { isEqOpen = true },
                 onLyricsClick = { showLyricsSheet = true; isLyricsOpen = true },
                 onQueueClick = { isQueueOpen = true },
-                onOutputClick = { isAudioOutputOpen = true }
+                onOutputClick = { isAudioOutputOpen = true },
+                liquidState = liquidState
             )
         }
 

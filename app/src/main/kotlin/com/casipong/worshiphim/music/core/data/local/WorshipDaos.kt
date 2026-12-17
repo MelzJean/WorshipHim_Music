@@ -48,10 +48,10 @@ interface SavedTrackDao {
     @Query("UPDATE saved_tracks SET localUri = :localUri, downloadedAt = :downloadedAt, fileSizeBytes = :fileSizeBytes WHERE id = :id")
     suspend fun updateDownload(id: String, localUri: String, downloadedAt: Long, fileSizeBytes: Long)
 
-    @Query("UPDATE saved_tracks SET localUri = '', downloadedAt = 0, fileSizeBytes = 0 WHERE id = :id")
+    @Query("UPDATE saved_tracks SET localUri = '', downloadedAt = 0, fileSizeBytes = 0, isLocal = 0 WHERE id = :id")
     suspend fun clearDownload(id: String)
 
-    @Query("UPDATE saved_tracks SET localUri = '', downloadedAt = 0, fileSizeBytes = 0 WHERE localUri != ''")
+    @Query("UPDATE saved_tracks SET localUri = '', downloadedAt = 0, fileSizeBytes = 0, isLocal = 0 WHERE localUri != '' OR isLocal = 1")
     suspend fun clearAllDownloads()
 
     @Query("UPDATE saved_tracks SET lastPlayedAt = :timestamp WHERE id = :id")

@@ -133,8 +133,10 @@ class WorshipDownloadManager(
     }
 
     suspend fun deleteDownload(trackId: String) = withContext(Dispatchers.IO) {
-        val existing = savedTrackDao.getById(trackId) ?: return@withContext
-        deleteLocalUri(existing.localUri)
+        val existing = savedTrackDao.getById(trackId)
+        if (existing != null && !existing.isLocal) {
+            deleteLocalUri(existing.localUri)
+        }
         savedTrackDao.clearDownload(trackId)
         _downloadStates.update { it - trackId }
     }

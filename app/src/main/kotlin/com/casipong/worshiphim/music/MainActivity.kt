@@ -86,12 +86,15 @@ class MainActivity : ComponentActivity() {
 
             WorshipHimTheme(
                 darkTheme = isDarkTheme,
-                accentPalette = settings.accentPalette
+                accentPalette = settings.accentPalette,
+                refractionIntensity = settings.refractionIntensity
             ) {
                 val stage = when {
                     settingsState != null && !settings.hasCompletedOnboarding && !hasCompletedWelcomeStep -> 1
                     settingsState != null && !settings.hasCompletedOnboarding -> 2
-                    settingsState != null && settings.lastSeenVersionCode < BuildConfig.VERSION_CODE -> 3
+                    settingsState != null &&
+                        settings.lastSeenVersionCode > 0 &&
+                        settings.lastSeenVersionCode < BuildConfig.VERSION_CODE -> 3
                     else -> 4
                 }
                 Box(modifier = Modifier.fillMaxSize()) {

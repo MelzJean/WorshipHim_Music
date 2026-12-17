@@ -1,7 +1,7 @@
 package com.casipong.worshiphim.music.feature.splash
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,10 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,8 +34,9 @@ import kotlinx.coroutines.delay
 private val SplashOverlayBg = Color(0xFF0B1010)
 private val StartEmblemSize = 72.dp
 private val EndEmblemSize = 34.dp
-private const val PULSE_HOLD_MS = 140L
-private const val DOCK_DURATION_MS = 200
+private const val LOADING_DURATION_MS = 900
+private const val COMPLETE_HOLD_MS = 120L
+private const val DOCK_DURATION_MS = 260
 
 @Composable
 fun SplashOverlay(
@@ -46,27 +44,24 @@ fun SplashOverlay(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var loadingStarted by remember { mutableStateOf(false) }
-    var startDocking by remember { mutableStateOf(false) }
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = if (loadingStarted) 1f else 0.25f,
-        animationSpec = tween(durationMillis = PULSE_HOLD_MS.toInt(), easing = FastOutSlowInEasing),
-        label = "splashLoadingProgress"
-    )
-    val dockProgress by animateFloatAsState(
-        targetValue = if (startDocking) 1f else 0f,
-        animationSpec = tween(durationMillis = DOCK_DURATION_MS, easing = FastOutSlowInEasing),
-        label = "splashDockProgress"
-    )
+    val progressAnim = remember { Animatable(0.08f) }
+    val dockAnim = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        loadingStarted = true
-        delay(PULSE_HOLD_MS)
-        startDocking = true
-        delay(DOCK_DURATION_MS.toLong())
+        progressAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = LOADING_DURATION_MS, easing = FastOutSlowInEasing)
+        )
+        delay(COMPLETE_HOLD_MS)
+        dockAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = DOCK_DURATION_MS, easing = FastOutSlowInEasing)
+        )
         onFinished()
     }
+
+    val animatedProgress = progressAnim.value
+    val dockProgress = dockAnim.value
 
     val density = LocalDensity.current
     val startSizePx = with(density) { StartEmblemSize.toPx() }
