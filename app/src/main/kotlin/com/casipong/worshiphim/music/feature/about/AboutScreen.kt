@@ -185,7 +185,13 @@ fun AboutScreen(
                         color = colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "All Rights Reserved™\nThrone of the Risen Christ International Christian Ministry",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+                )
             }
         }
     }

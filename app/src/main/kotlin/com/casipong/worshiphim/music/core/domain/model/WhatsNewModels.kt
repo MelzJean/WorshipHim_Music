@@ -27,54 +27,28 @@ data class PreviousReleaseItem(
 )
 
 object WhatsNewCatalog {
-    const val LATEST_VERSION_BADGE = "v3.0.0"
-    const val RELEASE_TITLE = "WorshipHim Music v3.0.0"
-    const val RELEASE_META = "Version 3.0.0 • Dec 2026"
-    const val RELEASE_INSTALLED_META = "Installed • Version 3.0.0 (Build 4)"
-    const val RELEASE_SUMMARY =
-        "Background OTA update pre-downloading, a redesigned Update Available modal, edge-to-edge navigation bars, and fluid Settings transitions."
+    const val LATEST_VERSION_BADGE = "v3.0.1"
+    const val RELEASE_TITLE = "WorshipHim Music v3.0.1"
+    const val RELEASE_META = "Version 3.0.1 • Dec 2026"
+    const val RELEASE_INSTALLED_META = "Installed • Version 3.0.1 (Build 5)"
+    const val RELEASE_SUMMARY = "Minor bug fix."
 
     val highlights = listOf(
         ReleaseHighlightItem(
-            id = "ota-pre-download",
-            title = "Background OTA Pre-Download",
-            description = "Checks for new releases every 15 minutes over Wi-Fi or mobile data, pre-downloads the APK, and posts a one-tap install notification.",
-            actionLabel = "View Worship Recap",
-            destination = WhatsNewDestination.WORSHIP_RECAP
-        ),
-        ReleaseHighlightItem(
-            id = "update-modal",
-            title = "Redesigned Update Available Modal",
-            description = "Shows version comparison, APK size, release highlights, and a live download progress bar right inside the app.",
-            actionLabel = "Open Team Lineup",
-            destination = WhatsNewDestination.TEAM_LINEUP,
-            useSecondaryAccent = true
-        ),
-        ReleaseHighlightItem(
-            id = "edge-to-edge-nav",
-            title = "Edge-to-Edge Navigation & Player Dock",
-            description = "Full-width Liquid Glass bottom navigation bar and Now Playing dock with seasonal accents.",
-            actionLabel = "Try in 15-Band EQ",
-            destination = WhatsNewDestination.EQUALIZER
-        ),
-        ReleaseHighlightItem(
-            id = "fluid-settings-chrome",
-            title = "Fluid Settings Sub-Screens",
-            description = "Smoothly hides the Now Playing pill and bottom navigation bar when browsing Updates, Support, or About.",
-            actionLabel = "Open Team Lineup",
-            destination = WhatsNewDestination.TEAM_LINEUP,
-            useSecondaryAccent = true
-        ),
-        ReleaseHighlightItem(
-            id = "splash-version-badge",
-            title = "Splash Screen Version Badge",
-            description = "Displays the installed app version cleanly below the launch loading bar.",
+            id = "minor-bug-fix",
+            title = "Minor Bug Fix",
+            description = "Minor bug fix.",
             actionLabel = "View Worship Recap",
             destination = WhatsNewDestination.WORSHIP_RECAP
         )
     )
 
     val previousReleases = listOf(
+        PreviousReleaseItem(
+            versionBuild = "v3.0.1 • Build 5",
+            dateLabel = "Dec 2026",
+            summary = "Minor bug fix."
+        ),
         PreviousReleaseItem(
             versionBuild = "v3.0.0 • Build 4",
             dateLabel = "Dec 2026",
