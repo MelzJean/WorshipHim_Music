@@ -11,6 +11,8 @@ import androidx.work.WorkerParameters
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
+import com.casipong.worshiphim.music.core.network.GitHubUpdateChecker
 import com.casipong.worshiphim.music.core.network.NewPipeDownloader
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 import java.util.concurrent.TimeUnit
@@ -25,6 +27,7 @@ class NewWorshipReleaseWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        checkAppUpdate(prefs)
         val seenIds = prefs.getStringSet(KEY_SEEN_IDS, null).orEmpty()
 
         val tracks = runCatching {
@@ -50,16 +53,42 @@ class NewWorshipReleaseWorker(
         if (latestNew != null) {
             WorshipReleaseNotifier.notifyNewRelease(applicationContext, latestNew)
         }
+        if (newTracks.isNotEmpty()) {
+            (applicationContext as? WorshipHimApplication)
+                ?.container
+                ?.worshipUpdatesStore
+                ?.recordDiscoveredReleases(newTracks.take(5))
+        }
 
         val merged = (currentIds + seenIds).take(MAX_SEEN_IDS).toSet()
         prefs.edit().putStringSet(KEY_SEEN_IDS, merged).apply()
         Result.success()
     }
 
+    private suspend fun checkAppUpdate(prefs: android.content.SharedPreferences) {
+        val result = GitHubUpdateChecker.checkLatestRelease()
+        val store = (applicationContext as? WorshipHimApplication)?.container?.worshipUpdatesStore
+        if (result !is AppUpdateCheckResult.Error) {
+            store?.setAppUpdateResult(result)
+        }
+        if (result is AppUpdateCheckResult.UpdateAvailable) {
+            val lastNotified = prefs.getString(KEY_NOTIFIED_APP_VERSION, "").orEmpty()
+            if (result.latestVersion != lastNotified) {
+                WorshipReleaseNotifier.notifyAppUpdate(
+                    context = applicationContext,
+                    latestVersion = result.latestVersion,
+                    releaseTitle = result.releaseTitle
+                )
+                prefs.edit().putString(KEY_NOTIFIED_APP_VERSION, result.latestVersion).apply()
+            }
+        }
+    }
+
     companion object {
         private const val WORK_NAME = "new_worship_releases"
         private const val PREFS_NAME = "worship_release_alerts"
         private const val KEY_SEEN_IDS = "seen_release_ids"
+        private const val KEY_NOTIFIED_APP_VERSION = "notified_app_version"
         private const val MAX_SEEN_IDS = 120
         private const val CHECK_INTERVAL_HOURS = 6L
 

@@ -43,6 +43,7 @@ fun EcosystemAndAboutSections(
     onSupportCoffee: () -> Unit,
     onShareApp: () -> Unit,
     onOpenWhatsNew: () -> Unit,
+    onOpenReleaseHistory: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val versionTag = "v${BuildConfig.VERSION_NAME.substringBefore("-")}"
@@ -94,9 +95,9 @@ fun EcosystemAndAboutSections(
                         ChevronRightIcon(tint = colorScheme.primary, size = 14.dp)
                     }
                 }
-                Text("• Liquid Glass spatial UI & dynamic album-art refraction", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
-                Text("• 15-Band Equalizer with Sanctuary & AutoEQ", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
-                Text("• Hi-Res Lossless & live synced lyrics", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                Text("• Live Worship Updates, 3-dots Action Menu & Heart toggles", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                Text("• Musical key detection, smart queue & Artist Profiles", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                Text("• Fluid Now Playing swipes, swipe-down Queue & full-bleed views", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
             }
 
             Row(
@@ -119,24 +120,20 @@ fun EcosystemAndAboutSections(
                 }
             }
 
-            if (buildNum > 1) {
-                HorizontalDivider(color = dividerColor)
+            HorizontalDivider(color = dividerColor)
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onToggleHistory),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Update History", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                        Text(if (historyExpanded) "Hide" else "Show", style = MaterialTheme.typography.labelSmall, color = colorScheme.primary)
-                    }
-                    if (historyExpanded) {
-                        Text("$versionTag (Dec 2026) — Initial release with Liquid Glass UI, 15-Band EQ, and synced lyrics", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
-                    }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenReleaseHistory),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Release History", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
+                    Text("Backread all release notes from v1.0.0 to $versionTag", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
                 }
+                ChevronRightIcon(tint = colorScheme.onSurfaceVariant, size = 16.dp)
             }
 
             Row(

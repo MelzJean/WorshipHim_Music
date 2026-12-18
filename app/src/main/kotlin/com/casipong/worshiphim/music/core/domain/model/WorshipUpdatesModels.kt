@@ -9,11 +9,12 @@ enum class WorshipUpdateFilter(val label: String) {
     APP_UPDATES("App Updates")
 }
 
-enum class WorshipUpdateDestination {
-    ARTIST_VICTORY,
-    TEAM_LINEUP,
-    PLAYLIST_SOAKING,
-    AUDIO_SETTINGS
+sealed interface WorshipUpdateDestination {
+    data class PlayTrack(val track: WorshipTrack) : WorshipUpdateDestination
+    data object OpenDownloads : WorshipUpdateDestination
+    data object OpenLibrary : WorshipUpdateDestination
+    data object OpenTeamLineUp : WorshipUpdateDestination
+    data object OpenSettingsUpdate : WorshipUpdateDestination
 }
 
 @Immutable
@@ -26,5 +27,6 @@ data class WorshipUpdateItem(
     val destination: WorshipUpdateDestination,
     val avatarUrl: String?,
     val highlightPrimary: Boolean,
-    val isUnreadByDefault: Boolean
+    val isUnreadByDefault: Boolean,
+    val timestampMs: Long = 0L
 )

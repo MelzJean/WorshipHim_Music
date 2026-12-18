@@ -47,6 +47,7 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.player.ChevronDownIcon
 import com.casipong.worshiphim.music.feature.player.DynamicMeshBackdrop
+import com.casipong.worshiphim.music.feature.player.FullBleedArtworkHeader
 
 @Composable
 fun SyncedLyricsScreen(
@@ -79,6 +80,7 @@ fun SyncedLyricsScreen(
 
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         DynamicMeshBackdrop(track = track, modifier = Modifier.fillMaxSize())
+        FullBleedArtworkHeader(track = track, modifier = Modifier.align(Alignment.TopCenter).alpha(0.38f))
 
         Column(modifier = Modifier.fillMaxSize()) {
             LyricsTopHeader(

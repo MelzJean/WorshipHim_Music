@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.data.download.DownloadStatus
+import com.casipong.worshiphim.music.core.data.local.SavedTrackEntity
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
@@ -80,13 +81,13 @@ fun SongInspectorScreen(
 
     val downloadStatus = downloadMap[track.id]
     val isDownloaded = !savedRecord?.localUri.isNullOrBlank() || downloadStatus is DownloadStatus.Completed
+    val isLiked = savedRecord?.isFavorite == true
     val localFileBytes = remember(savedRecord?.localUri) {
         savedRecord?.localUri?.takeIf { it.startsWith("/") || it.startsWith("file://") }?.let { uri ->
             runCatching { File(uri.removePrefix("file://")).takeIf { it.exists() }?.length() }.getOrNull()
         }
     }
     val (analysis, isAnalyzing) = rememberTrackAnalysisState(track)
-
     val specs = remember(track, settings, localFileBytes, qualityLabel?.qualityLabel, analysis, isAnalyzing) {
         SongInspectorCatalog.inspect(track, settings, localFileBytes, qualityLabel?.qualityLabel.orEmpty(), analysis, isAnalyzing)
     }
@@ -105,11 +106,7 @@ fun SongInspectorScreen(
     else colorScheme.surfaceContainerLowest.copy(alpha = 0.94f)
     val sheetBorder = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.50f else 0.60f)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colorScheme.background)
-    ) {
+    Box(modifier = modifier.fillMaxSize().background(colorScheme.background)) {
         DynamicMeshBackdrop(track = track, modifier = Modifier.fillMaxSize())
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -139,7 +136,17 @@ fun SongInspectorScreen(
                     track = track,
                     languageTag = SongInspectorCatalog.languageBadgeFor(track),
                     albumLabel = SongInspectorCatalog.albumLabelFor(track),
-                    onAlbumClick = onOpenAlbum
+                    onAlbumClick = onOpenAlbum,
+                    isLiked = isLiked,
+                    onToggleLike = {
+                        val dao = container?.database?.savedTrackDao() ?: return@SongInspectorIdentityHeader
+                        val nextLiked = !isLiked
+                        scope.launch {
+                            if (dao.getById(track.id) == null) dao.upsert(SavedTrackEntity.fromDomain(track, isFavorite = nextLiked))
+                            else dao.setFavorite(track.id, nextLiked)
+                        }
+                        Toast.makeText(context, if (nextLiked) "Added to Liked Worship Songs" else "Removed from Liked Songs", Toast.LENGTH_SHORT).show()
+                    }
                 )
 
                 SongInspectorPrimaryCta(onClick = {

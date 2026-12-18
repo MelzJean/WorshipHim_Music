@@ -68,6 +68,11 @@ sealed interface HomeRoute {
         override val isFullScreenSheet: Boolean = true
         override val saveKey: String = "song_inspector:${track.id}"
     }
+
+    data class TrackActionMenu(val track: WorshipTrack) : HomeRoute {
+        override val isFullScreenSheet: Boolean = true
+        override val saveKey: String = "track_action_menu:${track.id}"
+    }
 }
 
 internal fun List<HomeRoute>.pushRoute(route: HomeRoute): List<HomeRoute> =

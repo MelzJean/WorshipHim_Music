@@ -5,11 +5,16 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.saveable.Saver
 import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
@@ -54,18 +59,23 @@ fun NowPlayingOverlays(
     AnimatedContent(
         targetState = activeOverlay to stackDepth,
         contentKey = { (overlay, _) -> overlay?.name ?: "none" },
+        modifier = Modifier.fillMaxSize(),
         transitionSpec = {
-            when {
+            val transform = when {
                 targetState.first == null -> EnterTransition.None togetherWith ScreenTransitions.sheetExit
                 initialState.first == null -> ScreenTransitions.sheetEnter togetherWith ExitTransition.None
                 targetState.second >= initialState.second ->
                     ScreenTransitions.sheetEnter togetherWith fadeOut(tween(180))
                 else -> fadeIn(tween(180)) togetherWith ScreenTransitions.sheetExit
             }
+            transform using SizeTransform(clip = false) { _, _ -> snap() }
         },
         label = "nowPlayingOverlays"
     ) { (overlay, _) ->
-        if (overlay == null) return@AnimatedContent
+        if (overlay == null) {
+            Box(modifier = Modifier.fillMaxSize())
+            return@AnimatedContent
+        }
         val backEnabled = parentBackEnabled && overlay == activeOverlay
         when (overlay) {
             NowPlayingOverlay.EQ -> EqualizerScreen(
@@ -153,6 +163,7 @@ fun NowPlayingOverlays(
                 isPlaying = isPlaying,
                 onOpenSettings = onOpenSettings,
                 onDismiss = onPopOverlay,
+                track = track,
                 backHandlerEnabled = backEnabled
             )
         }

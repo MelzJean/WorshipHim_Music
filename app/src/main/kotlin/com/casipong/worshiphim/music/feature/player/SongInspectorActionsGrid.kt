@@ -210,3 +210,31 @@ internal fun copySpecsToClipboard(context: Context, clipboardText: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     cm?.setPrimaryClip(ClipData.newPlainText("Audio Specs", clipboardText))
 }
+
+@Composable
+internal fun SongInspectorQuickActionCard(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit
+) {
+    val glass = LocalLiquidGlassColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    val bg = if (glass.isDark) colorScheme.surfaceContainerHigh.copy(alpha = 0.75f)
+    else colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+    val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        icon()
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

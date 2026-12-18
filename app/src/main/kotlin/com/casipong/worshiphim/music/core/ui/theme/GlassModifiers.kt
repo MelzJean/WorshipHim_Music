@@ -10,7 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.RefractionIntensity
@@ -182,4 +185,45 @@ fun Modifier.rainbowLiquidGlassPill(
         }
         .background(brush = rainbowWash, shape = shape)
         .border(width = 1.5.dp, brush = rainbowRim, shape = shape)
+}
+
+@Immutable
+data class AdaptiveSearchBarColors(
+    val container: Color,
+    val border: Color,
+    val iconTint: Color,
+    val placeholder: Color
+)
+
+@Composable
+fun rememberAdaptiveSearchBarColors(
+    isFocused: Boolean,
+    hasQuery: Boolean
+): AdaptiveSearchBarColors {
+    val glass = LocalLiquidGlassColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    val baseBg = if (glass.isDark) {
+        colorScheme.surfaceContainer.copy(alpha = 0.80f)
+    } else {
+        colorScheme.surfaceContainerLowest.copy(alpha = 0.92f)
+    }
+    val tintWeight = when {
+        isFocused -> if (glass.isDark) 0.28f else 0.36f
+        hasQuery -> if (glass.isDark) 0.22f else 0.28f
+        else -> if (glass.isDark) 0.16f else 0.20f
+    }
+    val container = lerp(baseBg, colorScheme.primaryContainer.copy(alpha = baseBg.alpha), tintWeight)
+    val border = if (isFocused || hasQuery) {
+        colorScheme.primary.copy(alpha = if (isFocused) 0.72f else 0.45f)
+    } else {
+        lerp(colorScheme.outlineVariant, colorScheme.primary, 0.28f)
+            .copy(alpha = if (glass.isDark) 0.55f else 0.65f)
+    }
+    val iconTint = if (isFocused || hasQuery) colorScheme.primary else colorScheme.onSurfaceVariant
+    return AdaptiveSearchBarColors(
+        container = container,
+        border = border,
+        iconTint = iconTint,
+        placeholder = colorScheme.onSurfaceVariant
+    )
 }

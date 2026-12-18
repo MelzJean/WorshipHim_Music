@@ -119,6 +119,7 @@ internal val HomeBackStackSaver: Saver<List<HomeRoute>, Any> = Saver(
                     HomeRoute.ConnectionStatus -> arrayListOf("connection_status")
                     HomeRoute.NowPlaying -> arrayListOf("now_playing")
                     is HomeRoute.SongInspector -> arrayListOf("song_inspector", encodeWorshipTrack(route.track))
+                    is HomeRoute.TrackActionMenu -> arrayListOf("track_action_menu", encodeWorshipTrack(route.track))
                 }
                 add(entry)
             }
@@ -146,6 +147,11 @@ internal val HomeBackStackSaver: Saver<List<HomeRoute>, Any> = Saver(
                     @Suppress("UNCHECKED_CAST")
                     val trackRow = entry.getOrNull(1) as? List<Any?>
                     trackRow?.let(::decodeWorshipTrack)?.let { HomeRoute.SongInspector(it) }
+                }
+                "track_action_menu" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val trackRow = entry.getOrNull(1) as? List<Any?>
+                    trackRow?.let(::decodeWorshipTrack)?.let { HomeRoute.TrackActionMenu(it) }
                 }
                 else -> null
             }

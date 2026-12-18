@@ -15,7 +15,7 @@ class WorshipEqualizerController {
     private val _isAvailable = MutableStateFlow(false)
     val isAvailable: StateFlow<Boolean> = _isAvailable.asStateFlow()
 
-    private var enabled: Boolean = true
+    private var enabled: Boolean = false
     private var loudnessBoostActive: Boolean = false
     private var wiredHeadphoneBoost: Boolean = false
     private var bandsDb: List<Int> = List(15) { 0 }

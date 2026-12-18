@@ -30,10 +30,12 @@ import androidx.compose.ui.geometry.Offset
 import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
+import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
 import com.casipong.worshiphim.music.core.ui.theme.WorshipHimTheme
 import com.casipong.worshiphim.music.feature.home.HomeScreen
 import com.casipong.worshiphim.music.feature.onboarding.AudioSetupScreen
 import com.casipong.worshiphim.music.feature.onboarding.WelcomeScreen
+import com.casipong.worshiphim.music.feature.settings.SettingsUpdateDialog
 import com.casipong.worshiphim.music.feature.splash.SplashOverlay
 import com.casipong.worshiphim.music.feature.updates.PostUpdateWhatsNewScreen
 import kotlinx.coroutines.launch
@@ -61,6 +63,10 @@ class MainActivity : ComponentActivity() {
             var showSplashOverlay by rememberSaveable { mutableStateOf(true) }
             var hasCompletedWelcomeStep by rememberSaveable { mutableStateOf(false) }
             var badgeBounds by remember { mutableStateOf<Pair<Offset, Float>?>(null) }
+            var dismissedLaunchUpdate by rememberSaveable { mutableStateOf(false) }
+
+            val appUpdateResult by appContainer.worshipUpdatesStore.appUpdateResult.collectAsState()
+            LaunchedEffect(Unit) { appContainer.worshipUpdatesStore.refreshAppUpdate() }
 
             val settingsState by appContainer.settingsRepository.settingsFlow.collectAsState(initial = null)
             val settings = settingsState ?: UserSettings()
@@ -95,7 +101,6 @@ class MainActivity : ComponentActivity() {
                     settingsState != null && !settings.hasCompletedOnboarding && !hasCompletedWelcomeStep -> 1
                     settingsState != null && !settings.hasCompletedOnboarding -> 2
                     settingsState != null &&
-                        settings.lastSeenVersionCode > 0 &&
                         settings.lastSeenVersionCode < BuildConfig.VERSION_CODE -> 3
                     else -> 4
                 }
@@ -141,6 +146,7 @@ class MainActivity : ComponentActivity() {
                                     val next = if (isDarkTheme) ThemeModeOption.LIGHT_ALABASTER else ThemeModeOption.DARK_OBSIDIAN
                                     scope.launch { appContainer.settingsRepository.setThemeMode(next) }
                                 },
+                                hideEmblemForSplash = showSplashOverlay,
                                 onEmblemPositioned = { offset, sizePx -> badgeBounds = offset to sizePx }
                             )
                         }
@@ -149,6 +155,11 @@ class MainActivity : ComponentActivity() {
                         SplashOverlay(
                             targetBadgeBounds = badgeBounds,
                             onFinished = { showSplashOverlay = false }
+                        )
+                    } else if (stage == 4 && !dismissedLaunchUpdate && appUpdateResult is AppUpdateCheckResult.UpdateAvailable) {
+                        SettingsUpdateDialog(
+                            result = appUpdateResult,
+                            onDismiss = { dismissedLaunchUpdate = true }
                         )
                     }
                 }

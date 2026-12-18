@@ -63,10 +63,12 @@ fun WorshipUpdateCard(
         verticalAlignment = Alignment.Top
     ) {
         if (!item.avatarUrl.isNullOrBlank()) {
-            val artShape = if (item.destination == WorshipUpdateDestination.PLAYLIST_SOAKING) {
-                RoundedCornerShape(12.dp)
-            } else {
-                CircleShape
+            val artShape = when (item.destination) {
+                is WorshipUpdateDestination.PlayTrack,
+                WorshipUpdateDestination.OpenLibrary,
+                WorshipUpdateDestination.OpenDownloads -> RoundedCornerShape(12.dp)
+                WorshipUpdateDestination.OpenTeamLineUp,
+                WorshipUpdateDestination.OpenSettingsUpdate -> CircleShape
             }
             WorshipArtwork(
                 artworkUrl = item.avatarUrl,
@@ -77,7 +79,9 @@ fun WorshipUpdateCard(
                     .clip(artShape)
             )
         } else {
-            val isSync = item.destination == WorshipUpdateDestination.TEAM_LINEUP
+            val isSync = item.destination == WorshipUpdateDestination.OpenTeamLineUp ||
+                item.destination == WorshipUpdateDestination.OpenDownloads ||
+                item.destination == WorshipUpdateDestination.OpenLibrary
             val iconBg = if (isSync) {
                 colorScheme.secondaryContainer.copy(alpha = if (glass.isDark) 0.35f else 0.70f)
             } else {
@@ -108,7 +112,9 @@ fun WorshipUpdateCard(
             ) {
                 val badgeColor = when {
                     item.highlightPrimary -> colorScheme.secondary
-                    item.destination == WorshipUpdateDestination.TEAM_LINEUP -> colorScheme.primary
+                    item.destination == WorshipUpdateDestination.OpenTeamLineUp ||
+                        item.destination == WorshipUpdateDestination.OpenDownloads ||
+                        item.destination == WorshipUpdateDestination.OpenLibrary -> colorScheme.primary
                     else -> colorScheme.onSurfaceVariant
                 }
                 Text(

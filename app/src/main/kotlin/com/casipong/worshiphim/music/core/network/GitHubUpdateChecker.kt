@@ -114,15 +114,7 @@ object GitHubUpdateChecker {
             val tagResp = WorshipHttpClient.instance.get(tagUrl) {
                 header("Accept", "application/vnd.github+json")
             }
-            val release = when {
-                tagResp.status.isSuccess() -> tagResp.body<GitHubReleaseDto>()
-                else -> {
-                    val latestResp = WorshipHttpClient.instance.get(LATEST_RELEASE_URL) {
-                        header("Accept", "application/vnd.github+json")
-                    }
-                    if (latestResp.status.isSuccess()) latestResp.body<GitHubReleaseDto>() else null
-                }
-            }
+            val release = if (tagResp.status.isSuccess()) tagResp.body<GitHubReleaseDto>() else null
             val body = release?.body?.trim().orEmpty()
             if (body.isNotBlank()) ReleaseNotesParser.parseMarkdown(body, "v$clean", maxHighlights = maxHighlights) else fallback
         }.getOrDefault(fallback)

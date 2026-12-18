@@ -37,12 +37,14 @@ import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.artist.MoreVertDotsIcon
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
+import com.casipong.worshiphim.music.feature.player.LocalOpenTrackMenu
 
 @Composable
 fun SearchTrackRow(
     track: WorshipTrack,
     durationLabel: String,
     onClick: () -> Unit,
+    onMoreClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLiquidGlassColors.current
@@ -56,6 +58,7 @@ fun SearchTrackRow(
     val shape = RoundedCornerShape(16.dp)
     var menuExpanded by remember { mutableStateOf(false) }
     val onInspectTrack = LocalInspectTrack.current
+    val onOpenTrackMenu = LocalOpenTrackMenu.current
 
     Row(
         modifier = modifier
@@ -103,29 +106,10 @@ fun SearchTrackRow(
         }
         Box {
             IconButton(
-                onClick = { menuExpanded = true },
+                onClick = { if (onMoreClick != null) onMoreClick() else onOpenTrackMenu(track) },
                 modifier = Modifier.size(32.dp)
             ) {
                 MoreVertDotsIcon(tint = colorScheme.onSurfaceVariant)
-            }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Play now") },
-                    onClick = {
-                        menuExpanded = false
-                        onClick()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Song Details") },
-                    onClick = {
-                        menuExpanded = false
-                        onInspectTrack(track)
-                    }
-                )
             }
         }
     }
@@ -166,4 +150,14 @@ fun SourceBadgePill(
             maxLines = 1
         )
     }
+}
+
+@Composable
+internal fun SearchEmptyState(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp)
+    )
 }

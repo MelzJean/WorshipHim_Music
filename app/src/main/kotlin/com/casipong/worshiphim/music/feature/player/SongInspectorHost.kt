@@ -4,10 +4,16 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,6 +57,36 @@ private val WorshipTrackNullableSaver: Saver<WorshipTrack?, Any> = Saver(
         (raw as? List<Any?>)?.let(::decodeWorshipTrack)
     }
 )
+
+@Composable
+fun TrackActionMenuHost(
+    track: WorshipTrack?,
+    onPlayNow: (WorshipTrack) -> Unit,
+    onOpenDetails: (WorshipTrack) -> Unit,
+    onOpenMinistry: (WorshipMinistry) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var lastTrack by remember { mutableStateOf(track) }
+    LaunchedEffect(track) { if (track != null) lastTrack = track }
+    AnimatedVisibility(
+        visible = track != null,
+        enter = fadeIn(tween(240, easing = LinearOutSlowInEasing)),
+        exit = fadeOut(tween(280, easing = FastOutLinearInEasing))
+    ) {
+        val active = lastTrack ?: return@AnimatedVisibility
+        TrackActionMenuSheet(
+            track = active,
+            onPlayNow = onPlayNow,
+            onOpenDetails = onOpenDetails,
+            onOpenMinistry = { t -> onOpenMinistry(WorshipMinistry("artist-${t.artist.lowercase().replace(" ", "-")}", t.artist, t.artworkUrl, false, t.accentHue)) },
+            onDismiss = onDismiss,
+            sheetModifier = Modifier.animateEnterExit(
+                enter = slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it },
+                exit = slideOutVertically(tween(280, easing = FastOutLinearInEasing)) { it }
+            )
+        )
+    }
+}
 
 @Composable
 fun SongInspectorHost(

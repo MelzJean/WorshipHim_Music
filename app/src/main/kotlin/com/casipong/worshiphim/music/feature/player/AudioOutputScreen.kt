@@ -24,11 +24,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.AudioOutputDevice
 import com.casipong.worshiphim.music.core.domain.model.OutputDeviceKind
+import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
 
 @Composable
@@ -36,6 +39,7 @@ fun AudioOutputScreen(
     isPlaying: Boolean,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
+    track: WorshipTrack? = null,
     backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -67,9 +71,14 @@ fun AudioOutputScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.surface)
     ) {
-        AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize())
+        if (track != null) {
+            DynamicMeshBackdrop(track = track, modifier = Modifier.fillMaxSize())
+            FullBleedArtworkHeader(track = track, modifier = Modifier.align(Alignment.TopCenter).alpha(0.38f))
+        } else {
+            AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize())
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
             AudioOutputTopBar(

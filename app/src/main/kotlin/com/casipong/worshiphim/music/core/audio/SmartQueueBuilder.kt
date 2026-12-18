@@ -40,21 +40,45 @@ object SmartQueueBuilder {
     private enum class WorshipLang { TAGALOG, BISAYA, ENGLISH }
     private enum class WorshipVibe { SOAKING, ACOUSTIC, HYMN, PRAISE, WORSHIP }
 
+    data class TasteProfile(
+        val favoriteIds: Set<String> = emptySet(),
+        val topArtists: Set<String> = emptySet(),
+        val topGenres: Set<HomeGenre> = emptySet()
+    )
+
+    @Volatile
+    private var activeTasteProfile = TasteProfile()
+
+    fun updateTasteProfile(
+        favoriteIds: Set<String>,
+        topArtists: List<String>,
+        topGenres: List<HomeGenre>
+    ) {
+        activeTasteProfile = TasteProfile(
+            favoriteIds = favoriteIds,
+            topArtists = topArtists.map(::normalizeArtist).filter { it.isNotBlank() }.toSet(),
+            topGenres = topGenres.toSet()
+        )
+    }
+
     fun buildUpNextQueue(
         seedTrack: WorshipTrack,
         poolTracks: List<WorshipTrack>,
         relatedTracks: List<WorshipTrack> = emptyList(),
-        recentlyPlayedIds: Set<String> = emptySet()
+        recentlyPlayedIds: Set<String> = emptySet(),
+        tasteProfile: TasteProfile = activeTasteProfile
     ): List<WorshipTrack> {
         val seedYear = resolveTrackYear(seedTrack)
         val seedArtist = normalizeArtist(seedTrack.artist)
         val seedTitle = cleanBaseTitleKey(seedTrack.title)
         val seedLang = detectLanguage(seedTrack)
         val seedVibe = detectVibe(seedTrack)
+        val seedAnalysis = AudioBpmAnalyzer.getCachedAnalysis(seedTrack.id)
+        val seedIsLive = isLiveRecording(seedTrack)
         val relatedIds = relatedTracks.asSequence().filter { passesFilter(it) }.map { it.id }.toSet()
 
         val seenBaseTitles = hashSetOf<String>().apply { if (seedTitle.isNotBlank()) add(seedTitle) }
-        val candidates = (relatedTracks + poolTracks)
+        val scoredCandidates = (relatedTracks + poolTracks)
             .asSequence()
             .filter { it.id != seedTrack.id && passesFilter(it) }
             .distinctBy { it.id }
@@ -71,16 +95,34 @@ object SmartQueueBuilder {
                     seedGenre = seedTrack.genre,
                     seedLang = seedLang,
                     seedVibe = seedVibe,
+                    seedAnalysis = seedAnalysis,
+                    seedIsLive = seedIsLive,
                     isRelated = candidate.id in relatedIds,
-                    wasRecentlyPlayed = candidate.id in recentlyPlayedIds
+                    wasRecentlyPlayed = candidate.id in recentlyPlayedIds,
+                    taste = tasteProfile
                 )
                 candidate to score
             }
             .sortedByDescending { it.second }
-            .map { it.first }
+            .take(MAX_QUEUE_SIZE * 2)
             .toList()
 
-        return interleaveArtists(candidates, MAX_CONSECUTIVE_SAME_ARTIST, seedTitle).take(MAX_QUEUE_SIZE)
+        return SmartQueueChainer.chain(
+            seedTrack = seedTrack,
+            scored = scoredCandidates,
+            maxSize = MAX_QUEUE_SIZE,
+            normalizeArtist = ::normalizeArtist,
+            vibeScore = { prev, cand ->
+                val p = detectVibe(prev)
+                val c = detectVibe(cand)
+                when {
+                    c == p -> 12
+                    (p == WorshipVibe.SOAKING && c == WorshipVibe.PRAISE) ||
+                        (p == WorshipVibe.PRAISE && c == WorshipVibe.SOAKING) -> -25
+                    else -> 0
+                }
+            }
+        ).take(MAX_QUEUE_SIZE)
     }
 
     fun resolveTrackYear(track: WorshipTrack): Int =
@@ -103,8 +145,11 @@ object SmartQueueBuilder {
         seedGenre: HomeGenre,
         seedLang: WorshipLang,
         seedVibe: WorshipVibe,
+        seedAnalysis: AudioAnalysisResult?,
+        seedIsLive: Boolean,
         isRelated: Boolean,
-        wasRecentlyPlayed: Boolean
+        wasRecentlyPlayed: Boolean,
+        taste: TasteProfile
     ): Int {
         var score = if (wasRecentlyPlayed) -80 else 0
         if (seedTitle.isNotBlank() && cleanBaseTitleKey(candidate.title) == seedTitle) score -= 50
@@ -123,7 +168,19 @@ object SmartQueueBuilder {
             else -> 0
         }
         if (isRelated) score += 30
+        if (seedIsLive && isLiveRecording(candidate)) score += 12
+        if (candidate.id in taste.favoriteIds) score += 24
+        if (normalizeArtist(candidate.artist) in taste.topArtists) score += 18
+        if (candidate.genre in taste.topGenres) score += 12
+        val durMin = candidate.durationMs / 60_000L
+        if (durMin in 2L..9L) score += 10 else if (durMin > 18L) score -= 25
+        score += AudioKeyDetector.harmonicAndTempoBonus(seedAnalysis, AudioBpmAnalyzer.getCachedAnalysis(candidate.id))
         return score
+    }
+
+    private fun isLiveRecording(track: WorshipTrack): Boolean {
+        val hay = "${track.title} ${track.renditionTag.orEmpty()}".lowercase()
+        return "live" in hay || "session" in hay || "worship night" in hay
     }
 
     private fun isSameArtist(seedArtist: String, candidateArtist: String): Boolean {
@@ -180,41 +237,4 @@ object SmartQueueBuilder {
             .replace(NON_ALNUM_REGEX, " ")
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
-
-    private fun interleaveArtists(
-        sorted: List<WorshipTrack>,
-        maxConsecutive: Int,
-        seedTitle: String
-    ): List<WorshipTrack> {
-        if (sorted.size <= maxConsecutive) return sorted
-        val remaining = sorted.toMutableList()
-        val result = ArrayList<WorshipTrack>(sorted.size)
-        var lastArtist = ""
-        var lastTitle = seedTitle
-        var streak = 0
-
-        while (remaining.isNotEmpty()) {
-            val pickIndex = remaining.indexOfFirst { track ->
-                val artistKey = normalizeArtist(track.artist)
-                val titleKey = normalizeTitle(track.title)
-                (artistKey.isBlank() || artistKey != lastArtist || streak < maxConsecutive) &&
-                    (titleKey.isBlank() || titleKey != lastTitle)
-            }.let { if (it >= 0) it else remaining.indexOfFirst { track ->
-                val artistKey = normalizeArtist(track.artist)
-                artistKey.isBlank() || artistKey != lastArtist || streak < maxConsecutive
-            }.coerceAtLeast(0) }
-
-            val picked = remaining.removeAt(pickIndex)
-            val artistKey = normalizeArtist(picked.artist)
-            lastTitle = normalizeTitle(picked.title)
-            if (artistKey.isNotBlank() && artistKey == lastArtist) {
-                streak++
-            } else {
-                lastArtist = artistKey
-                streak = 1
-            }
-            result += picked
-        }
-        return result
-    }
 }

@@ -37,6 +37,7 @@ import com.casipong.worshiphim.music.core.network.WorshipHttpClient
 import com.casipong.worshiphim.music.core.network.WorshipLyricsRepository
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 import com.casipong.worshiphim.music.core.notifications.NewWorshipReleaseWorker
+import com.casipong.worshiphim.music.core.notifications.WorshipUpdatesStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +64,7 @@ class AppContainer(context: Context) {
     }
     val localAudioScanner by lazy { LocalAudioScanner(appContext) }
     val preferenceStore by lazy { WorshipPreferenceStore(appContext) }
+    val worshipUpdatesStore by lazy { WorshipUpdatesStore(appContext) }
 
     val catalogRepository by lazy {
         WorshipCatalogRepository(

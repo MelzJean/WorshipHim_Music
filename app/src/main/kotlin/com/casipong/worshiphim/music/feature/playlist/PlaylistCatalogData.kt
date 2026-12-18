@@ -26,6 +26,19 @@ object PlaylistCatalogData {
             tracks = tracks
         )
 
+    fun forAlbumTracks(album: ArtistAlbumItem, tracks: List<WorshipTrack>): PlaylistDetailData =
+        forAlbum(
+            album = album,
+            tracks = tracks.map { track ->
+                val total = (track.durationMs / 1000L).coerceAtLeast(0L).toInt()
+                PlaylistTrackItem(
+                    track = track,
+                    durationLabel = "%d:%02d".format(total / 60, total % 60),
+                    isDownloaded = track.isLocal
+                )
+            }
+        )
+
     fun forArtist(ministry: com.casipong.worshiphim.music.core.domain.model.WorshipMinistry, tracks: List<PlaylistTrackItem> = emptyList()): PlaylistDetailData =
         PlaylistDetailData(
             id = "artist-${ministry.id}",

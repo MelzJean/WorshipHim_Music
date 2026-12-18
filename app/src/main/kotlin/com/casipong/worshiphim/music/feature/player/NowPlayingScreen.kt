@@ -1,10 +1,12 @@
 package com.casipong.worshiphim.music.feature.player
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -40,7 +42,6 @@ import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.WorshipHaptics
-import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.rememberLiquidState
 
 @Composable
@@ -76,6 +77,7 @@ fun NowPlayingScreen(
     val durationMs = appContainer?.audioController?.durationMs?.collectAsState()?.value ?: 0L
     val isShuffle = appContainer?.audioController?.shuffleEnabled?.collectAsState()?.value ?: false
     val repeatMode = appContainer?.audioController?.repeatMode?.collectAsState()?.value ?: Player.REPEAT_MODE_OFF
+    val queue = appContainer?.audioController?.queue?.collectAsState()?.value.orEmpty()
     var overlayStack by rememberSaveable(stateSaver = NowPlayingOverlayStackSaver) { mutableStateOf(emptyList()) }
     val pushOverlay: (NowPlayingOverlay) -> Unit = { overlay ->
         if (overlayStack.lastOrNull() != overlay) overlayStack = overlayStack + overlay
@@ -92,7 +94,16 @@ fun NowPlayingScreen(
     val hasSubOverlay = overlayStack.isNotEmpty()
     var verticalDragAccum by remember { mutableFloatStateOf(0f) }
     var heartBurstTick by remember { mutableIntStateOf(0) }
+    var isTopBarVisible by rememberSaveable { mutableStateOf(true) }
+    var topBarInteractionTick by remember { mutableIntStateOf(0) }
     val liquidState = rememberLiquidState()
+
+    LaunchedEffect(isTopBarVisible, topBarInteractionTick, hasSubOverlay) {
+        if (isTopBarVisible && !hasSubOverlay) {
+            kotlinx.coroutines.delay(3_000L)
+            isTopBarVisible = false
+        }
+    }
 
     Box(
         modifier = modifier
@@ -101,6 +112,10 @@ fun NowPlayingScreen(
             .pointerInput(hasSubOverlay, track.id, isLiked) {
                 if (hasSubOverlay) return@pointerInput
                 detectTapGestures(
+                    onTap = {
+                        isTopBarVisible = true
+                        topBarInteractionTick++
+                    },
                     onDoubleTap = {
                         WorshipHaptics.tap(context)
                         if (!isLiked) appContainer?.audioController?.toggleLike(track)
@@ -124,12 +139,15 @@ fun NowPlayingScreen(
                 )
             }
     ) {
-        Box(modifier = Modifier.fillMaxSize().liquefiable(liquidState)) {
-            FullBleedArtworkHeader(
-                track = track,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-        }
+        NowPlayingSwipeArtworkDeck(
+            track = track,
+            queue = queue,
+            enabled = !hasSubOverlay,
+            liquidState = liquidState,
+            onPreviousTrack = { WorshipHaptics.tap(context); onPreviousTrack() },
+            onNextTrack = { WorshipHaptics.tap(context); onNextTrack() },
+            onSelectTrack = onSelectTrack
+        )
         DoubleTapHeartBurst(
             trigger = heartBurstTick,
             tint = colorScheme.secondary,
@@ -141,11 +159,17 @@ fun NowPlayingScreen(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            NowPlayingTopBar(
-                onDismiss = tap(onDismiss),
-                onEqClick = tap { pushOverlay(NowPlayingOverlay.EQ) },
-                onCreditsClick = { WorshipHaptics.longPress(context); pushOverlay(NowPlayingOverlay.INSPECTOR) }
-            )
+            AnimatedVisibility(
+                visible = isTopBarVisible,
+                enter = fadeIn(tween(240)) + slideInVertically(tween(240)) { -it / 2 },
+                exit = fadeOut(tween(320)) + slideOutVertically(tween(320)) { -it / 2 }
+            ) {
+                NowPlayingTopBar(
+                    onDismiss = tap(onDismiss),
+                    onEqClick = tap { topBarInteractionTick++; pushOverlay(NowPlayingOverlay.EQ) },
+                    onCreditsClick = { topBarInteractionTick++; WorshipHaptics.longPress(context); pushOverlay(NowPlayingOverlay.INSPECTOR) }
+                )
+            }
 
             Column(
                 modifier = Modifier
@@ -210,38 +234,11 @@ fun NowPlayingScreen(
         }
 
         NowPlayingOverlays(
-            track = track,
-            isPlaying = isPlaying,
-            progress = progress,
-            activeOverlay = overlayStack.lastOrNull(),
-            stackDepth = overlayStack.size,
-            parentBackEnabled = backHandlerEnabled,
-            onProgressChange = onProgressChange,
-            onSelectTrack = onSelectTrack,
-            onTogglePlay = onTogglePlay,
-            onOpenArtist = onOpenArtist,
-            onOpenTeamSync = onOpenTeamSync,
-            onOpenAlbum = onOpenAlbum,
-            onOpenSettings = onOpenSettings,
-            onPushOverlay = pushOverlay,
-            onPopOverlay = popOverlay
+            track = track, isPlaying = isPlaying, progress = progress, activeOverlay = overlayStack.lastOrNull(),
+            stackDepth = overlayStack.size, parentBackEnabled = backHandlerEnabled, onProgressChange = onProgressChange,
+            onSelectTrack = onSelectTrack, onTogglePlay = onTogglePlay, onOpenArtist = onOpenArtist,
+            onOpenTeamSync = onOpenTeamSync, onOpenAlbum = onOpenAlbum, onOpenSettings = onOpenSettings,
+            onPushOverlay = pushOverlay, onPopOverlay = popOverlay
         )
-    }
-}
-
-@Composable
-private fun DoubleTapHeartBurst(trigger: Int, tint: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
-    if (trigger <= 0) return
-    val scale = remember(trigger) { Animatable(0.4f) }
-    val alpha = remember(trigger) { Animatable(0f) }
-    LaunchedEffect(trigger) {
-        alpha.snapTo(1f)
-        scale.animateTo(1.15f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-        alpha.animateTo(0f, tween(360))
-    }
-    if (alpha.value > 0.01f) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            HeartIcon(filled = true, tint = tint.copy(alpha = alpha.value), size = (76f * scale.value).dp)
-        }
     }
 }

@@ -209,6 +209,7 @@ fun SettingsScreen(
                         onSupportCoffee = { coffeeSupported = true; pushOverlay(SettingsOverlay.COFFEE) },
                         onShareApp = { pushOverlay(SettingsOverlay.SHARE_APP) },
                         onOpenWhatsNew = { pushOverlay(SettingsOverlay.WHATS_NEW) },
+                        onOpenReleaseHistory = { pushOverlay(SettingsOverlay.RELEASE_HISTORY) },
                         onOpenAbout = { pushOverlay(SettingsOverlay.ABOUT) }
                     )
                 }
@@ -221,6 +222,7 @@ fun SettingsScreen(
             stackDepth = overlayStack.size,
             onPopOverlay = popOverlay,
             onOpenWhatsNewFromAbout = { pushOverlay(SettingsOverlay.WHATS_NEW) },
+            onOpenAboutFromHistory = { pushOverlay(SettingsOverlay.ABOUT) },
             onOpenCoffeeFromAbout = { pushOverlay(SettingsOverlay.COFFEE) },
             onNavigateFromWhatsNew = { destination ->
                 when (destination) {

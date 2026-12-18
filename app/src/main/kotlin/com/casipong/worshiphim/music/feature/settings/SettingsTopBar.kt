@@ -44,6 +44,7 @@ import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
 import com.casipong.worshiphim.music.feature.player.GraphicEqIcon
 import com.casipong.worshiphim.music.feature.support.BuyMeACoffeeScreen
 import com.casipong.worshiphim.music.feature.support.ShareAppScreen
+import com.casipong.worshiphim.music.feature.updates.UpdateHistoryScreen
 import com.casipong.worshiphim.music.feature.updates.WhatsNewScreen
 
 @Composable
@@ -160,7 +161,7 @@ fun SettingsDialogs(
     }
 }
 
-enum class SettingsOverlay { EQ, WHATS_NEW, COFFEE, SHARE_APP, ABOUT }
+enum class SettingsOverlay { EQ, WHATS_NEW, RELEASE_HISTORY, COFFEE, SHARE_APP, ABOUT }
 
 internal val SettingsOverlayStackSaver: Saver<List<SettingsOverlay>, Any> = Saver(
     save = { stack -> ArrayList(stack.map { it.name }) },
@@ -178,6 +179,7 @@ fun SettingsOverlays(
     stackDepth: Int,
     onPopOverlay: () -> Unit,
     onOpenWhatsNewFromAbout: () -> Unit,
+    onOpenAboutFromHistory: () -> Unit,
     onOpenCoffeeFromAbout: () -> Unit,
     onNavigateFromWhatsNew: (WhatsNewDestination) -> Unit
 ) {
@@ -205,6 +207,11 @@ fun SettingsOverlays(
             SettingsOverlay.WHATS_NEW -> WhatsNewScreen(
                 onNavigate = onNavigateFromWhatsNew,
                 onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            SettingsOverlay.RELEASE_HISTORY -> UpdateHistoryScreen(
+                onDismiss = onPopOverlay,
+                onOpenAbout = onOpenAboutFromHistory,
                 backHandlerEnabled = backEnabled
             )
             SettingsOverlay.COFFEE -> BuyMeACoffeeScreen(

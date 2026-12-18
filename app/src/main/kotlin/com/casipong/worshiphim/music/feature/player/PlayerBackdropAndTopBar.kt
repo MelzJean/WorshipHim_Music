@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -192,7 +198,7 @@ fun FullBleedArtworkHeader(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .fillMaxHeight(0.66f)
+            .fillMaxHeight(0.56f)
     ) {
         WorshipArtwork(
             artworkUrl = track.artworkUrl,
@@ -231,4 +237,13 @@ fun FullBleedArtworkHeader(
                 )
         )
     }
+}
+
+@Composable
+internal fun DoubleTapHeartBurst(trigger: Int, tint: Color, modifier: Modifier = Modifier) {
+    if (trigger <= 0) return
+    val scale = remember(trigger) { Animatable(0.4f) }
+    val alpha = remember(trigger) { Animatable(0f) }
+    LaunchedEffect(trigger) { alpha.snapTo(1f); scale.animateTo(1.15f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)); alpha.animateTo(0f, tween(360)) }
+    if (alpha.value > 0.01f) Box(modifier = modifier, contentAlignment = Alignment.Center) { HeartIcon(filled = true, tint = tint.copy(alpha = alpha.value), size = (76f * scale.value).dp) }
 }

@@ -15,7 +15,6 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipUpdateDestination
 import com.casipong.worshiphim.music.core.ui.theme.ScreenTransitions
 import com.casipong.worshiphim.music.feature.artist.ArtistProfileScreen
 import com.casipong.worshiphim.music.feature.downloads.DownloadsQueueScreen
-import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
 import com.casipong.worshiphim.music.feature.library.LocalAudioScreen
 import com.casipong.worshiphim.music.feature.library.RecentlyPlayedScreen
 import com.casipong.worshiphim.music.feature.lineup.TeamLineUpScreen
@@ -75,7 +74,7 @@ fun HomeOverlays(
                     ministry = route.ministry,
                     activeTrackId = activeTrackId,
                     onSelectTrack = onSelectTrack,
-                    onAlbumClick = { onPushRoute(HomeRoute.Playlist(PlaylistCatalogData.forAlbum(it))) },
+                    onAlbumClick = { onPushRoute(HomeRoute.Playlist(it)) },
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
                 )
@@ -134,11 +133,14 @@ fun HomeOverlays(
                 HomeRoute.Updates -> WorshipUpdatesScreen(
                     onNavigate = { destination ->
                         when (destination) {
-                            WorshipUpdateDestination.ARTIST_VICTORY ->
-                                onPushRoute(HomeRoute.Artist(ExploreCatalogData.ministries.first()))
-                            WorshipUpdateDestination.TEAM_LINEUP -> onPushRoute(HomeRoute.TeamLineUp)
-                            WorshipUpdateDestination.PLAYLIST_SOAKING -> onOpenLibrary()
-                            WorshipUpdateDestination.AUDIO_SETTINGS -> onPushRoute(HomeRoute.Settings)
+                            is WorshipUpdateDestination.PlayTrack -> {
+                                onSelectTrack(destination.track)
+                                onPushRoute(HomeRoute.NowPlaying)
+                            }
+                            WorshipUpdateDestination.OpenDownloads -> onPushRoute(HomeRoute.DownloadsQueue)
+                            WorshipUpdateDestination.OpenLibrary -> onOpenLibrary()
+                            WorshipUpdateDestination.OpenTeamLineUp -> onPushRoute(HomeRoute.TeamLineUp)
+                            WorshipUpdateDestination.OpenSettingsUpdate -> onPushRoute(HomeRoute.Settings)
                         }
                     },
                     onDismiss = onPopRoute,
@@ -152,7 +154,7 @@ fun HomeOverlays(
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
                 )
-                HomeRoute.NowPlaying, is HomeRoute.SongInspector -> Unit
+                HomeRoute.NowPlaying, is HomeRoute.SongInspector, is HomeRoute.TrackActionMenu -> Unit
             }
         }
     }

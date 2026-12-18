@@ -134,12 +134,14 @@ fun TopResultCard(
 fun SearchSongRow(
     match: SearchSongMatch,
     onClick: () -> Unit,
+    onMoreClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     SearchTrackRow(
         track = match.track,
         durationLabel = match.durationLabel,
         onClick = onClick,
+        onMoreClick = onMoreClick,
         modifier = modifier
     )
 }

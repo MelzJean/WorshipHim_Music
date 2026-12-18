@@ -60,6 +60,7 @@ class WorshipAudioController(
     init {
         scope.launch { settingsRepository.settingsFlow.collectLatest { latestSettings = it; if (!transitions.isCrossfading) mediaController?.volume = 1.0f; transitions.scheduleSleepTimer(it.sleepTimerIndex, mediaController) { settingsRepository.setSleepTimerIndex(0) }; syncGapless() } }
         scope.launch(Dispatchers.IO) { savedTrackDao.observeOfflineDownloads().collectLatest { list -> offlineTracks = list.map { it.toDomain() }; offlineIds = list.map { it.id }.toSet() } }
+        scope.launch(Dispatchers.IO) { savedTrackDao.observeFavorites().collectLatest { favs -> SmartQueueBuilder.updateTasteProfile(favs.map { it.id }.toSet(), preferenceStore.topArtists(5), preferenceStore.topGenres(3)) } }
         connect()
     }
     private fun isOfflinePlayable(t: WorshipTrack): Boolean = t.isLocal || isLocalPlayableUri(t.streamUrl) || t.id in offlineIds

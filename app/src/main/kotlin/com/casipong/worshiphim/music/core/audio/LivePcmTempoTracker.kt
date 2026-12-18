@@ -23,11 +23,17 @@ internal object LivePcmTempoTracker {
 
     private const val MAX_HOPS = 2_200
     private const val MIN_HOPS_FOR_BPM = 640
+    private const val MAX_MONO_DECIMATED = 32_768
+    private const val MONO_DECIMATION = 4
 
     private val lock = Any()
     private val ring = FloatArray(MAX_HOPS)
     private var writeIdx = 0
     private var count = 0
+    private val monoRing = FloatArray(MAX_MONO_DECIMATED)
+    private var monoWriteIdx = 0
+    private var monoCount = 0
+    private var monoDecimateCounter = 0
     private var sampleRateHz = 44_100
     private var channelCount = 2
     private var isFloatEncoding = false
@@ -52,6 +58,9 @@ internal object LivePcmTempoTracker {
     private fun resetLocked() {
         writeIdx = 0
         count = 0
+        monoWriteIdx = 0
+        monoCount = 0
+        monoDecimateCounter = 0
         sumSq = 0.0
         sampleAccum = 0
     }
@@ -77,6 +86,13 @@ internal object LivePcmTempoTracker {
     }
 
     private fun accumulateSample(mono: Float) {
+        monoDecimateCounter++
+        if (monoDecimateCounter >= MONO_DECIMATION) {
+            monoDecimateCounter = 0
+            monoRing[monoWriteIdx] = mono
+            monoWriteIdx = (monoWriteIdx + 1) % MAX_MONO_DECIMATED
+            if (monoCount < MAX_MONO_DECIMATED) monoCount++
+        }
         sumSq += mono * mono
         sampleAccum++
         if (sampleAccum >= hopSamples) {
@@ -104,6 +120,16 @@ internal object LivePcmTempoTracker {
         }
         val envRateHz = sampleRateHz.toFloat() / hopSamples.toFloat()
         out to envRateHz
+    }
+
+    fun snapshotDecimatedMono(): Pair<FloatArray, Int>? = synchronized(lock) {
+        if (monoCount < 4_096) return null
+        val out = FloatArray(monoCount)
+        val start = if (monoCount == MAX_MONO_DECIMATED) monoWriteIdx else 0
+        for (i in 0 until monoCount) {
+            out[i] = monoRing[(start + i) % MAX_MONO_DECIMATED]
+        }
+        out to (sampleRateHz / MONO_DECIMATION).coerceAtLeast(2_000)
     }
 
     private const val MIN_BPM = 58f

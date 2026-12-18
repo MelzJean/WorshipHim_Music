@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,8 +36,10 @@ import com.casipong.worshiphim.music.core.ui.theme.WorshipHimTheme
 import com.casipong.worshiphim.music.feature.explore.ExploreScreen
 import com.casipong.worshiphim.music.feature.library.LibraryScreen
 import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
+import com.casipong.worshiphim.music.feature.player.LocalOpenTrackMenu
 import com.casipong.worshiphim.music.feature.player.NowPlayingScreen
 import com.casipong.worshiphim.music.feature.player.SongInspectorHost
+import com.casipong.worshiphim.music.feature.player.TrackActionMenuHost
 import com.casipong.worshiphim.music.feature.playlist.PlaylistCatalogData
 import com.casipong.worshiphim.music.feature.recap.StartupRecapHost
 import com.casipong.worshiphim.music.feature.recap.StartupRecapResult
@@ -49,15 +52,16 @@ fun HomeScreen(
     themeMode: ThemeModeOption,
     onThemeModeChange: (ThemeModeOption) -> Unit,
     onToggleTheme: () -> Unit,
+    hideEmblemForSplash: Boolean = false,
     onEmblemPositioned: (Offset, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var selectedGenre by rememberSaveable { mutableStateOf(HomeGenre.FOR_YOU) }
     var selectedTab by rememberSaveable { mutableStateOf(BottomNavTab.HOME) }
     var backStack by rememberSaveable(stateSaver = HomeBackStackSaver) { mutableStateOf(emptyList()) }
-    val pushRoute: (HomeRoute) -> Unit = { route -> backStack = backStack.pushRoute(route) }
+    val pushRoute: (HomeRoute) -> Unit = { backStack = backStack.pushRoute(it) }
     val popRoute: () -> Unit = { backStack = backStack.popRoute() }
-    val replaceTopRoute: (HomeRoute) -> Unit = { route -> backStack = backStack.replaceTopRoute(route) }
+    val replaceTopRoute: (HomeRoute) -> Unit = { backStack = backStack.replaceTopRoute(it) }
     val topRoute = backStack.lastOrNull()
     val activeChromeRoute = backStack.lastOrNull { !it.isFullScreenSheet }
     val playback = rememberHomePlaybackBridge(selectedGenre = selectedGenre)
@@ -66,6 +70,8 @@ fun HomeScreen(
     LaunchedEffect(playback.isInitialLoaded) { if (playback.isInitialLoaded && !anchoredTop) { listState.scrollToItem(0); anchoredTop = true } }
     val context = LocalContext.current
     val appContainer = remember(context) { (context.applicationContext as? WorshipHimApplication)?.container }
+    val hasUnreadUpdates by (appContainer?.worshipUpdatesStore?.hasUnreadUpdates?.collectAsState(initial = false)
+        ?: remember { mutableStateOf(false) })
     var startupRecap by remember { mutableStateOf<StartupRecapResult?>(null) }
     LaunchedEffect(appContainer) {
         if (appContainer != null) startupRecap = WeeklyRecapLoader.loadStartupRecap(context, appContainer)
@@ -73,7 +79,10 @@ fun HomeScreen(
     BackHandler(enabled = selectedTab != BottomNavTab.HOME && backStack.isEmpty() && startupRecap == null) { selectedTab = BottomNavTab.HOME }
     val liquidState = rememberLiquidState()
     val sheetStateHolder = rememberSaveableStateHolder()
-    CompositionLocalProvider(LocalInspectTrack provides { WorshipHaptics.longPress(context); pushRoute(HomeRoute.SongInspector(it)) }) {
+    CompositionLocalProvider(
+        LocalInspectTrack provides { WorshipHaptics.longPress(context); pushRoute(HomeRoute.SongInspector(it)) },
+        LocalOpenTrackMenu provides { pushRoute(HomeRoute.TrackActionMenu(it)) }
+    ) {
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(modifier = Modifier.fillMaxSize().liquefiable(liquidState)) {
             AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize())
@@ -95,6 +104,8 @@ fun HomeScreen(
                                 onSearchClick = { pushRoute(HomeRoute.Search) },
                                 onUpdatesClick = { pushRoute(HomeRoute.Updates) },
                                 onSettingsClick = { pushRoute(HomeRoute.Settings) },
+                                hasUnreadUpdates = hasUnreadUpdates,
+                                hideEmblemForSplash = hideEmblemForSplash,
                                 onEmblemPositioned = onEmblemPositioned
                             )
 
@@ -212,13 +223,13 @@ fun HomeScreen(
         }
         val inspectedRoute = topRoute as? HomeRoute.SongInspector
         SongInspectorHost(
-            inspectedTrack = inspectedRoute?.track,
-            onDismiss = popRoute,
-            onOpenTeamSync = { pushRoute(HomeRoute.TeamLineUp) },
-            onOpenArtist = { pushRoute(HomeRoute.Artist(it)) },
-            onOpenAlbum = { pushRoute(HomeRoute.Playlist(it)) },
-            onOpenSettings = { pushRoute(HomeRoute.Settings) },
-            backHandlerEnabled = inspectedRoute != null && startupRecap == null
+            inspectedTrack = inspectedRoute?.track, onDismiss = popRoute, onOpenTeamSync = { pushRoute(HomeRoute.TeamLineUp) },
+            onOpenArtist = { pushRoute(HomeRoute.Artist(it)) }, onOpenAlbum = { pushRoute(HomeRoute.Playlist(it)) },
+            onOpenSettings = { pushRoute(HomeRoute.Settings) }, backHandlerEnabled = inspectedRoute != null && startupRecap == null
+        )
+        TrackActionMenuHost(
+            track = (topRoute as? HomeRoute.TrackActionMenu)?.track, onPlayNow = { playback.onSelectTrack(it); replaceTopRoute(HomeRoute.NowPlaying) },
+            onOpenDetails = { replaceTopRoute(HomeRoute.SongInspector(it)) }, onOpenMinistry = { replaceTopRoute(HomeRoute.Artist(it)) }, onDismiss = popRoute
         )
         StartupRecapHost(
             startupRecap = startupRecap,
@@ -235,8 +246,4 @@ fun HomeScreen(
 
 @Preview(showBackground = true)
 @Composable
-private fun HomeScreenDarkPreview() {
-    WorshipHimTheme(darkTheme = true) {
-        HomeScreen(ThemeModeOption.DARK_OBSIDIAN, {}, {})
-    }
-}
+private fun HomeScreenDarkPreview() = WorshipHimTheme(darkTheme = true) { HomeScreen(ThemeModeOption.DARK_OBSIDIAN, {}, {}) }

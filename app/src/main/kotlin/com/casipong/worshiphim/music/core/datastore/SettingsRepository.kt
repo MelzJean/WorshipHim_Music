@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.casipong.worshiphim.music.core.domain.model.AccentPaletteOption
 import com.casipong.worshiphim.music.core.domain.model.RefractionIntensity
@@ -61,7 +62,14 @@ class SettingsRepository(private val context: Context) {
         val LAST_WEEKLY_RECAP_MILESTONE = intPreferencesKey("last_weekly_recap_milestone")
         val LAST_MONTHLY_RECAP_MILESTONE = intPreferencesKey("last_monthly_recap_milestone")
         val LAST_YEARLY_RECAP_YEAR = intPreferencesKey("last_yearly_recap_year")
+        val FOLLOWED_MINISTRIES = stringSetPreferencesKey("followed_ministries")
     }
+
+    val followedMinistriesFlow: Flow<Set<String>> = context.settingsDataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { prefs -> prefs[Keys.FOLLOWED_MINISTRIES] ?: emptySet() }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data
         .catch { exception ->
@@ -87,14 +95,14 @@ class SettingsRepository(private val context: Context) {
                 gaplessEnabled = prefs[Keys.GAPLESS_ENABLED] ?: true,
                 loudnessNormalization = prefs[Keys.LOUDNESS_NORM] ?: true,
                 uniformVolumeEnabled = prefs[Keys.UNIFORM_VOLUME] ?: false,
-                loudnessBoostEnabled = prefs[Keys.LOUDNESS_BOOST] ?: true,
+                loudnessBoostEnabled = prefs[Keys.LOUDNESS_BOOST] ?: false,
                 bitPerfectUsbDac = prefs[Keys.BIT_PERFECT_DAC] ?: true,
                 keepScreenOnLyrics = prefs[Keys.KEEP_SCREEN_ON] ?: true,
                 dynamicLockscreenWallpaper = prefs[Keys.DYNAMIC_LOCKSCREEN_WALLPAPER] ?: true,
                 sleepTimerIndex = prefs[Keys.SLEEP_TIMER] ?: 0,
                 syncChordsWithWorshipHim = prefs[Keys.SYNC_CHORDS] ?: true,
                 hasCompletedOnboarding = prefs[Keys.ONBOARDING_DONE] ?: false,
-                equalizerEnabled = prefs[Keys.EQ_ENABLED] ?: true,
+                equalizerEnabled = prefs[Keys.EQ_ENABLED] ?: false,
                 equalizerPreset = prefs[Keys.EQ_PRESET] ?: "Flat",
                 equalizerBands = prefs[Keys.EQ_BANDS] ?: "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
                 hideShortAudioUnder60s = prefs[Keys.HIDE_SHORT_AUDIO_60S] ?: true,
@@ -139,6 +147,15 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLastWeeklyRecapMilestone(milestone: Int) = update(Keys.LAST_WEEKLY_RECAP_MILESTONE, milestone)
     suspend fun setLastMonthlyRecapMilestone(milestone: Int) = update(Keys.LAST_MONTHLY_RECAP_MILESTONE, milestone)
     suspend fun setLastYearlyRecapYear(year: Int) = update(Keys.LAST_YEARLY_RECAP_YEAR, year)
+
+    suspend fun toggleFollowMinistry(ministryKey: String) {
+        val clean = ministryKey.trim().lowercase()
+        if (clean.isBlank()) return
+        context.settingsDataStore.edit { prefs ->
+            val current = prefs[Keys.FOLLOWED_MINISTRIES] ?: emptySet()
+            prefs[Keys.FOLLOWED_MINISTRIES] = if (clean in current) current - clean else current + clean
+        }
+    }
 
     suspend fun setActiveLocalFolder(displayPath: String, treeUri: String?) {
         context.settingsDataStore.edit { prefs ->

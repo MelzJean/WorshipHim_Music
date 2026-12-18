@@ -39,7 +39,7 @@ private val StartEmblemSize = 72.dp
 private val EndEmblemSize = 34.dp
 private const val LOADING_DURATION_MS = 900
 private const val COMPLETE_HOLD_MS = 120L
-private const val DOCK_DURATION_MS = 260
+private const val DOCK_DURATION_MS = 650
 
 @Composable
 fun SplashOverlay(
@@ -73,8 +73,8 @@ fun SplashOverlay(
     val currentScale = 1f + (endScale - 1f) * dockProgress
     val overlayAlpha = (1f - dockProgress).coerceIn(0f, 1f)
     val contentFadeAlpha = (1f - dockProgress * 1.6f).coerceIn(0f, 1f)
-    val emblemAlpha = if (dockProgress > 0.78f) {
-        (1f - (dockProgress - 0.78f) / 0.22f).coerceIn(0f, 1f)
+    val emblemAlpha = if (dockProgress > 0.88f) {
+        (1f - (dockProgress - 0.88f) / 0.12f).coerceIn(0f, 1f)
     } else {
         1f
     }

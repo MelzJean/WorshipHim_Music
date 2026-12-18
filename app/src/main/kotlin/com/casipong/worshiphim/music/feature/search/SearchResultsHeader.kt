@@ -25,23 +25,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.SearchFilter
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.core.ui.theme.rememberAdaptiveSearchBarColors
 import com.casipong.worshiphim.music.feature.artist.ArrowBackIcon
 import com.casipong.worshiphim.music.feature.home.SearchGlyphIcon
 
@@ -78,6 +85,19 @@ fun SearchResultsHeader(
     val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.50f else 0.60f)
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    var isFocused by remember { mutableStateOf(false) }
+    val searchColors = rememberAdaptiveSearchBarColors(
+        isFocused = isFocused,
+        hasQuery = query.isNotEmpty()
+    )
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = query, selection = TextRange(query.length)))
+    }
+    LaunchedEffect(query) {
+        if (textFieldValue.text != query) {
+            textFieldValue = TextFieldValue(text = query, selection = TextRange(query.length))
+        }
+    }
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -115,8 +135,8 @@ fun SearchResultsHeader(
                     .weight(1f)
                     .shadow(if (glass.isDark) 8.dp else 3.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(barBg)
-                    .border(1.dp, border, CircleShape)
+                    .background(searchColors.container)
+                    .border(1.dp, searchColors.border, CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -125,30 +145,36 @@ fun SearchResultsHeader(
                             keyboardController?.show()
                         }
                     )
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SearchGlyphIcon(tint = colorScheme.primary, size = 18.dp)
+                SearchGlyphIcon(tint = searchColors.iconTint, size = 18.dp)
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isEmpty()) {
                         Text(
                             text = "Search gospel & CCM...",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
+                            color = searchColors.placeholder,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
+                        value = textFieldValue,
+                        onValueChange = { newValue ->
+                            textFieldValue = newValue
+                            if (newValue.text != query) {
+                                onQueryChange(newValue.text)
+                            }
+                        },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
                         cursorBrush = SolidColor(colorScheme.primary),
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester)
+                            .onFocusChanged { isFocused = it.isFocused }
                     )
                 }
                 if (query.isNotEmpty()) {
@@ -156,10 +182,11 @@ fun SearchResultsHeader(
                         modifier = Modifier
                             .size(20.dp)
                             .clip(CircleShape)
+                            .background(colorScheme.primary.copy(alpha = 0.14f))
                             .clickable { onQueryChange("") },
                         contentAlignment = Alignment.Center
                     ) {
-                        CloseGlyphIcon(tint = colorScheme.onSurfaceVariant)
+                        CloseGlyphIcon(tint = colorScheme.primary)
                     }
                 }
             }

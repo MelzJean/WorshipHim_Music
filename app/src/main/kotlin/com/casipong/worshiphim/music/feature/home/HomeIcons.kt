@@ -151,7 +151,9 @@ fun SearchGlyphIcon(
 fun NotificationBellIcon(
     tint: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 18.dp
+    size: Dp = 18.dp,
+    hasUnread: Boolean = false,
+    unreadColor: Color = Color(0xFF4F8CFF)
 ) {
     Canvas(modifier = modifier.size(size)) {
         val u = this.size.width / 24f
@@ -168,5 +170,8 @@ fun NotificationBellIcon(
         }
         drawPath(bell, tint, style = Stroke(width = stroke, join = StrokeJoin.Round))
         drawCircle(tint, radius = 1.4f * u, center = Offset(12f * u, 20f * u))
+        if (hasUnread) {
+            drawCircle(unreadColor, radius = 2.6f * u, center = Offset(18f * u, 6f * u))
+        }
     }
 }

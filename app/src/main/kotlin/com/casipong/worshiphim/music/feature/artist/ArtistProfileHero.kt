@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.ArtistProfileData
 import com.casipong.worshiphim.music.core.ui.theme.AccentGold
@@ -143,6 +144,52 @@ fun ArtistProfileHero(
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (isDark) DarkOnSurfaceVariant else DarkOnSurface.copy(alpha = 0.85f)
             )
+        }
+    }
+}
+
+@Composable
+internal fun AllUploadsHeaderRow(
+    count: Int,
+    selectedSort: ArtistSongSort,
+    onSortChange: (ArtistSongSort) -> Unit
+) {
+    val glass = LocalLiquidGlassColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("All Uploaded Songs", style = MaterialTheme.typography.titleLarge, color = colorScheme.onSurface)
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = colorScheme.secondary
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ArtistSongSort.entries.forEach { option ->
+                val selected = option == selectedSort
+                val bg = if (selected) colorScheme.primaryContainer.copy(alpha = 0.25f)
+                else colorScheme.surfaceContainer.copy(alpha = if (glass.isDark) 0.75f else 0.90f)
+                val border = if (selected) colorScheme.primary.copy(alpha = 0.45f)
+                else colorScheme.outlineVariant.copy(alpha = 0.45f)
+                Text(
+                    text = option.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(bg)
+                        .border(1.dp, border, CircleShape)
+                        .clickable { onSortChange(option) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
         }
     }
 }

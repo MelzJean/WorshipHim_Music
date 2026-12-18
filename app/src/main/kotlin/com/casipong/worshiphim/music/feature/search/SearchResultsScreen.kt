@@ -23,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -190,10 +192,7 @@ fun SearchResultsScreen(
                         items(items = matchedSongs, key = { it.track.id }) { match ->
                             SearchSongRow(
                                 match = match,
-                                onClick = {
-                                    onSelectTrack(match.track)
-                                    onOpenNowPlaying()
-                                }
+                                onClick = { onSelectTrack(match.track); onOpenNowPlaying() }
                             )
                         }
                     }
@@ -237,14 +236,4 @@ fun SearchResultsScreen(
             }
         }
     }
-}
-
-@Composable
-private fun SearchEmptyState(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp)
-    )
 }

@@ -19,7 +19,8 @@ data class AudioAnalysisResult(
     val sampleRateHz: Int? = null,
     val bitrateBps: Int? = null,
     val mimeType: String? = null,
-    val bitDepthBits: Int? = null
+    val bitDepthBits: Int? = null,
+    val musicalKey: String? = null
 )
 
 /**
@@ -57,15 +58,19 @@ object AudioBpmAnalyzer {
             val liveFmt = LivePcmTempoTracker.currentFormat()
             val liveSnap = LivePcmTempoTracker.snapshotEnvelope()
             if (liveSnap != null) {
-                val bpm = withContext(Dispatchers.Default) {
-                    LivePcmTempoTracker.estimateBpmFromEnvelope(liveSnap.first, liveSnap.second)
+                val liveMono = LivePcmTempoTracker.snapshotDecimatedMono()
+                val (bpm, key) = withContext(Dispatchers.Default) {
+                    val b = LivePcmTempoTracker.estimateBpmFromEnvelope(liveSnap.first, liveSnap.second)
+                    val k = liveMono?.let { AudioKeyDetector.detectKeyFromDecimatedMono(it.first, it.second) }
+                    b to k
                 }
                 val result = AudioAnalysisResult(
                     bpm = bpm,
                     sampleRateHz = liveFmt.sampleRateHz,
-                    bitDepthBits = liveFmt.bitDepthBits
+                    bitDepthBits = liveFmt.bitDepthBits,
+                    musicalKey = key
                 )
-                if (bpm != null) analysisCache[track.id] = result
+                if (bpm != null || key != null) analysisCache[track.id] = result
                 return result
             }
             if (track.isLiveRadio) {
@@ -138,6 +143,7 @@ object AudioBpmAnalyzer {
 
             var hopSamples = (sampleRate / 86).coerceAtLeast(128)
             val energies = ArrayList<Float>(2_200)
+            var chromaAccum = AudioKeyDetector.ChromaAccumulator(sampleRate)
             var sumSq = 0.0
             var sampleAccum = 0
             var inputDone = false
@@ -175,6 +181,7 @@ object AudioBpmAnalyzer {
                             }
                         }
                         hopSamples = (sampleRate / 86).coerceAtLeast(128)
+                        chromaAccum = AudioKeyDetector.ChromaAccumulator(sampleRate)
                     }
                     outIdx >= 0 -> {
                         val outBuf = codec.getOutputBuffer(outIdx)
@@ -188,6 +195,7 @@ object AudioBpmAnalyzer {
                                 var mono = 0f
                                 for (c in 0 until channelCount) mono += shortBuf.get(idx + c) / 32768f
                                 mono /= channelCount
+                                chromaAccum.feed(mono)
                                 sumSq += mono * mono
                                 sampleAccum++
                                 if (sampleAccum >= hopSamples) {
@@ -207,7 +215,8 @@ object AudioBpmAnalyzer {
             val bpm = if (energies.size >= 256) {
                 LivePcmTempoTracker.estimateBpmFromEnvelope(energies.toFloatArray(), sampleRate.toFloat() / hopSamples.toFloat())
             } else null
-            return AudioAnalysisResult(bpm, sampleRate, bitrateBps, mime, bitDepthBits)
+            val musicalKey = chromaAccum.detectKey()
+            return AudioAnalysisResult(bpm, sampleRate, bitrateBps, mime, bitDepthBits, musicalKey)
         } finally {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }

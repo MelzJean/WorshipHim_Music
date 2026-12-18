@@ -46,17 +46,63 @@ object UpdateHistoryCatalog {
 
     fun fallbackEntries(currentVersionTag: String, currentBuild: Int): List<ReleaseArchiveEntry> {
         val currentHighlights = ReleaseNotesParser.fromCatalogFallback(currentVersionTag).highlights
-        return listOf(
-            ReleaseArchiveEntry(
-                versionTag = currentVersionTag,
-                buildLabel = "Build $currentBuild",
-                dateLabel = "Dec 2026",
-                title = "Initial WorshipHim Release",
-                categories = inferCategories(currentHighlights),
-                highlights = currentHighlights,
-                isCurrent = true
+        val v1Highlights = listOf(
+            DynamicReleaseHighlight(
+                icon = ReleaseHighlightIcon.SPARKLE,
+                useSecondaryAccent = false,
+                title = "Pure Gospel & CCM Discovery",
+                description = "Browse curated worship tracks, anthems, hymns, and acoustic sessions without needing to sign in."
+            ),
+            DynamicReleaseHighlight(
+                icon = ReleaseHighlightIcon.ALBUM,
+                useSecondaryAccent = true,
+                title = "Full-Bleed Now Playing & Synced Lyrics",
+                description = "Edge-to-edge album artwork, double-tap to heart, live time-synced lyrics, and optional lockscreen wallpaper."
+            ),
+            DynamicReleaseHighlight(
+                icon = ReleaseHighlightIcon.INSIGHTS,
+                useSecondaryAccent = false,
+                title = "Daily, Weekly, Monthly & Yearly Recaps",
+                description = "Automatic morning devotion recaps on first opening with share cards and JSON device backup & restore."
+            ),
+            DynamicReleaseHighlight(
+                icon = ReleaseHighlightIcon.EQUALIZER,
+                useSecondaryAccent = true,
+                title = "15-Band Equalizer & Studio Audio",
+                description = "Sanctuary & AutoEQ presets, gapless playback, crossfade, loudness normalization, and USB DAC bit-perfect mode."
+            ),
+            DynamicReleaseHighlight(
+                icon = ReleaseHighlightIcon.RADIO,
+                useSecondaryAccent = false,
+                title = "Offline Downloads & 24/7 Christian Radio",
+                description = "Custom download folder support, local audio scanning, and live Christian, Gospel & Worship radio stations."
             )
         )
+        val currentEntry = ReleaseArchiveEntry(
+            versionTag = currentVersionTag,
+            buildLabel = "Build $currentBuild",
+            dateLabel = "Dec 2026",
+            title = "WorshipHim Music $currentVersionTag",
+            categories = inferCategories(currentHighlights),
+            highlights = currentHighlights,
+            isCurrent = true
+        )
+        return if (currentVersionTag == "v1.0.0") {
+            listOf(currentEntry)
+        } else {
+            listOf(
+                currentEntry,
+                ReleaseArchiveEntry(
+                    versionTag = "v1.0.0",
+                    buildLabel = "Build 1",
+                    dateLabel = "Dec 2026",
+                    title = "WorshipHim Music v1.0.0",
+                    categories = inferCategories(v1Highlights),
+                    highlights = v1Highlights,
+                    isCurrent = false
+                )
+            )
+        }
     }
 
     private fun inferCategories(highlights: List<DynamicReleaseHighlight>): Set<ReleaseArchiveCategory> {

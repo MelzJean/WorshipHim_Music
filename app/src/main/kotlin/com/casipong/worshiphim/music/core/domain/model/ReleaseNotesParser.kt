@@ -118,20 +118,22 @@ object ReleaseNotesParser {
     internal fun iconForText(text: String): ReleaseHighlightIcon {
         val lower = text.lowercase()
         return when {
-            lower.containsAny("lyric", "lyrics", "chords") -> ReleaseHighlightIcon.LYRICS
+            lower.containsAny("update", "release", "alert", "notification", "bell") ->
+                ReleaseHighlightIcon.NEW_RELEASES
+            lower.containsAny("lyric", "lyrics", "chords", "chord") -> ReleaseHighlightIcon.LYRICS
             lower.containsAny("radio", "station", "broadcast", "live christian") -> ReleaseHighlightIcon.RADIO
-            lower.containsAny("eq", "equalizer", "reverb", "audio", "dac", "sound", "gapless", "crossfade", "loudness") ->
+            lower.containsAny("eq", "equalizer", "reverb", "audio", "dac", "sound", "gapless", "crossfade", "loudness", "musical key", "bpm") ->
                 ReleaseHighlightIcon.EQUALIZER
             lower.containsAny("recap", "insight", "stats", "minutes", "analytics") -> ReleaseHighlightIcon.INSIGHTS
-            lower.containsAny("team", "lineup", "line-up", "group", "ministry", "share", "sync") ->
+            lower.containsAny("team", "lineup", "line-up", "group", "ministry", "artist", "follow", "share", "sync") ->
                 ReleaseHighlightIcon.GROUPS
             lower.containsAny("download", "offline", "folder", "storage", "local", "cache") ->
                 ReleaseHighlightIcon.DOWNLOAD
-            lower.containsAny("album", "now playing", "wallpaper", "lockscreen", "artwork", "cover") ->
+            lower.containsAny("album", "now playing", "wallpaper", "lockscreen", "artwork", "cover", "swipe", "full-bleed") ->
                 ReleaseHighlightIcon.ALBUM
-            lower.containsAny("fix", "bug", "crash", "performance", "faster", "speed", "smooth", "reliable", "playback", "pre-fetch") ->
+            lower.containsAny("fix", "bug", "crash", "performance", "faster", "speed", "smooth", "reliable", "playback", "pre-fetch", "queue", "search", "splash") ->
                 ReleaseHighlightIcon.PERFORMANCE
-            lower.containsAny("update", "release", "coffee", "gcash", "about", "support") ->
+            lower.containsAny("coffee", "gcash", "about", "support") ->
                 ReleaseHighlightIcon.NEW_RELEASES
             else -> ReleaseHighlightIcon.SPARKLE
         }

@@ -23,6 +23,7 @@ internal data class AudioTechnicalSpecs(
     val fileSize: String,
     val replayGain: String,
     val tempoBpm: String,
+    val musicalKey: String? = null,
     val clipboardText: String
 )
 
@@ -121,6 +122,7 @@ internal object SongInspectorCatalog {
 
         val replayGain = if (settings.loudnessNormalization) "-14 LUFS (Active)" else "Off (0.0 dB)"
         val detectedBpm = analysis?.bpm
+        val detectedKey = analysis?.musicalKey?.let { "Key $it" }
         val tempoBpm = when {
             track.isLiveRadio -> "Live Stream"
             detectedBpm != null -> "$detectedBpm BPM"
@@ -137,6 +139,7 @@ internal object SongInspectorCatalog {
             append("${track.title} — ${track.artist}")
             append(" | $codec $bitDepth / $sampleRate ($kbps kbps)")
             append(" | $durationAndEra")
+            if (detectedKey != null) append(" | $detectedKey")
             if (detectedBpm != null) append(" | $detectedBpm BPM")
         }
 
@@ -149,6 +152,7 @@ internal object SongInspectorCatalog {
             fileSize = fileSize,
             replayGain = replayGain,
             tempoBpm = tempoBpm,
+            musicalKey = detectedKey,
             clipboardText = clipboardText
         )
     }

@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,8 @@ fun HomeHeader(
     onSearchClick: () -> Unit,
     onUpdatesClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    hasUnreadUpdates: Boolean = false,
+    hideEmblemForSplash: Boolean = false,
     onEmblemPositioned: (Offset, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
@@ -87,6 +90,7 @@ fun HomeHeader(
                         .onGloballyPositioned { coords ->
                             onEmblemPositioned(coords.positionInRoot(), coords.size.width.toFloat())
                         }
+                        .graphicsLayer { alpha = if (hideEmblemForSplash) 0f else 1f }
                         .clip(RoundedCornerShape(12.dp))
                         .background(emblemBg)
                         .border(1.dp, emblemBorder, RoundedCornerShape(12.dp)),
@@ -132,7 +136,9 @@ fun HomeHeader(
                 ) {
                     NotificationBellIcon(
                         tint = colorScheme.onSurface,
-                        size = 18.dp
+                        size = 18.dp,
+                        hasUnread = hasUnreadUpdates,
+                        unreadColor = colorScheme.primary
                     )
                 }
 
@@ -210,20 +216,14 @@ private fun GenrePillChip(
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
 
-    val bg = if (selected) {
-        colorScheme.primary
-    } else if (glass.isDark) {
-        colorScheme.surfaceContainer.copy(alpha = 0.65f)
-    } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+    val bg = when {
+        selected -> colorScheme.primary
+        glass.isDark -> colorScheme.surfaceContainer.copy(alpha = 0.65f)
+        else -> colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
     }
-
     val textColor = if (selected) colorScheme.onPrimary else colorScheme.onSurface
-    val borderColor = if (selected) {
-        colorScheme.primary
-    } else {
-        colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
-    }
+    val borderColor = if (selected) colorScheme.primary
+    else colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
 
     Box(
         modifier = Modifier
