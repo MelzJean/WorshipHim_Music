@@ -50,6 +50,6 @@ abstract class WorshipDatabase : RoomDatabase() {
                 context.applicationContext,
                 WorshipDatabase::class.java,
                 "worshiphim_music.db"
-            ).addMigrations(MIGRATION_7_8).fallbackToDestructiveMigration().build()
+            ).addMigrations(MIGRATION_7_8).fallbackToDestructiveMigration(dropAllTables = true).build()
     }
 }

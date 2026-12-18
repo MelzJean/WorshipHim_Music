@@ -27,62 +27,59 @@ data class PreviousReleaseItem(
 )
 
 object WhatsNewCatalog {
-    const val LATEST_VERSION_BADGE = "v2.0.0"
-    const val RELEASE_TITLE = "WorshipHim Music v2.0.0"
-    const val RELEASE_META = "Version 2.0.0 • Dec 2026"
-    const val RELEASE_INSTALLED_META = "Installed • Version 2.0.0 (Build 2)"
+    const val LATEST_VERSION_BADGE = "v2.1.0"
+    const val RELEASE_TITLE = "WorshipHim Music v2.1.0"
+    const val RELEASE_META = "Version 2.1.0 • Dec 2026"
+    const val RELEASE_INSTALLED_META = "Installed • Version 2.1.0 (Build 3)"
     const val RELEASE_SUMMARY =
-        "Live Worship Updates & release alerts, 3-dots Track Action Menu, musical key detection & smart queue chaining, fluid Now Playing swipe gestures, and full Artist Profiles."
+        "Seamless in-app APK updates with live progress, guided install permission prompts, a red Settings update badge, and cleaner Kotlin code."
 
     val highlights = listOf(
         ReleaseHighlightItem(
-            id = "updates-alerts",
-            title = "Live Worship Updates & Release Alerts",
-            description = "Real-time Worship Updates feed with new ministry releases, unread bell dot, launch update dialog, and background new-version notifications.",
+            id = "in-app-downloader",
+            title = "In-App APK Downloader",
+            description = "Download new WorshipHim Music releases directly inside the app with a live progress bar—no browser needed.",
             actionLabel = "View Worship Recap",
             destination = WhatsNewDestination.WORSHIP_RECAP
         ),
         ReleaseHighlightItem(
-            id = "track-action-menu",
-            title = "Track Action Menu & Song Inspector",
-            description = "Elevated 3-dots Liquid Glass action sheet for Play Next, Playlists, Downloads, Chords, Synced Lyrics, Share, and Heart/Like toggles.",
+            id = "install-permission",
+            title = "Guided Install Permission",
+            description = "Checks app install permission automatically, guides you to Allow from this source when needed, and opens the installer right away.",
             actionLabel = "Open Team Lineup",
             destination = WhatsNewDestination.TEAM_LINEUP,
             useSecondaryAccent = true
         ),
         ReleaseHighlightItem(
-            id = "key-smart-queue",
-            title = "Musical Key Detection & Smart Queue",
-            description = "Pure-Kotlin musical key & BPM detection in Audio Specs and Track Menu, with harmonic key + tempo sequential queue chaining.",
+            id = "settings-update-dot",
+            title = "Settings Update Badge",
+            description = "Shows a red notification dot on the Settings gear icon across screens whenever an update is waiting, even if you tap Later.",
+            actionLabel = "View Worship Recap",
+            destination = WhatsNewDestination.WORSHIP_RECAP
+        ),
+        ReleaseHighlightItem(
+            id = "whats-new-in-app",
+            title = "What's New In-App Updates",
+            description = "Download, track progress, and install new releases directly from the What's New hero card.",
+            actionLabel = "Open Team Lineup",
+            destination = WhatsNewDestination.TEAM_LINEUP,
+            useSecondaryAccent = true
+        ),
+        ReleaseHighlightItem(
+            id = "deprecation-cleanup",
+            title = "Deprecation & Warning Fixes",
+            description = "Resolved Media3, Room, NewPipe, and Kotlin compiler deprecation and null-safety warnings for cleaner builds.",
             actionLabel = "Try in 15-Band EQ",
             destination = WhatsNewDestination.EQUALIZER
-        ),
-        ReleaseHighlightItem(
-            id = "now-playing-gestures",
-            title = "Fluid Now Playing Swipes & Full-Bleed Views",
-            description = "Horizontal artwork swipe with next/prev peek, 3s auto-hiding top bar, swipe-down Queue sheet, and full-bleed backdrops on Lyrics & Output.",
-            actionLabel = "View Worship Recap",
-            destination = WhatsNewDestination.WORSHIP_RECAP,
-            useSecondaryAccent = true
-        ),
-        ReleaseHighlightItem(
-            id = "artist-profiles",
-            title = "Artist Profiles & All Uploaded Songs",
-            description = "Tap any artist from Now Playing or Search to browse Popular Songs, Albums, and All Uploaded Songs (Latest / A–Z) with artist-only queueing and persisted Follow.",
-            actionLabel = "Open Team Lineup",
-            destination = WhatsNewDestination.TEAM_LINEUP
-        ),
-        ReleaseHighlightItem(
-            id = "search-eq-polish",
-            title = "Adaptive Search Bar & Default-Off EQ",
-            description = "Theme-adaptive taller search bar with end-of-text cursor fix, smoother splash docking, and 15-Band EQ & Loudness Boost off by default.",
-            actionLabel = "Try in 15-Band EQ",
-            destination = WhatsNewDestination.EQUALIZER,
-            useSecondaryAccent = true
         )
     )
 
     val previousReleases = listOf(
+        PreviousReleaseItem(
+            versionBuild = "v2.1.0 • Build 3",
+            dateLabel = "Dec 2026",
+            summary = "In-app APK downloader, guided install permission flow, red Settings update badge, What's New in-app updates, and deprecation fixes."
+        ),
         PreviousReleaseItem(
             versionBuild = "v2.0.0 • Build 2",
             dateLabel = "Dec 2026",

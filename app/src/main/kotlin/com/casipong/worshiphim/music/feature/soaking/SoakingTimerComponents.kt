@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.casipong.worshiphim.music.core.domain.model.SoakingTimerPreset
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.artist.ArrowBackIcon
+import com.casipong.worshiphim.music.core.ui.components.rememberHasAppUpdate
 import com.casipong.worshiphim.music.feature.settings.SettingsGearIcon
 import java.util.Locale
 
@@ -94,7 +95,11 @@ fun SoakingTopBar(
                     .clickable(onClick = onSettingsClick),
                 contentAlignment = Alignment.Center
             ) {
-                SettingsGearIcon(tint = colorScheme.onSurface, size = 18.dp)
+                SettingsGearIcon(
+                    tint = colorScheme.onSurface,
+                    size = 18.dp,
+                    hasUpdate = rememberHasAppUpdate()
+                )
             }
         }
 

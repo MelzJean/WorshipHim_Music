@@ -94,8 +94,8 @@ internal class PlaybackTransitionHelper(
             return
         }
         if (controller.mediaItemCount > controller.currentMediaItemIndex + 1) return
-        val nextTrack = resolveNextAutoTrack(queue, currentTrack?.id, repeatMode, shuffleEnabled, playedIds) ?: return
-        if (nextTrack.id == currentTrack?.id || nextTrack.isLiveRadio) return
+        val nextTrack = resolveNextAutoTrack(queue, currentTrack.id, repeatMode, shuffleEnabled, playedIds) ?: return
+        if (nextTrack.id == currentTrack.id || nextTrack.isLiveRadio) return
 
         scope.launch {
             val resolved = qualityResolver.resolveStream(nextTrack, settings)

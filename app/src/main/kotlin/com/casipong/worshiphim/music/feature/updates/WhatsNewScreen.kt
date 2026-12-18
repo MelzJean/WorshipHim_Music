@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,9 @@ import com.casipong.worshiphim.music.core.domain.model.WhatsNewCatalog
 import com.casipong.worshiphim.music.core.domain.model.WhatsNewDestination
 import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
 import com.casipong.worshiphim.music.core.network.GitHubUpdateChecker
+import com.casipong.worshiphim.music.core.network.InAppUpdateDownloader
+import com.casipong.worshiphim.music.core.network.InAppUpdateState
+import com.casipong.worshiphim.music.core.ui.components.rememberInAppInstallLauncher
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
 
 @Composable
@@ -52,6 +56,15 @@ fun WhatsNewScreen(
     }
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
     var isFullHistoryOpen by rememberSaveable { mutableStateOf(false) }
+    val downloadState by InAppUpdateDownloader.state.collectAsState()
+    val installLauncher = rememberInAppInstallLauncher()
+
+    LaunchedEffect(downloadState, remoteUpdate) {
+        val ready = downloadState as? InAppUpdateState.ReadyToInstall ?: return@LaunchedEffect
+        if (ready.version == remoteUpdate?.latestVersion && InAppUpdateDownloader.canInstallPackages(context)) {
+            InAppUpdateDownloader.launchApkInstaller(context, ready.apkFile)
+        }
+    }
 
     LaunchedEffect(Unit) {
         val result = GitHubUpdateChecker.checkLatestRelease()
@@ -94,10 +107,30 @@ fun WhatsNewScreen(
                         remoteUpdate = remoteUpdate,
                         releaseNotes = releaseNotes,
                         isChecking = isChecking,
+                        downloadState = downloadState,
                         onDownloadClick = {
-                            val targetUrl = remoteUpdate?.apkDownloadUrl ?: remoteUpdate?.releaseUrl ?: return@UpdateReleaseHeroCard
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+                            val update = remoteUpdate ?: return@UpdateReleaseHeroCard
+                            val current = downloadState
+                            when {
+                                current is InAppUpdateState.ReadyToInstall && current.version == update.latestVersion -> {
+                                    installLauncher.installOrRequestPermission(current.apkFile)
+                                }
+                                current is InAppUpdateState.Downloading && current.version == update.latestVersion -> {
+                                    InAppUpdateDownloader.cancelDownload()
+                                }
+                                update.apkDownloadUrl != null -> {
+                                    InAppUpdateDownloader.startDownload(
+                                        context = context,
+                                        version = update.latestVersion,
+                                        downloadUrl = update.apkDownloadUrl,
+                                        expectedBytes = update.apkSizeBytes
+                                    )
+                                }
+                                else -> {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                                    }
+                                }
                             }
                         }
                     )

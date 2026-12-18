@@ -103,7 +103,7 @@ internal fun StreamInfo.extractPlayableAudioUrlsWithMime(): Pair<List<String>, S
     val others = valid.filter { !it.isM4a() && !it.isOpus() }.sortedByBitrateDesc()
     val ordered = opus + m4a + others
     ordered.forEach { stream ->
-        Log.d("WorshipStream", "audioStream itag=${stream.itag} format=${stream.format?.name} url=${stream.content?.take(80)}")
+        Log.d("WorshipStream", "audioStream itag=${stream.itag} format=${stream.format?.name} url=${stream.content.take(80)}")
     }
     val muxedFallback = MultiSourceStreamExtractor.extractMuxedMp4FallbackUrls(this)
     val urls = (ordered.map { it.content.trim() } + muxedFallback).distinct()
@@ -118,7 +118,7 @@ internal fun StreamInfo.extractPlayableAudioUrlsWithMime(): Pair<List<String>, S
 internal fun StreamInfo.extractAudioMimeMap(): Map<String, String> {
     val map = LinkedHashMap<String, String>()
     audioStreams.filter(MultiSourceStreamExtractor::isProgressiveHttpStream).forEach { stream ->
-        val url = stream.content?.trim().orEmpty()
+        val url = stream.content.trim()
         if (url.isNotBlank()) map[url] = MultiSourceStreamExtractor.resolveExoMimeType(stream)
     }
     MultiSourceStreamExtractor.extractMuxedMp4FallbackUrls(this).forEach { url ->

@@ -74,6 +74,7 @@ internal class PcmGainAudioProcessor : BaseAudioProcessor() {
         out.flip()
     }
 
+    @Deprecated("Deprecated in BaseAudioProcessor")
     override fun onFlush() {
         smoothedRms = TARGET_RMS
         LivePcmTempoTracker.onReset()

@@ -107,7 +107,7 @@ object WorshipCompilationSplitter {
                 .filterIsInstance<CommentsInfoItem>()
                 .take(3)
             for (comment in topComments) {
-                val text = comment.commentText?.content.orEmpty()
+                val text = comment.commentText.content.orEmpty()
                 val parsed = parseTimestampText(text, totalMs, baseTrack)
                 if (parsed.size >= 2) return@withContext parsed
             }

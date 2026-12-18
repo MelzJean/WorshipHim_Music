@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.LibraryFilter
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.ThemeModeIcon
+import com.casipong.worshiphim.music.core.ui.components.rememberHasAppUpdate
 import com.casipong.worshiphim.music.feature.settings.SettingsGearIcon
 
 @Composable
@@ -103,7 +104,11 @@ internal fun LibraryHeader(
                         .clickable(onClick = onOpenSettings),
                     contentAlignment = Alignment.Center
                 ) {
-                    SettingsGearIcon(tint = colorScheme.onSurface, size = 18.dp)
+                    SettingsGearIcon(
+                        tint = colorScheme.onSurface,
+                        size = 18.dp,
+                        hasUpdate = rememberHasAppUpdate()
+                    )
                 }
 
                 Box(

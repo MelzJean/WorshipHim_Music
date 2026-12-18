@@ -93,18 +93,19 @@ object MultiSourceStreamExtractor {
         return urls to mimeType
     }
 
+    @Suppress("DEPRECATION")
     fun extractMuxedMp4FallbackUrls(info: StreamInfo): List<String> = info.videoStreams
         .filter { s ->
-            !s.isVideoOnly && s.isUrl && s.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+            !s.isVideoOnly() && s.isUrl && s.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
                 !s.content.isNullOrBlank() && isHttpUrl(s.content.trim().lowercase()) &&
                 (s.format == MediaFormat.MPEG_4 || s.format?.mimeType.orEmpty().contains("mp4", ignoreCase = true))
         }
-        .sortedWith(compareBy<VideoStream> { when (it.resolution?.lowercase()) { "144p" -> 0; "240p" -> 1; "360p" -> 2; else -> 3 } }.thenBy { it.bitrate })
+        .sortedWith(compareBy<VideoStream> { when (it.getResolution().lowercase()) { "144p" -> 0; "240p" -> 1; "360p" -> 2; else -> 3 } }.thenBy { it.bitrate })
         .map { it.content.trim() }.distinct()
 
     fun isProgressiveHttpStream(stream: AudioStream): Boolean {
         if (!stream.isUrl) return false
-        val url = stream.content?.trim().orEmpty()
+        val url = stream.content.trim()
         if (url.isBlank()) return false
         val lower = url.lowercase()
         if (!isHttpUrl(lower) || isManifestUrl(lower)) return false

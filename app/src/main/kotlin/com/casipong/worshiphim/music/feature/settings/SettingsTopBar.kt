@@ -48,12 +48,21 @@ import com.casipong.worshiphim.music.feature.updates.UpdateHistoryScreen
 import com.casipong.worshiphim.music.feature.updates.WhatsNewScreen
 
 @Composable
-fun SettingsGearIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+fun SettingsGearIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+    hasUpdate: Boolean = false,
+    badgeColor: Color = Color(0xFFFF3B30)
+) {
     Canvas(modifier = modifier.size(size)) {
         val u = this.size.width / 24f
         val stroke = 1.9.dp.toPx()
         drawCircle(color = tint, radius = 3.2f * u, center = Offset(12f * u, 12f * u), style = Stroke(stroke))
         drawCircle(color = tint, radius = 7.2f * u, center = Offset(12f * u, 12f * u), style = Stroke(stroke))
+        if (hasUpdate) {
+            drawCircle(badgeColor, radius = 2.6f * u, center = Offset(19f * u, 5f * u))
+        }
     }
 }
 

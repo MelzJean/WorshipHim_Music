@@ -31,6 +31,7 @@ import com.casipong.worshiphim.music.core.ui.WorshipHaptics
 import com.casipong.worshiphim.music.core.domain.model.BottomNavTab
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
+import com.casipong.worshiphim.music.core.ui.components.rememberHasAppUpdate
 import com.casipong.worshiphim.music.core.ui.theme.ScreenTransitions
 import com.casipong.worshiphim.music.core.ui.theme.WorshipHimTheme
 import com.casipong.worshiphim.music.feature.explore.ExploreScreen
@@ -72,6 +73,7 @@ fun HomeScreen(
     val appContainer = remember(context) { (context.applicationContext as? WorshipHimApplication)?.container }
     val hasUnreadUpdates by (appContainer?.worshipUpdatesStore?.hasUnreadUpdates?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) })
+    val hasAppUpdate = rememberHasAppUpdate()
     var startupRecap by remember { mutableStateOf<StartupRecapResult?>(null) }
     LaunchedEffect(appContainer) {
         if (appContainer != null) startupRecap = WeeklyRecapLoader.loadStartupRecap(context, appContainer)
@@ -105,6 +107,7 @@ fun HomeScreen(
                                 onUpdatesClick = { pushRoute(HomeRoute.Updates) },
                                 onSettingsClick = { pushRoute(HomeRoute.Settings) },
                                 hasUnreadUpdates = hasUnreadUpdates,
+                                hasAppUpdate = hasAppUpdate,
                                 hideEmblemForSplash = hideEmblemForSplash,
                                 onEmblemPositioned = onEmblemPositioned
                             )

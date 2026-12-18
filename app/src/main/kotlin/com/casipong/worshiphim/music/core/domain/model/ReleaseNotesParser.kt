@@ -118,7 +118,9 @@ object ReleaseNotesParser {
     internal fun iconForText(text: String): ReleaseHighlightIcon {
         val lower = text.lowercase()
         return when {
-            lower.containsAny("update", "release", "alert", "notification", "bell") ->
+            lower.containsAny("download", "offline", "folder", "storage", "local", "cache", "apk", "install") ->
+                ReleaseHighlightIcon.DOWNLOAD
+            lower.containsAny("update", "release", "alert", "notification", "bell", "badge") ->
                 ReleaseHighlightIcon.NEW_RELEASES
             lower.containsAny("lyric", "lyrics", "chords", "chord") -> ReleaseHighlightIcon.LYRICS
             lower.containsAny("radio", "station", "broadcast", "live christian") -> ReleaseHighlightIcon.RADIO
@@ -127,11 +129,9 @@ object ReleaseNotesParser {
             lower.containsAny("recap", "insight", "stats", "minutes", "analytics") -> ReleaseHighlightIcon.INSIGHTS
             lower.containsAny("team", "lineup", "line-up", "group", "ministry", "artist", "follow", "share", "sync") ->
                 ReleaseHighlightIcon.GROUPS
-            lower.containsAny("download", "offline", "folder", "storage", "local", "cache") ->
-                ReleaseHighlightIcon.DOWNLOAD
             lower.containsAny("album", "now playing", "wallpaper", "lockscreen", "artwork", "cover", "swipe", "full-bleed") ->
                 ReleaseHighlightIcon.ALBUM
-            lower.containsAny("fix", "bug", "crash", "performance", "faster", "speed", "smooth", "reliable", "playback", "pre-fetch", "queue", "search", "splash") ->
+            lower.containsAny("fix", "bug", "crash", "performance", "faster", "speed", "smooth", "reliable", "playback", "pre-fetch", "queue", "search", "splash", "deprecation", "warning") ->
                 ReleaseHighlightIcon.PERFORMANCE
             lower.containsAny("coffee", "gcash", "about", "support") ->
                 ReleaseHighlightIcon.NEW_RELEASES

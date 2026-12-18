@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +32,9 @@ import com.casipong.worshiphim.music.core.domain.model.DynamicReleaseNotes
 import com.casipong.worshiphim.music.core.domain.model.ReleaseHighlightIcon
 import com.casipong.worshiphim.music.core.domain.model.WhatsNewCatalog
 import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
+import com.casipong.worshiphim.music.core.network.InAppUpdateDownloader
+import com.casipong.worshiphim.music.core.network.InAppUpdateState
+import com.casipong.worshiphim.music.core.ui.components.formatApkMb
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.library.ChevronRightIcon
 
@@ -40,7 +44,8 @@ fun UpdateReleaseHeroCard(
     releaseNotes: DynamicReleaseNotes,
     isChecking: Boolean,
     onDownloadClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    downloadState: InAppUpdateState = InAppUpdateState.Idle
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
@@ -125,10 +130,42 @@ fun UpdateReleaseHeroCard(
         )
 
         val versionTag = "v$installedVersion"
+        val activeDl = (downloadState as? InAppUpdateState.Downloading)?.takeIf { it.version == remoteUpdate?.latestVersion }
+        val activeReady = (downloadState as? InAppUpdateState.ReadyToInstall)?.takeIf { it.version == remoteUpdate?.latestVersion }
+        val activeError = (downloadState as? InAppUpdateState.Error)?.takeIf { it.version == remoteUpdate?.latestVersion }
+
+        if (activeDl != null) {
+            val total = activeDl.totalBytes?.takeIf { it > 0L }
+            val progress = total?.let { (activeDl.bytesDownloaded.toFloat() / it).coerceIn(0f, 1f) }
+            val barMod = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+            if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = barMod)
+            else LinearProgressIndicator(modifier = barMod)
+        } else if (activeError != null) {
+            Text(
+                text = activeError.message,
+                style = MaterialTheme.typography.labelSmall,
+                color = colorScheme.error
+            )
+        }
+
         val btnBg = if (isUpToDate) colorScheme.primaryContainer.copy(alpha = 0.30f) else colorScheme.primary
         val btnTextColor = if (isUpToDate) colorScheme.primary else colorScheme.onPrimary
         val btnLabel = when {
             isChecking -> "Checking GitHub Releases..."
+            activeDl != null -> {
+                val total = activeDl.totalBytes?.takeIf { it > 0L }
+                if (total != null) {
+                    val pct = ((activeDl.bytesDownloaded.toFloat() / total) * 100).toInt().coerceIn(0, 100)
+                    "Downloading $pct% (${formatApkMb(activeDl.bytesDownloaded)} / ${formatApkMb(total)})"
+                } else {
+                    "Downloading ${formatApkMb(activeDl.bytesDownloaded)}..."
+                }
+            }
+            activeReady != null -> {
+                if (InAppUpdateDownloader.canInstallPackages(context)) "Install Update v${activeReady.version}"
+                else "Allow & Install v${activeReady.version}"
+            }
+            activeError != null -> "Retry Download v${activeError.version}"
             remoteUpdate != null -> "Download Update v${remoteUpdate.latestVersion}"
             else -> "Up to Date • $versionTag"
         }

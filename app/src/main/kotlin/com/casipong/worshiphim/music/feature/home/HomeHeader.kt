@@ -47,6 +47,7 @@ fun HomeHeader(
     onUpdatesClick: () -> Unit,
     onSettingsClick: () -> Unit,
     hasUnreadUpdates: Boolean = false,
+    hasAppUpdate: Boolean = false,
     hideEmblemForSplash: Boolean = false,
     onEmblemPositioned: (Offset, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
@@ -147,7 +148,8 @@ fun HomeHeader(
                 ) {
                     SettingsGearIcon(
                         tint = colorScheme.onSurface,
-                        size = 18.dp
+                        size = 18.dp,
+                        hasUpdate = hasAppUpdate
                     )
                 }
             }
