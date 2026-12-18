@@ -111,7 +111,7 @@ private fun FloatingCapsuleBottomNav(
             .background(colorScheme.surfaceContainerHigh)
             .seasonalNavEffect(season = season, glass = glass, colorScheme = colorScheme, isEdgeToEdge = true)
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -130,7 +130,7 @@ private fun FloatingCapsuleBottomNav(
                     .clip(CircleShape)
                     .background(pillBg)
                     .clickable { onTabSelected(tab) }
-                    .padding(vertical = 17.dp),
+                    .padding(vertical = 22.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
