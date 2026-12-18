@@ -50,7 +50,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease assembleDebug
+        run: |
+          sed -i '/^android\.aapt2FromMavenOverride=/d' gradle.properties
+          ./gradlew assembleRelease assembleDebug
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
