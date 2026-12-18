@@ -63,7 +63,7 @@ fun QueueScreen(
         ?: remember { mutableStateOf(false) }
 
     val queueItems = remember(liveQueue, currentTrack.id) {
-        liveQueue.filter { it.id != currentTrack.id }.map { track ->
+        liveQueue.filter { it.id != currentTrack.id }.distinctBy { it.id }.map { track ->
             QueueEntry(
                 track = track,
                 durationLabel = if (track.isLiveRadio) "LIVE" else formatQueueDuration(track.durationMs)

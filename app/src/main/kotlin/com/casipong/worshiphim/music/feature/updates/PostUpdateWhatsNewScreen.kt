@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -143,7 +143,7 @@ fun PostUpdateWhatsNewScreen(
                     }
                 }
 
-                items(releaseNotes.highlights, key = { "${it.title}_${it.icon.name}" }) { item ->
+                itemsIndexed(releaseNotes.highlights, key = { idx, item -> "${idx}_${item.title}_${item.icon.name}" }) { _, item ->
                     PostUpdateHighlightCard(item = item)
                 }
             }

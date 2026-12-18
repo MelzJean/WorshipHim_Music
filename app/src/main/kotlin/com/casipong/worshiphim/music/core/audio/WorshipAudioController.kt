@@ -65,18 +65,11 @@ class WorshipAudioController(
     private fun isOfflinePlayable(t: WorshipTrack): Boolean = t.isLocal || isLocalPlayableUri(t.streamUrl) || t.id in offlineIds
     private fun connect() {
         if (mediaController != null) return
-        val existing = controllerFuture
-        if (existing != null && !existing.isDone && !existing.isCancelled) return
-        val token = SessionToken(context, ComponentName(context, WorshipPlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val existing = controllerFuture; if (existing != null && !existing.isDone && !existing.isCancelled) return
+        val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, WorshipPlaybackService::class.java))).buildAsync()
         controllerFuture = future
         future.addListener({
-            val controller = runCatching { future.get() }.getOrNull()
-            if (controller == null) {
-                controllerFuture = null; pendingLoad = null
-                _playbackError.value = "Unable to start audio player. Please try again."
-                return@addListener
-            }
+            val controller = runCatching { future.get() }.getOrNull() ?: run { controllerFuture = null; pendingLoad = null; _playbackError.value = "Unable to start audio player. Please try again."; return@addListener }
             mediaController = controller
             controller.volume = 1.0f
             controller.addListener(object : Player.Listener {
@@ -169,9 +162,14 @@ class WorshipAudioController(
         preResolveJob?.cancel()
         val controller = mediaController ?: run { pendingLoad = { loadQueue(resolvedQueue, selected, autoPlay, initialSeekMs, onPlaybackStarted) }; connect(); return }
         _playbackError.value = null; loadTrackJob?.cancel(); resetCrossfade(clearPendingFadeIn = !transitions.hasPendingFadeIn)
-        val cachedUrls = if (previousStreamUrl == selected.streamUrl && activeCandidateUrls.isNotEmpty()) activeCandidateUrls else streamDataSource.getCachedAudioUrls(resolved.url)
-        val validCached = cachedUrls?.takeIf { it.isNotEmpty() && (!isLocalPlayableUri(it.first()) || isLocalUriReadable(context, normalizePlayableUri(it.first()))) }
-        if (!validCached.isNullOrEmpty()) { startMedia(controller, selected, validCached, autoPlay, initialSeekMs, onPlaybackStarted); return }
+        val localUri = resolved.url.takeIf(::isLocalPlayableUri) ?: if (selected.id in offlineIds) offlineTracks.firstOrNull { it.id == selected.id }?.streamUrl?.takeIf(::isLocalPlayableUri) else null
+        val directUrls = when {
+            localUri != null && isLocalUriReadable(context, normalizePlayableUri(localUri)) -> listOf(localUri)
+            previousStreamUrl == selected.streamUrl && activeCandidateUrls.isNotEmpty() -> activeCandidateUrls
+            resolved.url.isNotBlank() && !isLocalPlayableUri(resolved.url) && !WorshipStreamDataSource.isStreamPageUrl(resolved.url) -> listOf(resolved.url)
+            else -> streamDataSource.getCachedAudioUrls(resolved.url)
+        }
+        if (!directUrls.isNullOrEmpty()) { startMedia(controller, selected, directUrls, autoPlay, initialSeekMs, onPlaybackStarted); return }
         loadTrackJob = scope.launch {
             val offline = qualityResolver.isOffline()
             val urls = withContext(Dispatchers.IO) { resolvePlayableUrisAction(context, selected, resolved.url, savedTrackDao, streamDataSource, isOffline = offline) }
@@ -246,5 +244,6 @@ class WorshipAudioController(
         transitions.maybeStartCrossfade(c, pos, dur, latestSettings, _currentTrack.value, _queue.value, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet()) { autoAdvanceOnEnd() }
     }
     private fun syncGapless() = transitions.syncGaplessIfReady(mediaController, _currentTrack.value, _queue.value, _repeatMode.value, _shuffleEnabled.value, playedIds.toSet(), latestSettings)
+    fun prefetchTracks(tracks: List<WorshipTrack>) { if (!qualityResolver.isOffline()) streamDataSource.prefetchTracks(tracks) }
     private fun startProgressTicker() { progressJob?.cancel(); progressJob = scope.launch { while (true) { publishProgress(); delay(250L) } } }
 }

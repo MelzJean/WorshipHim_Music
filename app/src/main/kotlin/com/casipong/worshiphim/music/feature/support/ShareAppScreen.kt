@@ -58,7 +58,11 @@ fun ShareAppScreen(
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
     val versionTag = remember { "v${BuildConfig.VERSION_NAME.substringBefore("-")}" }
-    val releaseUrl = GitHubUpdateChecker.LATEST_RELEASE_PAGE_URL
+    var releaseUrl by remember { mutableStateOf(GitHubUpdateChecker.LATEST_APK_DOWNLOAD_URL) }
+
+    LaunchedEffect(Unit) {
+        releaseUrl = GitHubUpdateChecker.fetchLatestApkDownloadUrl()
+    }
 
     var linkCopied by remember { mutableStateOf(false) }
     var msgCopied by remember { mutableStateOf(false) }
@@ -159,7 +163,7 @@ fun ShareAppScreen(
                         ) {
                             QrCodeMatrixImage(payload = releaseUrl, modifier = Modifier.size(160.dp))
                         }
-                        Text("Scan QR code to download latest release ($versionTag)", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        Text("Scan QR code to download APK ($versionTag)", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     }
 
                     // Copyable Release Link
@@ -177,15 +181,15 @@ fun ShareAppScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Direct Release Link", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
+                            Text("Direct APK Download Link", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
                             Row(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(colorScheme.primary)
                                     .clickable {
-                                        copyToClipboard(context, "WorshipHim Release Link", releaseUrl)
+                                        copyToClipboard(context, "WorshipHim APK Link", releaseUrl)
                                         linkCopied = true
-                                        toastMessage = "Release link copied to clipboard"
+                                        toastMessage = "APK download link copied to clipboard"
                                     }
                                     .padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,

@@ -178,7 +178,7 @@ class WorshipStreamDataSource {
         tracks.asSequence()
             .filter { !it.isLocal && !it.isLiveRadio && isStreamPageUrl(it.streamUrl) }
             .distinctBy { StreamUrlCache.normalizeKey(it.streamUrl) ?: it.id }
-            .filter { streamUrlCache.get(it.streamUrl) == null }
+            .filter { t -> streamUrlCache.get(t.streamUrl) == null && StreamUrlCache.normalizeKey(t.streamUrl)?.let(inFlightResolves::containsKey) != true }
             .forEach { track ->
                 resolveScope.launch {
                     prefetchSemaphore.withPermit {

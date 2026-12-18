@@ -106,7 +106,10 @@ class ExploreViewModel(
                             val g = async { streamDataSource.searchWorshipTracks("New worship songs 2026", HomeGenre.CONTEMPORARY, limit = 6) }
                             (t.await() + g.await()).distinctBy { it.id }.take(12)
                         }.orEmpty()
-                        if (releases.isNotEmpty()) _uiState.update { it.copy(newReleases = releases) }
+                        if (releases.isNotEmpty()) {
+                            _uiState.update { it.copy(newReleases = releases) }
+                            audioController.prefetchTracks(releases.take(4))
+                        }
                     }
                     val trendingJob = launch {
                         val trending = withTimeoutOrNull(6_000L) {
@@ -114,7 +117,10 @@ class ExploreViewModel(
                             val g = async { streamDataSource.searchWorshipTracks("Trending worship songs", HomeGenre.ANTHEMS, limit = 6) }
                             (ph.await() + g.await()).distinctBy { it.id }.take(10)
                         }.orEmpty()
-                        if (trending.isNotEmpty()) _uiState.update { it.copy(trendingTop10 = trending) }
+                        if (trending.isNotEmpty()) {
+                            _uiState.update { it.copy(trendingTop10 = trending) }
+                            audioController.prefetchTracks(trending.take(4))
+                        }
                     }
                     val playlistsJob = launch {
                         val playlists = withTimeoutOrNull(6_000L) {

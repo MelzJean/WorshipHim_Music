@@ -139,6 +139,7 @@ fun HomeScreen(
                                 onOpenTeamLineUp = { pushRoute(HomeRoute.TeamLineUp) },
                                 onOpenRecentlyPlayed = { pushRoute(HomeRoute.RecentlyPlayed) },
                                 onOpenLiked = { pushRoute(HomeRoute.Playlist(PlaylistCatalogData.forLikedTracks(it))) },
+                                onOpenNowPlaying = { pushRoute(HomeRoute.NowPlaying) },
                                 onToggleTheme = onToggleTheme,
                                 hasMiniPlayer = playback.displayTrack != null
                             )

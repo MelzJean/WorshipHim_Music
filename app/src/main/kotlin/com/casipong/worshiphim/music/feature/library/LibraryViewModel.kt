@@ -85,6 +85,15 @@ class LibraryViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), LibraryUiState())
 
+    init {
+        viewModelScope.launch {
+            uiState
+                .map { state -> (state.likedTracks.take(6) + state.recentlyPlayed.take(4)).distinctBy { it.id } }
+                .distinctUntilChanged()
+                .collectLatest { tracks -> if (tracks.isNotEmpty()) audioController.prefetchTracks(tracks) }
+        }
+    }
+
     fun playTrack(track: WorshipTrack, queue: List<WorshipTrack>) { audioController.playTrack(track, queue.ifEmpty { listOf(track) }) }
     fun deleteDownload(trackId: String) { viewModelScope.launch { downloadManager.deleteDownload(trackId) } }
     fun toggleFavorite(track: WorshipTrack) { viewModelScope.launch { musicRepository.toggleFavorite(track) } }

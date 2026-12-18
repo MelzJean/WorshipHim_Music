@@ -109,8 +109,9 @@ internal suspend fun resolvePlayableUrisAction(
     }
     if (fallbackCandidate.isBlank()) return resolveAlternateStreamUrlsAction(track, streamDataSource)
     val direct = if (WorshipStreamDataSource.isStreamPageUrl(fallbackCandidate)) {
+        val hadCache = !forceRefresh && streamDataSource.getCachedAudioUrls(fallbackCandidate) != null
         streamDataSource.resolvePlayableAudioUrls(fallbackCandidate, forceRefresh = forceRefresh).ifEmpty {
-            if (!forceRefresh) streamDataSource.resolvePlayableAudioUrls(fallbackCandidate, forceRefresh = true) else emptyList()
+            if (hadCache) streamDataSource.resolvePlayableAudioUrls(fallbackCandidate, forceRefresh = true) else emptyList()
         }
     } else listOf(fallbackCandidate)
     return direct.ifEmpty { resolveAlternateStreamUrlsAction(track, streamDataSource) }

@@ -2,6 +2,8 @@ package com.casipong.worshiphim.music.core.network
 
 import android.util.Log
 import androidx.media3.common.MimeTypes
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
 import okhttp3.Request
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
@@ -91,26 +93,14 @@ object MultiSourceStreamExtractor {
         return urls to mimeType
     }
 
-    fun extractMuxedMp4FallbackUrls(info: StreamInfo): List<String> {
-        val muxed = info.videoStreams
-            .filter { stream ->
-                !stream.isVideoOnly && stream.isUrl &&
-                    stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
-                    !stream.content.isNullOrBlank() &&
-                    isHttpUrl(stream.content.trim().lowercase()) &&
-                    (stream.format == MediaFormat.MPEG_4 ||
-                        stream.format?.mimeType.orEmpty().contains("mp4", ignoreCase = true))
-            }
-            .sortedWith(
-                compareBy<VideoStream> {
-                    when (it.resolution?.lowercase()) { "144p" -> 0; "240p" -> 1; "360p" -> 2; else -> 3 }
-                }.thenBy { it.bitrate }
-            )
-        muxed.forEach { s ->
-            Log.d("WorshipStream", "fallbackVideoStream itag=${s.itag} format=${s.format?.name} res=${s.resolution} url=${s.content?.take(80)}")
+    fun extractMuxedMp4FallbackUrls(info: StreamInfo): List<String> = info.videoStreams
+        .filter { s ->
+            !s.isVideoOnly && s.isUrl && s.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+                !s.content.isNullOrBlank() && isHttpUrl(s.content.trim().lowercase()) &&
+                (s.format == MediaFormat.MPEG_4 || s.format?.mimeType.orEmpty().contains("mp4", ignoreCase = true))
         }
-        return muxed.map { it.content.trim() }.distinct()
-    }
+        .sortedWith(compareBy<VideoStream> { when (it.resolution?.lowercase()) { "144p" -> 0; "240p" -> 1; "360p" -> 2; else -> 3 } }.thenBy { it.bitrate })
+        .map { it.content.trim() }.distinct()
 
     fun isProgressiveHttpStream(stream: AudioStream): Boolean {
         if (!stream.isUrl) return false
@@ -159,17 +149,24 @@ object MultiSourceStreamExtractor {
             "/api/manifest/" in lowerUrl
     }
 
+    private val probeExecutor = Executors.newFixedThreadPool(4)
+
     private fun filterPlayableContainerUrls(urls: List<String>): List<String> {
         if (urls.isEmpty()) return urls
         val client = NewPipeDownloader.playbackOkHttpClient()
-        val verified = mutableListOf<String>()
-        val uncertain = mutableListOf<String>()
-        val invalid = hashSetOf<String>()
-        for (url in urls.take(6)) {
-            when (probeAudioContainer(client, url)) {
-                ProbeResult.VALID -> { verified += url; break }
-                ProbeResult.UNCERTAIN -> uncertain += url
-                ProbeResult.INVALID -> invalid += url
+        val verified = mutableListOf<String>(); val uncertain = mutableListOf<String>(); val invalid = hashSetOf<String>()
+        val candidates = urls.take(5)
+        when (probeAudioContainer(client, candidates.first())) {
+            ProbeResult.VALID -> verified += candidates.first()
+            ProbeResult.UNCERTAIN -> uncertain += candidates.first()
+            ProbeResult.INVALID -> invalid += candidates.first()
+        }
+        if (verified.isEmpty() && candidates.size > 1) {
+            val restCandidates = candidates.drop(1)
+            val futures = restCandidates.map { u -> CompletableFuture.supplyAsync({ u to probeAudioContainer(client, u) }, probeExecutor) }
+            futures.forEach { f ->
+                val (u, res) = f.join()
+                when (res) { ProbeResult.VALID -> verified += u; ProbeResult.UNCERTAIN -> uncertain += u; ProbeResult.INVALID -> invalid += u }
             }
         }
         val rest = urls.filter { it !in verified && it !in uncertain && it !in invalid }

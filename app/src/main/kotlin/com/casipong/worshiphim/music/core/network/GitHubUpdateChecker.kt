@@ -56,6 +56,8 @@ object GitHubUpdateChecker {
         "https://github.com/MelzJean/WorshipHim_Music/releases"
     const val LATEST_RELEASE_PAGE_URL =
         "https://github.com/MelzJean/WorshipHim_Music/releases/latest"
+    const val LATEST_APK_DOWNLOAD_URL =
+        "https://github.com/MelzJean/WorshipHim_Music/releases/latest/download/app-release.apk"
 
     suspend fun checkLatestRelease(
         currentVersion: String = BuildConfig.VERSION_NAME
@@ -134,6 +136,23 @@ object GitHubUpdateChecker {
             if (!resp.status.isSuccess()) emptyList()
             else resp.body<List<GitHubReleaseDto>>().filter { !it.draft && it.tagName.isNotBlank() }
         }.getOrDefault(emptyList())
+    }
+
+    suspend fun fetchLatestApkDownloadUrl(): String = withContext(Dispatchers.IO) {
+        runCatching {
+            val resp = WorshipHttpClient.instance.get(LATEST_RELEASE_URL) {
+                header("Accept", "application/vnd.github+json")
+            }
+            if (!resp.status.isSuccess()) return@runCatching LATEST_APK_DOWNLOAD_URL
+            val release: GitHubReleaseDto = resp.body()
+            val apkAsset = pickBestApkAsset(release.assets)
+            when {
+                apkAsset == null -> LATEST_APK_DOWNLOAD_URL
+                apkAsset.name.equals("app-release.apk", ignoreCase = true) -> LATEST_APK_DOWNLOAD_URL
+                apkAsset.browserDownloadUrl.isNotBlank() -> apkAsset.browserDownloadUrl
+                else -> LATEST_APK_DOWNLOAD_URL
+            }
+        }.getOrDefault(LATEST_APK_DOWNLOAD_URL)
     }
 
     internal fun normalizeVersion(raw: String): String =

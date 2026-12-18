@@ -196,7 +196,10 @@ class WorshipCatalogRepository(
     }
 
     fun prefetchFeaturedTracks(feed: HomeFeedContent) =
-        streamDataSource.prefetchTracks(listOfNotNull(feed.spotlight) + feed.quickPicks)
+        streamDataSource.prefetchTracks(
+            (listOfNotNull(feed.spotlight) + feed.quickPicks + feed.trending.take(4) + feed.devotionalHymns.take(4))
+                .distinctBy { it.id }
+        )
 
     fun getHomeFeed(selectedGenre: HomeGenre): HomeFeedContent {
         val cached = _cachedFeeds.value[selectedGenre]

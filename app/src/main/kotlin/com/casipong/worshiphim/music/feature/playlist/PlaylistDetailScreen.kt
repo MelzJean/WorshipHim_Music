@@ -118,11 +118,13 @@ fun PlaylistDetailScreen(
                             val first = playlistTracks.randomOrNull() ?: return@PlaylistHeroHeader
                             val ac = appContainer?.audioController
                             if (ac != null) ac.startWorshipMix(first, playlistTracks) else onSelectTrack(first)
+                            onOpenQueue()
                         },
                         onPlayClick = {
                             val first = playlistTracks.firstOrNull() ?: return@PlaylistHeroHeader
                             val ac = appContainer?.audioController
                             if (ac != null) ac.playTrack(first, playlistTracks) else onSelectTrack(first)
+                            onOpenQueue()
                         }
                     )
                 }
@@ -156,6 +158,7 @@ fun PlaylistDetailScreen(
                             onClick = {
                                 val ac = appContainer?.audioController
                                 if (ac != null) ac.playTrack(item.track, playlistTracks) else onSelectTrack(item.track)
+                                onOpenQueue()
                             }
                         )
                     }
