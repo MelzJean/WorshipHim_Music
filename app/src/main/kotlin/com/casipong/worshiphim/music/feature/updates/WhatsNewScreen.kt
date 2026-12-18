@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,10 +122,10 @@ fun WhatsNewScreen(
                     }
                 }
 
-                items(
+                itemsIndexed(
                     items = releaseNotes.highlights,
-                    key = { "${it.title}_${it.icon.name}" }
-                ) { highlight ->
+                    key = { idx, highlight -> "${idx}_${highlight.title}_${highlight.icon.name}" }
+                ) { _, highlight ->
                     val navTarget = remember(highlight.title, highlight.description) {
                         ReleaseNotesParser.destinationForText("${highlight.title} ${highlight.description}")
                     }

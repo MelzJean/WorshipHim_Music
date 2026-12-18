@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -148,10 +148,10 @@ fun PlaylistDetailScreen(
                         )
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = detail.tracks,
-                        key = { it.track.id }
-                    ) { item ->
+                        key = { idx, item -> "${idx}_${item.track.id}" }
+                    ) { _, item ->
                         PlaylistTrackRow(
                             item = item.copy(isDownloaded = item.isDownloaded || item.track.id in downloadedIds),
                             isActive = item.track.id == activeTrackId,

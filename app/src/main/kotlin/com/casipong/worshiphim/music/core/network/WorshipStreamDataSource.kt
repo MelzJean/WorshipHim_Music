@@ -1,6 +1,5 @@
 package com.casipong.worshiphim.music.core.network
 
-import android.os.Process
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import kotlinx.coroutines.CoroutineScope
@@ -182,12 +181,7 @@ class WorshipStreamDataSource {
             .forEach { track ->
                 resolveScope.launch {
                     prefetchSemaphore.withPermit {
-                        val prevPriority = Process.getThreadPriority(Process.myTid())
-                        runCatching {
-                            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
-                            resolveAudioStream(track.streamUrl)
-                        }
-                        runCatching { Process.setThreadPriority(prevPriority) }
+                        runCatching { resolveAudioStream(track.streamUrl) }
                     }
                 }
             }
