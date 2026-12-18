@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -23,17 +24,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.QueueEntry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.ui.WorshipHaptics
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.lyrics.LyricsFloatingPill
 
@@ -66,6 +71,12 @@ fun QueueScreen(
         }
     }
 
+    var localOrder by remember(queueItems) { mutableStateOf(queueItems) }
+    var draggedId by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val listState = rememberLazyListState()
+    val onInspectTrack = LocalInspectTrack.current
+
     BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
     Box(
@@ -83,6 +94,7 @@ fun QueueScreen(
             )
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -113,7 +125,7 @@ fun QueueScreen(
                     )
                 }
 
-                if (queueItems.isEmpty()) {
+                if (localOrder.isEmpty()) {
                     item(key = "queue-empty") {
                         Text(
                             text = "No upcoming songs in queue.",
@@ -123,14 +135,38 @@ fun QueueScreen(
                         )
                     }
                 } else {
-                    items(
-                        items = queueItems,
-                        key = { it.track.id }
-                    ) { entry ->
+                    items(items = localOrder, key = { it.track.id }) { entry ->
+                        val isDragging = draggedId == entry.track.id
+                        val dragModifier = Modifier.queueDragHandle(
+                            trackId = entry.track.id,
+                            listState = listState,
+                            getOrder = { localOrder },
+                            setOrder = {
+                                localOrder = it
+                                WorshipHaptics.tick(context)
+                            },
+                            getOffset = { dragOffsetY },
+                            setOffset = { dragOffsetY = it },
+                            onDragStart = {
+                                draggedId = entry.track.id; dragOffsetY = 0f
+                                WorshipHaptics.longPress(context)
+                            },
+                            onDragFinish = { commit ->
+                                draggedId = null; dragOffsetY = 0f
+                                if (commit) appContainer?.audioController?.reorderUpcomingQueue(localOrder.map { it.track })
+                            }
+                        )
                         QueueTrackRow(
                             entry = entry,
                             onClick = { onSelectTrack(entry.track) },
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            onLongClick = { onInspectTrack(entry.track) },
+                            isDragging = isDragging,
+                            dragHandleModifier = dragModifier,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .zIndex(if (isDragging) 1f else 0f)
+                                .then(if (!isDragging) Modifier.animateItem() else Modifier)
+                                .graphicsLayer { translationY = if (isDragging) dragOffsetY else 0f }
                         )
                     }
                 }
@@ -184,55 +220,21 @@ private fun QueueTopHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(btnBg)
-                    .border(1.dp, border, CircleShape)
-                    .clickable(onClick = onDismiss),
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(btnBg).border(1.dp, border, CircleShape).clickable(onClick = onDismiss),
                 contentAlignment = Alignment.Center
-            ) {
-                ChevronDownIcon(tint = colorScheme.onSurface, size = 18.dp)
-            }
+            ) { ChevronDownIcon(tint = colorScheme.onSurface, size = 18.dp) }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Up Next Queue",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colorScheme.onSurface
-                )
-                Text(
-                    text = "Contemporary Praise Radio",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colorScheme.secondary
-                )
+                Text(text = "Up Next Queue", style = MaterialTheme.typography.titleLarge, color = colorScheme.onSurface)
+                Text(text = "Contemporary Praise Radio", style = MaterialTheme.typography.labelSmall, color = colorScheme.secondary)
             }
 
             Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(btnBg)
-                    .border(1.dp, border, CircleShape)
-                    .clickable(onClick = onShuffleClick),
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(btnBg).border(1.dp, border, CircleShape).clickable(onClick = onShuffleClick),
                 contentAlignment = Alignment.Center
-            ) {
-                ShuffleIcon(
-                    tint = if (isShuffled) colorScheme.secondary else colorScheme.primary,
-                    size = 18.dp
-                )
-            }
+            ) { ShuffleIcon(tint = if (isShuffled) colorScheme.secondary else colorScheme.primary, size = 18.dp) }
         }
 
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.30f else 0.50f)
-        )
+        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.30f else 0.50f))
     }
-}
-
-private fun formatQueueDuration(ms: Long): String {
-    if (ms <= 0L) return "--:--"
-    val totalSec = ms / 1000L
-    return "%d:%02d".format(totalSec / 60L, totalSec % 60L)
 }

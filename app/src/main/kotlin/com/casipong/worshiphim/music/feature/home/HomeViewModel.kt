@@ -9,7 +9,6 @@ import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,11 +66,19 @@ class HomeViewModel(
 
         viewModelScope.launch {
             val cached = catalogRepository.loadCachedFeed(HomeGenre.FOR_YOU)
+                ?.takeIf { it.spotlight != null && it.hasAnyContent() }
             if (cached != null && _uiState.value.selectedGenre == HomeGenre.FOR_YOU &&
                 !catalogRepository.hasLiveTracksFor(HomeGenre.FOR_YOU)
             ) {
                 catalogRepository.prefetchFeaturedTracks(cached)
                 _uiState.update { it.copy(feed = cached, isInitialLoaded = true, isLoading = false) }
+            }
+            when {
+                cached != null && catalogRepository.hasFreshCache(HomeGenre.FOR_YOU) -> Unit
+                cached != null && cached.quickPicks.size >= 6 ->
+                    catalogRepository.refreshCacheSilently(HomeGenre.FOR_YOU)
+                !catalogRepository.isRefreshing.value ->
+                    refresh(force = false, manual = false)
             }
         }
 
@@ -96,13 +103,6 @@ class HomeViewModel(
                     }
                 }
         }
-        if (!catalogRepository.isRefreshing.value) {
-            viewModelScope.launch {
-                // Let the first frames & splash dock finish before starting background network/disk work.
-                delay(350L)
-                refresh(force = false, manual = false)
-            }
-        }
     }
 
     fun selectGenre(genre: HomeGenre) {
@@ -121,14 +121,21 @@ class HomeViewModel(
         if (genre != current) {
             viewModelScope.launch {
                 val cached = catalogRepository.loadCachedFeed(genre)
+                    ?.takeIf { it.spotlight != null && it.hasAnyContent() }
                 if (cached != null && _uiState.value.selectedGenre == genre &&
                     !catalogRepository.hasLiveTracksFor(genre)
                 ) {
                     catalogRepository.prefetchFeaturedTracks(cached)
                     _uiState.update { it.copy(feed = cached, isInitialLoaded = true, isLoading = false) }
                 }
+                when {
+                    cached != null && catalogRepository.hasFreshCache(genre) -> Unit
+                    cached != null ->
+                        catalogRepository.refreshCacheSilently(genre)
+                    else ->
+                        refresh(force = false, manual = false)
+                }
             }
-            refresh(force = false, manual = false)
         }
     }
 

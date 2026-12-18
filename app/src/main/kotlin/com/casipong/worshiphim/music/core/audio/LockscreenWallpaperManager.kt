@@ -56,7 +56,7 @@ class LockscreenWallpaperManager(
         mutex.withLock {
             if (cacheKey == lastAppliedArtworkKey) return@withLock
             if (!hasAppliedWallpaper && !backupFile.exists()) {
-                snapshotOriginalWallpaper()
+                snapshotFlag(WallpaperManager.FLAG_LOCK, backupFile)
             }
             wallpaperManager.setBitmap(styled, null, true, WallpaperManager.FLAG_LOCK)
             hasAppliedWallpaper = true
@@ -68,9 +68,7 @@ class LockscreenWallpaperManager(
         val (targetW, targetH) = resolveTargetSize()
         val albumArt = bitmapLoader.loadBitmapSuspend(
             rawUrl = artworkUrl,
-            preferMaxRes = true,
-            targetWidth = targetW,
-            targetHeight = targetH
+            preferMaxRes = true
         ) ?: return null
         if (albumArt.width <= 0 || albumArt.height <= 0) return null
         val styled = composeFullBleedBitmap(albumArt, targetW, targetH)
@@ -84,34 +82,38 @@ class LockscreenWallpaperManager(
     suspend fun restoreOriginalWallpaper() = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (!hasAppliedWallpaper && !backupFile.exists()) return@withLock
-            if (backupFile.exists()) {
-                val restored = runCatching { BitmapFactory.decodeFile(backupFile.absolutePath) }.getOrNull()
-                if (restored != null) {
-                    try {
-                        wallpaperManager.setBitmap(restored, null, true, WallpaperManager.FLAG_LOCK)
-                    } finally {
-                        restored.recycle()
-                    }
-                } else {
-                    runCatching { wallpaperManager.clear(WallpaperManager.FLAG_LOCK) }
-                }
-                backupFile.delete()
-            } else if (hasAppliedWallpaper) {
-                runCatching { wallpaperManager.clear(WallpaperManager.FLAG_LOCK) }
-            }
+            restoreFlag(WallpaperManager.FLAG_LOCK, backupFile)
             hasAppliedWallpaper = false
             lastAppliedArtworkKey = null
             bitmapCache.evictAll()
         }
     }
 
-    private fun snapshotOriginalWallpaper() {
+    private fun restoreFlag(flag: Int, file: File) {
+        if (file.exists()) {
+            val restored = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+            if (restored != null) {
+                try {
+                    wallpaperManager.setBitmap(restored, null, true, flag)
+                } finally {
+                    restored.recycle()
+                }
+            } else {
+                runCatching { wallpaperManager.clear(flag) }
+            }
+            file.delete()
+        } else if (hasAppliedWallpaper) {
+            runCatching { wallpaperManager.clear(flag) }
+        }
+    }
+
+    private fun snapshotFlag(flag: Int, outFile: File) {
         runCatching {
-            val descriptor = wallpaperManager.getWallpaperFile(WallpaperManager.FLAG_LOCK) ?: return
+            val descriptor = wallpaperManager.getWallpaperFile(flag) ?: return
             descriptor.use { pfd ->
                 val bitmap = BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor) ?: return
                 try {
-                    FileOutputStream(backupFile).use { out ->
+                    FileOutputStream(outFile).use { out ->
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                     }
                 } finally {
@@ -156,15 +158,15 @@ class LockscreenWallpaperManager(
         val srcRect = centerCropRect(albumArt.width, albumArt.height, targetWidth.toFloat() / targetHeight)
         canvas.drawBitmap(albumArt, srcRect, Rect(0, 0, targetWidth, targetHeight), imagePaint)
 
-        val topScrim = Color.argb((0.45f * 255).toInt(), 0x0B, 0x10, 0x10)
-        val bottomScrim = Color.argb((0.85f * 255).toInt(), 0x0B, 0x10, 0x10)
+        val topScrim = Color.argb((0.30f * 255).toInt(), 0x0B, 0x10, 0x10)
+        val bottomScrim = Color.argb((0.65f * 255).toInt(), 0x0B, 0x10, 0x10)
         val gradient = LinearGradient(
             0f,
             0f,
             0f,
             targetHeight.toFloat(),
             intArrayOf(topScrim, Color.TRANSPARENT, Color.TRANSPARENT, bottomScrim),
-            floatArrayOf(0f, 0.22f, 0.55f, 1f),
+            floatArrayOf(0f, 0.18f, 0.62f, 1f),
             Shader.TileMode.CLAMP
         )
         val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = gradient }
@@ -188,6 +190,6 @@ class LockscreenWallpaperManager(
     private companion object {
         const val BACKUP_FILE_NAME = "original_lockscreen_backup.png"
         const val CACHE_CAPACITY = 2
-        const val TARGET_MAX_WIDTH = 720
+        const val TARGET_MAX_WIDTH = 1440
     }
 }

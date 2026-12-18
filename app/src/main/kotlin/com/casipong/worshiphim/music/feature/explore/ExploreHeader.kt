@@ -1,5 +1,6 @@
 package com.casipong.worshiphim.music.feature.explore
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,7 +43,8 @@ internal fun ExploreHeader(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearchSubmit: () -> Unit,
-    onToggleTheme: () -> Unit
+    onToggleTheme: () -> Unit,
+    onOpenRecentlyPlayed: () -> Unit = {}
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
@@ -78,24 +84,21 @@ internal fun ExploreHeader(
                     modifier = Modifier.weight(1f)
                 )
 
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colorScheme.surfaceContainerLowest.copy(alpha = if (glass.isDark) 0.14f else 0.90f))
-                        .border(
-                            1.dp,
-                            colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f),
-                            CircleShape
-                        )
-                        .clickable(onClick = onToggleTheme),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemeModeIcon(
-                        isDark = glass.isDark,
-                        tint = colorScheme.secondary,
-                        size = 18.dp
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val iconBg = colorScheme.surfaceContainerLowest.copy(alpha = if (glass.isDark) 0.14f else 0.90f)
+                    val iconBorder = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f)
+                    Box(
+                        modifier = Modifier.size(36.dp).clip(CircleShape).background(iconBg).border(1.dp, iconBorder, CircleShape).clickable(onClick = onOpenRecentlyPlayed),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ExploreHistoryIcon(tint = colorScheme.primary)
+                    }
+                    Box(
+                        modifier = Modifier.size(36.dp).clip(CircleShape).background(iconBg).border(1.dp, iconBorder, CircleShape).clickable(onClick = onToggleTheme),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemeModeIcon(isDark = glass.isDark, tint = colorScheme.secondary, size = 18.dp)
+                    }
                 }
             }
 
@@ -152,5 +155,15 @@ internal fun ExploreHeader(
             thickness = 1.dp,
             color = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.30f else 0.50f)
         )
+    }
+}
+
+@Composable
+private fun ExploreHistoryIcon(tint: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val u = size.width / 24f; val sw = 1.9.dp.toPx()
+        drawCircle(tint, 8.5f * u, Offset(12f * u, 12f * u), style = Stroke(sw))
+        drawLine(tint, Offset(12f * u, 7.5f * u), Offset(12f * u, 12.2f * u), sw, StrokeCap.Round)
+        drawLine(tint, Offset(12f * u, 12.2f * u), Offset(15.2f * u, 14f * u), sw, StrokeCap.Round)
     }
 }

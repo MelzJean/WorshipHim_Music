@@ -66,17 +66,20 @@ class LocalAudioScanner(private val context: Context) {
                         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                         id
                     )
-                    val albumArtUri = ContentUris.withAppendedId(
-                        Uri.parse("content://media/external/audio/albumart"),
-                        albumId
-                    )
+                    val albumArtUri = if (albumId > 0L) {
+                        ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
+                    } else null
+                    val resolvedArtwork = albumArtUri?.takeIf { uri ->
+                        runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false }
+                            .getOrDefault(false)
+                    }?.toString().orEmpty()
 
                     results += WorshipTrack(
                         id = "local-$id",
                         title = title,
                         artist = artist,
                         subtitle = "$artist • $albumName",
-                        artworkUrl = albumArtUri.toString(),
+                        artworkUrl = resolvedArtwork,
                         genre = HomeGenre.FOR_YOU,
                         accentHue = 0xFF4F46E5,
                         streamUrl = contentUri.toString(),

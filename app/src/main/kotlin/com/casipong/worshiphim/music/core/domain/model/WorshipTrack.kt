@@ -38,6 +38,18 @@ data class WorshipTrack(
 ) {
     val isClippedSegment: Boolean
         get() = clipStartMs != null && clipEndMs != null
+
+    val hasCoverPhoto: Boolean
+        get() {
+            val clean = artworkUrl.trim()
+            if (clean.isEmpty()) return false
+            val lower = clean.lowercase()
+            if (lower == "null" || lower == "none" || lower == "n/a") return false
+            return lower.startsWith("http://") ||
+                lower.startsWith("https://") ||
+                lower.startsWith("content://") ||
+                lower.startsWith("file://")
+        }
 }
 
 data class WorshipShelf(

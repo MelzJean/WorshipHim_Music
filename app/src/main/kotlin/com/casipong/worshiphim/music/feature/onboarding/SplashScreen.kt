@@ -3,7 +3,10 @@ package com.casipong.worshiphim.music.feature.onboarding
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
+import com.casipong.worshiphim.music.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,10 +112,10 @@ fun SplashScreen(
                     .border(1.dp, colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(24.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                AnimatedSanctuaryWaveform(
-                    primaryColor = colorScheme.primary,
-                    secondaryColor = colorScheme.secondary,
-                    modifier = Modifier.size(76.dp)
+                Image(
+                    painter = painterResource(R.drawable.ic_worshiphim_icon),
+                    contentDescription = "WorshipHim Music",
+                    modifier = Modifier.size(82.dp)
                 )
             }
             Text(

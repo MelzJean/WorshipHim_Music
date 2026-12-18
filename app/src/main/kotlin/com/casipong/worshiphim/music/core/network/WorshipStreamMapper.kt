@@ -115,6 +115,18 @@ internal fun StreamInfo.extractPlayableAudioUrlsWithMime(): Pair<List<String>, S
     return urls to mimeType
 }
 
+internal fun StreamInfo.extractAudioMimeMap(): Map<String, String> {
+    val map = LinkedHashMap<String, String>()
+    audioStreams.filter(MultiSourceStreamExtractor::isProgressiveHttpStream).forEach { stream ->
+        val url = stream.content?.trim().orEmpty()
+        if (url.isNotBlank()) map[url] = MultiSourceStreamExtractor.resolveExoMimeType(stream)
+    }
+    MultiSourceStreamExtractor.extractMuxedMp4FallbackUrls(this).forEach { url ->
+        map.putIfAbsent(url, MimeTypes.VIDEO_MP4)
+    }
+    return map
+}
+
 internal fun StreamInfo.extractRelatedWorshipTracks(defaultGenre: HomeGenre = HomeGenre.FOR_YOU): List<WorshipTrack> =
     relatedItems
         .filterIsInstance<StreamInfoItem>()

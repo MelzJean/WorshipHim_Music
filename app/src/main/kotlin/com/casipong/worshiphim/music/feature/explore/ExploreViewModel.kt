@@ -4,14 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.casipong.worshiphim.music.core.audio.WorshipAudioController
+import com.casipong.worshiphim.music.core.data.BundledWorshipSeed
 import com.casipong.worshiphim.music.core.data.WorshipCatalogRepository
 import com.casipong.worshiphim.music.core.domain.model.ExploreCategory
 import com.casipong.worshiphim.music.core.domain.model.ExplorePlaylistItem
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
+import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.network.ExploreRemoteDataSource
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
+import com.casipong.worshiphim.music.feature.library.LibraryCatalogData
+import com.casipong.worshiphim.music.feature.playlist.PlaylistCatalogData
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,6 +26,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class ExploreUiState(
     val query: String = "",
@@ -49,62 +56,102 @@ class ExploreViewModel(
 
     private var searchJob: Job? = null
     private var moodJob: Job? = null
+    private var refreshJob: Job? = null
 
     init {
-        refreshExploreFeed()
+        seedInstantExploreFeed()
+        refreshExploreFeed(userInitiated = false)
     }
 
-    fun refreshExploreFeed() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+    private fun seedInstantExploreFeed() {
+        val online = catalogRepository.onlineTracks.value
+        val shelfTracks = catalogRepository.extraShelves.value.flatMap { it.tracks }
+        val pool = (online + shelfTracks + BundledWorshipSeed.tracks).distinctBy { it.id }
+        val seededReleases = pool.take(12)
+        val seededTrending = (online.drop(12) + BundledWorshipSeed.tracks.reversed()).distinctBy { it.id }.take(10)
+        val seededMinistries = ExploreCatalogData.ministries.map { m ->
+            val art = pool.firstOrNull { it.artist.contains(m.name, ignoreCase = true) && it.artworkUrl.isNotBlank() }?.artworkUrl
+            if (!art.isNullOrBlank()) m.copy(avatarUrl = art) else m
+        }
+        val seededPlaylists = LibraryCatalogData.savedPlaylists.map { item ->
+            ExplorePlaylistItem(
+                id = "seed-${item.id}",
+                title = item.title,
+                curator = item.subtitle.substringBefore("•").trim().ifBlank { "WorshipHim Music" },
+                trackCount = 8L,
+                artworkUrl = item.artworkUrl.ifBlank { pool.firstOrNull()?.artworkUrl.orEmpty() },
+                playlistUrl = item.id
+            )
+        }
+        _uiState.update {
+            it.copy(
+                newReleases = it.newReleases.ifEmpty { seededReleases },
+                trendingTop10 = it.trendingTop10.ifEmpty { seededTrending },
+                curatedPlaylists = it.curatedPlaylists.ifEmpty { seededPlaylists },
+                ministries = seededMinistries,
+                isLoading = false
+            )
+        }
+    }
+
+    fun refreshExploreFeed(userInitiated: Boolean = true) {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            if (userInitiated) _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
                 coroutineScope {
-                    val newReleasesDeferred = async {
-                        val tagalog = streamDataSource.searchWorshipTracks("New Tagalog Christian worship 2025 2026", HomeGenre.CONTEMPORARY, limit = 8)
-                        val global = streamDataSource.searchWorshipTracks("New worship songs 2026", HomeGenre.CONTEMPORARY, limit = 6)
-                        (tagalog + global).distinctBy { it.id }.take(12)
+                    val releasesJob = launch {
+                        val releases = withTimeoutOrNull(6_000L) {
+                            val t = async { streamDataSource.searchWorshipTracks("New Tagalog Christian worship 2025 2026", HomeGenre.CONTEMPORARY, limit = 8) }
+                            val g = async { streamDataSource.searchWorshipTracks("New worship songs 2026", HomeGenre.CONTEMPORARY, limit = 6) }
+                            (t.await() + g.await()).distinctBy { it.id }.take(12)
+                        }.orEmpty()
+                        if (releases.isNotEmpty()) _uiState.update { it.copy(newReleases = releases) }
                     }
-                    val trendingDeferred = async {
-                        val ph = streamDataSource.searchWorshipTracks("Top Christian worship songs Philippines", HomeGenre.ANTHEMS, limit = 8)
-                        val global = streamDataSource.searchWorshipTracks("Trending worship songs", HomeGenre.ANTHEMS, limit = 6)
-                        (ph + global).distinctBy { it.id }.take(10)
+                    val trendingJob = launch {
+                        val trending = withTimeoutOrNull(6_000L) {
+                            val ph = async { streamDataSource.searchWorshipTracks("Top Christian worship songs Philippines", HomeGenre.ANTHEMS, limit = 8) }
+                            val g = async { streamDataSource.searchWorshipTracks("Trending worship songs", HomeGenre.ANTHEMS, limit = 6) }
+                            (ph.await() + g.await()).distinctBy { it.id }.take(10)
+                        }.orEmpty()
+                        if (trending.isNotEmpty()) _uiState.update { it.copy(trendingTop10 = trending) }
                     }
-                    val playlistsDeferred = async {
-                        exploreRemoteDataSource.searchWorshipPlaylists("Tagalog worship playlist", limit = 8)
+                    val playlistsJob = launch {
+                        val playlists = withTimeoutOrNull(6_000L) {
+                            exploreRemoteDataSource.searchWorshipPlaylists("Tagalog worship playlist", limit = 8)
+                        }.orEmpty()
+                        if (playlists.isNotEmpty()) _uiState.update { it.copy(curatedPlaylists = playlists) }
                     }
-                    val avatarsDeferred = async {
-                        ExploreCatalogData.ministries.map { ministry ->
+                    val avatarsJob = launch {
+                        val sem = Semaphore(4)
+                        val updated = ExploreCatalogData.ministries.map { ministry ->
                             async {
-                                val avatar = exploreRemoteDataSource.fetchMinistryAvatar(ministry.name)
-                                    ?: streamDataSource.searchWorshipTracks("${ministry.name} worship", HomeGenre.CONTEMPORARY, limit = 1)
-                                        .firstOrNull()?.artworkUrl.orEmpty()
-                                if (avatar.isNotBlank()) ministry.copy(avatarUrl = avatar) else ministry
+                                sem.withPermit {
+                                    val avatar = withTimeoutOrNull(4_000L) {
+                                        exploreRemoteDataSource.fetchMinistryAvatar(ministry.name)
+                                    }.orEmpty()
+                                    if (avatar.isNotBlank()) ministry.copy(avatarUrl = avatar) else ministry
+                                }
                             }
                         }.awaitAll()
+                        _uiState.update { current ->
+                            val merged = current.ministries.mapIndexed { idx, old ->
+                                val fresh = updated.getOrNull(idx)
+                                if (fresh != null && fresh.avatarUrl.isNotBlank()) fresh else old
+                            }
+                            current.copy(ministries = merged)
+                        }
                     }
-                    val releases = newReleasesDeferred.await()
-                    val trending = trendingDeferred.await()
-                    val playlists = playlistsDeferred.await()
-                    val ministries = avatarsDeferred.await()
-                    _uiState.update {
-                        it.copy(
-                            newReleases = releases,
-                            trendingTop10 = trending,
-                            curatedPlaylists = playlists,
-                            ministries = ministries,
-                            isLoading = false,
-                            errorMessage = null
-                        )
-                    }
+                    releasesJob.join(); trendingJob.join(); playlistsJob.join()
+                    if (userInitiated) _uiState.update { it.copy(isLoading = false, errorMessage = null) }
+                    avatarsJob.join()
                 }
             }.onFailure { err ->
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = err.message ?: "Unable to load Explore feed"
-                    )
+                if (userInitiated) {
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Unable to load Explore feed") }
                 }
             }
+            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
@@ -124,12 +171,15 @@ class ExploreViewModel(
 
     fun openMoodDrawer(category: ExploreCategory) {
         moodJob?.cancel()
-        _uiState.update { it.copy(selectedMoodTitle = category.title, isMoodLoading = true, moodTracks = emptyList()) }
+        val seedFeed = BundledWorshipSeed.feedForGenre(category.targetGenre)
+        val localPool = (catalogRepository.onlineTracks.value.filter { it.genre == category.targetGenre } +
+            seedFeed.quickPicks + seedFeed.trending).distinctBy { it.id }.take(10)
+        _uiState.update { it.copy(selectedMoodTitle = category.title, isMoodLoading = true, moodTracks = localPool) }
         moodJob = viewModelScope.launch {
-            val tracks = runCatching {
-                streamDataSource.searchWorshipTracks("${category.title} worship", category.targetGenre, limit = 10)
-            }.getOrDefault(emptyList())
-            _uiState.update { it.copy(moodTracks = tracks, isMoodLoading = false) }
+            val tracks = withTimeoutOrNull(5_000L) {
+                runCatching { streamDataSource.searchWorshipTracks("${category.title} worship", category.targetGenre, limit = 10) }.getOrDefault(emptyList())
+            }.orEmpty()
+            _uiState.update { it.copy(moodTracks = tracks.ifEmpty { it.moodTracks }, isMoodLoading = false) }
         }
     }
 
@@ -138,11 +188,17 @@ class ExploreViewModel(
         _uiState.update { it.copy(selectedMoodTitle = null, moodTracks = emptyList(), isMoodLoading = false) }
     }
 
-    fun playPlaylist(playlist: ExplorePlaylistItem) {
+    fun openPlaylist(playlist: ExplorePlaylistItem, onReady: (PlaylistDetailData) -> Unit) {
+        if (playlist.id.startsWith("seed-")) {
+            val item = LibraryCatalogData.savedPlaylists.firstOrNull { it.id == playlist.playlistUrl }
+            if (item != null) { onReady(PlaylistCatalogData.forPlaylist(item)); return }
+        }
         viewModelScope.launch {
-            val tracks = exploreRemoteDataSource.fetchPlaylistTracks(playlist.playlistUrl, limit = 15)
-                .ifEmpty { streamDataSource.searchWorshipTracks(playlist.title, HomeGenre.FOR_YOU, limit = 12) }
-            tracks.firstOrNull()?.let { first -> audioController.playTrack(first, tracks) }
+            val tracks = withTimeoutOrNull(6_000L) {
+                exploreRemoteDataSource.fetchPlaylistTracks(playlist.playlistUrl, limit = 15)
+                    .ifEmpty { streamDataSource.searchWorshipTracks(playlist.title, HomeGenre.FOR_YOU, limit = 12) }
+            }.orEmpty().ifEmpty { BundledWorshipSeed.tracks.take(10) }
+            onReady(PlaylistCatalogData.forShelf(playlist.title, tracks))
         }
     }
 

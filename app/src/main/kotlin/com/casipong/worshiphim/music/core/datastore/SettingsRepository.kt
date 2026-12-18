@@ -42,6 +42,7 @@ class SettingsRepository(private val context: Context) {
         val CROSSFADE_SECONDS = floatPreferencesKey("crossfade_seconds")
         val GAPLESS_ENABLED = booleanPreferencesKey("gapless_enabled")
         val LOUDNESS_NORM = booleanPreferencesKey("loudness_normalization")
+        val UNIFORM_VOLUME = booleanPreferencesKey("uniform_volume_enabled")
         val LOUDNESS_BOOST = booleanPreferencesKey("loudness_boost_enabled")
         val BIT_PERFECT_DAC = booleanPreferencesKey("bit_perfect_usb_dac")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on_lyrics")
@@ -56,8 +57,10 @@ class SettingsRepository(private val context: Context) {
         val ACTIVE_LOCAL_FOLDER_PATH = stringPreferencesKey("active_local_folder_path")
         val ACTIVE_LOCAL_FOLDER_URI = stringPreferencesKey("active_local_folder_uri")
         val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
-        val MINUS_ONE_SERVER_URL = stringPreferencesKey("minus_one_server_url")
-        val MINUS_ONE_API_KEY = stringPreferencesKey("minus_one_api_key")
+        val LAST_DAILY_RECAP_DAY_KEY = stringPreferencesKey("last_daily_recap_day_key")
+        val LAST_WEEKLY_RECAP_MILESTONE = intPreferencesKey("last_weekly_recap_milestone")
+        val LAST_MONTHLY_RECAP_MILESTONE = intPreferencesKey("last_monthly_recap_milestone")
+        val LAST_YEARLY_RECAP_YEAR = intPreferencesKey("last_yearly_recap_year")
     }
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data
@@ -78,15 +81,16 @@ class SettingsRepository(private val context: Context) {
                 downloadDirectoryLabel = prefs[Keys.DOWNLOAD_DIR_LABEL]
                     ?: "/storage/emulated/0/Music/WorshipHim",
                 downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: true,
-                autoDownloadLiked = prefs[Keys.AUTO_DOWNLOAD_LIKED] ?: true,
+                autoDownloadLiked = prefs[Keys.AUTO_DOWNLOAD_LIKED] ?: false,
                 autoDownloadLyrics = prefs[Keys.AUTO_DOWNLOAD_LYRICS] ?: true,
                 crossfadeSeconds = prefs[Keys.CROSSFADE_SECONDS] ?: 4.5f,
                 gaplessEnabled = prefs[Keys.GAPLESS_ENABLED] ?: true,
                 loudnessNormalization = prefs[Keys.LOUDNESS_NORM] ?: true,
+                uniformVolumeEnabled = prefs[Keys.UNIFORM_VOLUME] ?: false,
                 loudnessBoostEnabled = prefs[Keys.LOUDNESS_BOOST] ?: true,
                 bitPerfectUsbDac = prefs[Keys.BIT_PERFECT_DAC] ?: true,
                 keepScreenOnLyrics = prefs[Keys.KEEP_SCREEN_ON] ?: true,
-                dynamicLockscreenWallpaper = prefs[Keys.DYNAMIC_LOCKSCREEN_WALLPAPER] ?: false,
+                dynamicLockscreenWallpaper = prefs[Keys.DYNAMIC_LOCKSCREEN_WALLPAPER] ?: true,
                 sleepTimerIndex = prefs[Keys.SLEEP_TIMER] ?: 0,
                 syncChordsWithWorshipHim = prefs[Keys.SYNC_CHORDS] ?: true,
                 hasCompletedOnboarding = prefs[Keys.ONBOARDING_DONE] ?: false,
@@ -97,10 +101,10 @@ class SettingsRepository(private val context: Context) {
                 activeLocalFolderPath = prefs[Keys.ACTIVE_LOCAL_FOLDER_PATH] ?: "/storage/emulated/0/Music",
                 activeLocalFolderUri = prefs[Keys.ACTIVE_LOCAL_FOLDER_URI],
                 lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0,
-                minusOneServerUrl = prefs[Keys.MINUS_ONE_SERVER_URL]
-                    ?.takeIf { it.isNotBlank() }
-                    ?: UserSettings.DEFAULT_MINUS_ONE_SERVER_URL,
-                minusOneApiKey = prefs[Keys.MINUS_ONE_API_KEY] ?: ""
+                lastDailyRecapDayKey = prefs[Keys.LAST_DAILY_RECAP_DAY_KEY] ?: "",
+                lastWeeklyRecapMilestone = prefs[Keys.LAST_WEEKLY_RECAP_MILESTONE] ?: 0,
+                lastMonthlyRecapMilestone = prefs[Keys.LAST_MONTHLY_RECAP_MILESTONE] ?: 0,
+                lastYearlyRecapYear = prefs[Keys.LAST_YEARLY_RECAP_YEAR] ?: 0
             )
         }
 
@@ -118,6 +122,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCrossfadeSeconds(seconds: Float) = update(Keys.CROSSFADE_SECONDS, seconds)
     suspend fun setGaplessEnabled(enabled: Boolean) = update(Keys.GAPLESS_ENABLED, enabled)
     suspend fun setLoudnessNormalization(enabled: Boolean) = update(Keys.LOUDNESS_NORM, enabled)
+    suspend fun setUniformVolumeEnabled(enabled: Boolean) = update(Keys.UNIFORM_VOLUME, enabled)
     suspend fun setLoudnessBoostEnabled(enabled: Boolean) = update(Keys.LOUDNESS_BOOST, enabled)
     suspend fun setBitPerfectUsbDac(enabled: Boolean) = update(Keys.BIT_PERFECT_DAC, enabled)
     suspend fun setKeepScreenOnLyrics(enabled: Boolean) = update(Keys.KEEP_SCREEN_ON, enabled)
@@ -130,13 +135,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setEqualizerBands(bands: String) = update(Keys.EQ_BANDS, bands)
     suspend fun setHideShortAudioUnder60s(enabled: Boolean) = update(Keys.HIDE_SHORT_AUDIO_60S, enabled)
     suspend fun setLastSeenVersionCode(versionCode: Int) = update(Keys.LAST_SEEN_VERSION_CODE, versionCode)
-
-    suspend fun setMinusOneServerConfig(serverUrl: String, apiKey: String) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[Keys.MINUS_ONE_SERVER_URL] = serverUrl.trim().trimEnd('/')
-            prefs[Keys.MINUS_ONE_API_KEY] = apiKey.trim()
-        }
-    }
+    suspend fun setLastDailyRecapDayKey(dayKey: String) = update(Keys.LAST_DAILY_RECAP_DAY_KEY, dayKey)
+    suspend fun setLastWeeklyRecapMilestone(milestone: Int) = update(Keys.LAST_WEEKLY_RECAP_MILESTONE, milestone)
+    suspend fun setLastMonthlyRecapMilestone(milestone: Int) = update(Keys.LAST_MONTHLY_RECAP_MILESTONE, milestone)
+    suspend fun setLastYearlyRecapYear(year: Int) = update(Keys.LAST_YEARLY_RECAP_YEAR, year)
 
     suspend fun setActiveLocalFolder(displayPath: String, treeUri: String?) {
         context.settingsDataStore.edit { prefs ->

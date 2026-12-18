@@ -2,6 +2,7 @@ package com.casipong.worshiphim.music.core.domain.model
 
 enum class ThemeModeOption(val label: String) {
     DARK_OBSIDIAN("Dark Obsidian"),
+    PURE_MIDNIGHT("Pure OLED"),
     LIGHT_ALABASTER("Light Alabaster"),
     SYSTEM_AUTO("System Auto")
 }
@@ -14,6 +15,10 @@ enum class RefractionIntensity(val label: String) {
 
 enum class AccentPaletteOption(val label: String) {
     SANCTUARY_GOLD("Sanctuary Gold"),
+    LIVING_WATER("Living Water"),
+    OLIVE_GARDEN("Olive Garden"),
+    CATHEDRAL_ROSE("Cathedral Rose"),
+    MORNING_DAWN("Morning Dawn"),
     MATERIAL_YOU("Material You"),
     MONOCHROME("Monochrome")
 }

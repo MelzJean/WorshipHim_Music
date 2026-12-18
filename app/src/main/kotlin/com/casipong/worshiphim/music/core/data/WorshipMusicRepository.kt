@@ -1,6 +1,7 @@
 package com.casipong.worshiphim.music.core.data
 
 import android.content.Context
+import com.casipong.worshiphim.music.core.data.local.LikedSongsDeviceBackup
 import com.casipong.worshiphim.music.core.data.local.PlaylistEntity
 import com.casipong.worshiphim.music.core.data.local.PlaylistTrackCrossRef
 import com.casipong.worshiphim.music.core.data.local.PlaylistWithTracks
@@ -75,6 +76,7 @@ class WorshipMusicRepository(
         } else {
             savedTrackDao.setFavorite(track.id, nextFavorite)
         }
+        LikedSongsDeviceBackup.syncFavorites(context, savedTrackDao)
         return nextFavorite
     }
 

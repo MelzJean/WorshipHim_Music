@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.data.LocalAudioScanner
+import com.casipong.worshiphim.music.core.data.local.WorshipRecapDeviceBackup
 import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
 import com.casipong.worshiphim.music.core.domain.model.WhatsNewDestination
 import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
@@ -40,6 +41,7 @@ fun SettingsScreen(
     themeMode: ThemeModeOption,
     onThemeModeChange: (ThemeModeOption) -> Unit,
     onOpenLocalAudio: () -> Unit,
+    onOpenDownloadsQueue: () -> Unit = {},
     onOpenTeamLineUp: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -47,15 +49,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val appContainer = remember(context) {
-        (context.applicationContext as WorshipHimApplication).container
-    }
+    val appContainer = remember(context) { (context.applicationContext as WorshipHimApplication).container }
     val settingsViewModel: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.factory(
-            settingsRepository = appContainer.settingsRepository,
-            musicRepository = appContainer.musicRepository,
-            downloadManager = appContainer.downloadManager
-        )
+        factory = SettingsViewModel.factory(appContainer.settingsRepository, appContainer.musicRepository, appContainer.downloadManager)
     )
     val settingsRepo = settingsViewModel.settingsRepository
     val musicRepo = settingsViewModel.musicRepository
@@ -67,13 +63,16 @@ fun SettingsScreen(
     var updateDialogResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
     var coffeeSupported by rememberSaveable { mutableStateOf(false) }
-    var isEqOpen by rememberSaveable { mutableStateOf(false) }
-    var isWhatsNewOpen by rememberSaveable { mutableStateOf(false) }
-    var isCoffeeOpen by rememberSaveable { mutableStateOf(false) }
-    var isAboutOpen by rememberSaveable { mutableStateOf(false) }
+    var overlayStack by rememberSaveable(stateSaver = SettingsOverlayStackSaver) { mutableStateOf(emptyList()) }
+    val pushOverlay: (SettingsOverlay) -> Unit = { overlay ->
+        if (overlayStack.lastOrNull() != overlay) overlayStack = overlayStack + overlay
+    }
+    val popOverlay: () -> Unit = {
+        if (overlayStack.isNotEmpty()) overlayStack = overlayStack.dropLast(1)
+    }
     var activeDialog by rememberSaveable { mutableStateOf<String?>(null) }
-    var exportConfirmed by remember { mutableStateOf(false) }
-    var importConfirmed by remember { mutableStateOf(false) }
+    var exportConfirmed by rememberSaveable { mutableStateOf(false) }
+    var importConfirmed by rememberSaveable { mutableStateOf(false) }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -86,31 +85,29 @@ fun SettingsScreen(
             scope.launch { settingsRepo.setActiveLocalFolder(label, uri.toString()) }
         }
     }
-
-    LaunchedEffect(Unit) {
-        settingsViewModel.refreshStorageMetrics()
-        performGitHubUpdateCheck(false, { updateState = it }, { updateDialogResult = it })
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val imported = WorshipRecapDeviceBackup.importAllBackups(context, uri, appContainer.database)
+            if (imported > 0) importConfirmed = true
+        }
     }
+    LaunchedEffect(Unit) { settingsViewModel.refreshStorageMetrics(); performGitHubUpdateCheck(false, { updateState = it }, { updateDialogResult = it }) }
     LaunchedEffect(exportConfirmed) { if (exportConfirmed) { delay(1_800L); exportConfirmed = false } }
     LaunchedEffect(importConfirmed) { if (importConfirmed) { delay(1_800L); importConfirmed = false } }
 
-    BackHandler(enabled = backHandlerEnabled && !isEqOpen && !isWhatsNewOpen && !isCoffeeOpen, onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled && overlayStack.isEmpty(), onBack = onDismiss)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        AmbientRefractionBackdrop(
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(if (settings.ambientGlowEnabled) 1f else 0.15f)
-        )
+        AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize().alpha(if (settings.ambientGlowEnabled) 1f else 0.15f))
 
         Column(modifier = Modifier.fillMaxSize()) {
             SettingsTopBar(
                 onBackClick = onDismiss,
-                onOpenEqClick = { isEqOpen = true }
+                onOpenEqClick = { pushOverlay(SettingsOverlay.EQ) }
             )
 
             LazyColumn(
@@ -159,6 +156,7 @@ fun SettingsScreen(
                         onPickFolder = { folderPickerLauncher.launch(null) },
                         onClearCache = { settingsViewModel.clearCache() },
                         onRemoveAllDownloads = { settingsViewModel.removeAllDownloads() },
+                        onOpenDownloadsQueue = onOpenDownloadsQueue,
                         onWifiOnlyChange = { scope.launch { settingsRepo.setDownloadWifiOnly(it) } },
                         onAutoDlLikedChange = { scope.launch { settingsRepo.setAutoDownloadLiked(it) } },
                         onAutoDlLyricsChange = { scope.launch { settingsRepo.setAutoDownloadLyrics(it) } },
@@ -171,6 +169,7 @@ fun SettingsScreen(
                         crossfadeSeconds = settings.crossfadeSeconds,
                         gaplessEnabled = settings.gaplessEnabled,
                         loudnessNorm = settings.loudnessNormalization,
+                        uniformVolume = settings.uniformVolumeEnabled,
                         usbDacBitPerfect = settings.bitPerfectUsbDac,
                         keepScreenOnLyrics = settings.keepScreenOnLyrics,
                         dynamicLockscreenWallpaper = settings.dynamicLockscreenWallpaper,
@@ -179,22 +178,14 @@ fun SettingsScreen(
                         onCrossfadeChange = { scope.launch { settingsRepo.setCrossfadeSeconds(it) } },
                         onGaplessChange = { scope.launch { settingsRepo.setGaplessEnabled(it) } },
                         onLoudnessChange = { scope.launch { settingsRepo.setLoudnessNormalization(it) } },
+                        onUniformVolumeChange = { scope.launch { settingsRepo.setUniformVolumeEnabled(it) } },
                         onUsbDacChange = { scope.launch { settingsRepo.setBitPerfectUsbDac(it) } },
                         onKeepScreenChange = { scope.launch { settingsRepo.setKeepScreenOnLyrics(it) } },
                         onDynamicLockscreenWallpaperChange = {
                             scope.launch { settingsRepo.setDynamicLockscreenWallpaper(it) }
                         },
                         onSleepTimerSelect = { scope.launch { settingsRepo.setSleepTimerIndex(it) } },
-                        onOpenEqualizer = { isEqOpen = true }
-                    )
-                }
-
-                item(key = "sec-minus-one") {
-                    SettingsMinusOneSection(
-                        savedServerUrl = settings.minusOneServerUrl,
-                        savedApiKey = settings.minusOneApiKey,
-                        onSaveConfig = { url, key -> settingsRepo.setMinusOneServerConfig(url, key) },
-                        onTestConnection = { url -> appContainer.aiMinusOneClient.checkHealth(url) }
+                        onOpenEqualizer = { pushOverlay(SettingsOverlay.EQ) }
                     )
                 }
 
@@ -211,35 +202,31 @@ fun SettingsScreen(
                             scope.launch { musicRepo.refreshOnlineCatalog(); musicRepo.scanLocalAudio() }
                             onOpenLocalAudio()
                         },
-                        onExportBackup = { exportConfirmed = true },
-                        onImportBackup = { importConfirmed = true },
+                        onExportBackup = { scope.launch { if (WorshipRecapDeviceBackup.syncAllBackups(context, appContainer.database, settings.downloadDirectoryUri)) exportConfirmed = true } },
+                        onImportBackup = { backupImportLauncher.launch(arrayOf("application/json", "*/*")) },
                         onCheckUpdate = { scope.launch { performGitHubUpdateCheck(true, { updateState = it }, { updateDialogResult = it }) } },
                         onToggleHistory = { historyExpanded = !historyExpanded },
-                        onSupportCoffee = { coffeeSupported = true; isCoffeeOpen = true },
-                        onOpenWhatsNew = { isWhatsNewOpen = true },
-                        onOpenAbout = { isAboutOpen = true }
+                        onSupportCoffee = { coffeeSupported = true; pushOverlay(SettingsOverlay.COFFEE) },
+                        onShareApp = { pushOverlay(SettingsOverlay.SHARE_APP) },
+                        onOpenWhatsNew = { pushOverlay(SettingsOverlay.WHATS_NEW) },
+                        onOpenAbout = { pushOverlay(SettingsOverlay.ABOUT) }
                     )
                 }
             }
         }
 
         SettingsOverlays(
-            isEqOpen = isEqOpen,
-            isWhatsNewOpen = isWhatsNewOpen,
-            isCoffeeOpen = isCoffeeOpen,
-            isAboutOpen = isAboutOpen,
-            onDismissEq = { isEqOpen = false },
-            onDismissWhatsNew = { isWhatsNewOpen = false },
-            onDismissCoffee = { isCoffeeOpen = false },
-            onDismissAbout = { isAboutOpen = false },
-            onOpenWhatsNewFromAbout = { isAboutOpen = false; isWhatsNewOpen = true },
-            onOpenCoffeeFromAbout = { isAboutOpen = false; isCoffeeOpen = true },
+            parentBackEnabled = backHandlerEnabled,
+            activeOverlay = overlayStack.lastOrNull(),
+            stackDepth = overlayStack.size,
+            onPopOverlay = popOverlay,
+            onOpenWhatsNewFromAbout = { pushOverlay(SettingsOverlay.WHATS_NEW) },
+            onOpenCoffeeFromAbout = { pushOverlay(SettingsOverlay.COFFEE) },
             onNavigateFromWhatsNew = { destination ->
-                isWhatsNewOpen = false
                 when (destination) {
-                    WhatsNewDestination.EQUALIZER -> isEqOpen = true
-                    WhatsNewDestination.TEAM_LINEUP -> { onDismiss(); onOpenTeamLineUp() }
-                    WhatsNewDestination.WORSHIP_RECAP -> { onDismiss(); onOpenRecap() }
+                    WhatsNewDestination.EQUALIZER -> pushOverlay(SettingsOverlay.EQ)
+                    WhatsNewDestination.TEAM_LINEUP -> onOpenTeamLineUp()
+                    WhatsNewDestination.WORSHIP_RECAP -> onOpenRecap()
                 }
             }
         )

@@ -62,12 +62,12 @@ object MultiSourceStreamExtractor {
         val verifiedUrls = filterPlayableContainerUrls(urls)
         val muxedFallback = if (!isSoundCloudUrl(targetUrl) && !isBandcampUrl(targetUrl)) {
             extractMuxedMp4FallbackUrls(info).filter { it !in verifiedUrls }
-        } else {
-            emptyList()
-        }
-        val combinedUrls = (verifiedUrls + muxedFallback).distinct()
+        } else emptyList()
+        val combinedUrls = (verifiedUrls + muxedFallback).ifEmpty { urls.take(2) }.distinct()
         val primary = combinedUrls.firstOrNull() ?: return@runCatching null
-        cache.put(key, primary, mimeType, combinedUrls.drop(1))
+        val urlMimeTypes = info.extractAudioMimeMap()
+        val primaryMime = urlMimeTypes[primary] ?: inferAudioMimeType(primary) ?: mimeType
+        cache.put(key, primary, primaryMime, combinedUrls.drop(1), urlMimeTypes)
         cache.get(key)
     }.onFailure { err ->
         cache.evictIfForbidden(key, err)
@@ -164,19 +164,18 @@ object MultiSourceStreamExtractor {
         val client = NewPipeDownloader.playbackOkHttpClient()
         val verified = mutableListOf<String>()
         val uncertain = mutableListOf<String>()
-        for (url in urls.take(8)) {
+        val invalid = hashSetOf<String>()
+        for (url in urls.take(6)) {
             when (probeAudioContainer(client, url)) {
-                ProbeResult.VALID -> {
-                    verified += url
-                    if (verified.size >= 3) break
-                }
+                ProbeResult.VALID -> { verified += url; break }
                 ProbeResult.UNCERTAIN -> uncertain += url
-                ProbeResult.INVALID -> Unit
+                ProbeResult.INVALID -> invalid += url
             }
         }
+        val rest = urls.filter { it !in verified && it !in uncertain && it !in invalid }
         return when {
-            verified.isNotEmpty() -> verified + uncertain
-            uncertain.isNotEmpty() -> uncertain
+            verified.isNotEmpty() -> verified + uncertain + rest
+            uncertain.isNotEmpty() -> uncertain + rest
             else -> emptyList()
         }
     }
@@ -186,7 +185,7 @@ object MultiSourceStreamExtractor {
     private fun probeAudioContainer(client: okhttp3.OkHttpClient, url: String): ProbeResult = runCatching {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", NewPipeDownloader.BROWSER_USER_AGENT)
+            .header("User-Agent", NewPipeDownloader.userAgentForStreamUrl(url))
             .header("Range", "bytes=0-15")
             .build()
         client.newCall(request).execute().use { response ->
@@ -198,8 +197,15 @@ object MultiSourceStreamExtractor {
                 Log.w("MultiSourceStream", "HTTP ${response.code} for ${request.url.host}")
                 return@use ProbeResult.UNCERTAIN
             }
-            val bytes = response.body?.bytes() ?: return@use ProbeResult.INVALID
-            if (bytes.size < 4 || !isKnownAudioHeader(bytes)) {
+            val source = response.body?.source() ?: return@use ProbeResult.INVALID
+            source.request(16L)
+            val available = minOf(16L, source.buffer.size)
+            if (available < 4L) {
+                Log.w("MultiSourceStream", "Short container (${available}B) for ${request.url.host}")
+                return@use ProbeResult.INVALID
+            }
+            val bytes = source.readByteArray(available)
+            if (!isKnownAudioHeader(bytes)) {
                 val preview = bytes.take(4).joinToString(" ") { "%02X".format(it) }
                 Log.w("MultiSourceStream", "Invalid container (${bytes.size}B, [$preview]) for ${request.url.host}")
                 return@use ProbeResult.INVALID
@@ -225,9 +231,15 @@ object MultiSourceStreamExtractor {
         val lower = uriString.lowercase()
         val cleanPath = lower.substringBefore('?').substringBefore('#')
         return when {
-            cleanPath.endsWith(".webm") || "mime=audio%2fwebm" in lower || "mime=audio/webm" in lower -> MimeTypes.AUDIO_WEBM
-            cleanPath.endsWith(".m4a") || cleanPath.endsWith(".mp4") || "mime=audio%2fmp4" in lower || "mime=audio/mp4" in lower -> MimeTypes.AUDIO_MP4
+            cleanPath.endsWith(".webm") || "mime=audio%2fwebm" in lower || "mime=audio/webm" in lower || "itag=251" in lower || "itag=250" in lower || "itag=249" in lower || "itag=171" in lower -> MimeTypes.AUDIO_WEBM
+            "mime=video%2fmp4" in lower || "mime=video/mp4" in lower || "itag=18" in lower || "itag=22" in lower -> MimeTypes.VIDEO_MP4
+            cleanPath.endsWith(".m4a") || cleanPath.endsWith(".mp4") || "mime=audio%2fmp4" in lower || "mime=audio/mp4" in lower || "itag=140" in lower || "itag=139" in lower || "itag=141" in lower -> MimeTypes.AUDIO_MP4
             cleanPath.endsWith(".mp3") || "mime=audio%2fmpeg" in lower || "mime=audio/mpeg" in lower -> MimeTypes.AUDIO_MPEG
+            cleanPath.endsWith(".aac") -> MimeTypes.AUDIO_AAC
+            cleanPath.endsWith(".ogg") || cleanPath.endsWith(".oga") -> MimeTypes.AUDIO_OGG
+            cleanPath.endsWith(".opus") -> MimeTypes.AUDIO_OPUS
+            cleanPath.endsWith(".flac") -> MimeTypes.AUDIO_FLAC
+            cleanPath.endsWith(".wav") -> MimeTypes.AUDIO_WAV
             else -> null
         }
     }

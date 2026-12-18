@@ -3,7 +3,10 @@ package com.casipong.worshiphim.music.feature.splash
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
+import com.casipong.worshiphim.music.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -124,10 +127,10 @@ fun SplashOverlay(
                 .border(1.dp, colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(18.dp)),
             contentAlignment = Alignment.Center
         ) {
-            AnimatedSanctuaryWaveform(
-                primaryColor = colorScheme.primary,
-                secondaryColor = colorScheme.secondary,
-                modifier = Modifier.size(44.dp)
+            Image(
+                painter = painterResource(R.drawable.ic_worshiphim_icon),
+                contentDescription = "WorshipHim Music",
+                modifier = Modifier.size(48.dp)
             )
         }
 

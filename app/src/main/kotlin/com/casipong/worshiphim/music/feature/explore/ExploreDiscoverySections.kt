@@ -1,9 +1,11 @@
 package com.casipong.worshiphim.music.feature.explore
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +44,9 @@ import com.casipong.worshiphim.music.core.domain.model.ExplorePlaylistItem
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NewWorshipReleasesSection(
     tracks: List<WorshipTrack>,
@@ -50,6 +54,7 @@ fun NewWorshipReleasesSection(
     modifier: Modifier = Modifier
 ) {
     if (tracks.isEmpty()) return
+    val onInspectTrack = LocalInspectTrack.current
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = "New Worship Releases",
@@ -64,7 +69,7 @@ fun NewWorshipReleasesSection(
         ) {
             items(items = tracks, key = { it.id }) { track ->
                 Column(
-                    modifier = Modifier.width(144.dp).clickable { onTrackClick(track) },
+                    modifier = Modifier.width(144.dp).combinedClickable(onClick = { onTrackClick(track) }, onLongClick = { onInspectTrack(track) }),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
@@ -112,6 +117,7 @@ fun NewWorshipReleasesSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrendingWorshipTop10Section(
     tracks: List<WorshipTrack>,
@@ -119,6 +125,7 @@ fun TrendingWorshipTop10Section(
     modifier: Modifier = Modifier
 ) {
     if (tracks.isEmpty()) return
+    val onInspectTrack = LocalInspectTrack.current
     var page by rememberSaveable { mutableIntStateOf(0) }
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
@@ -162,7 +169,7 @@ fun TrendingWorshipTop10Section(
                     else -> colorScheme.onSurfaceVariant
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onTrackClick(track) }.padding(horizontal = 6.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = { onTrackClick(track) }, onLongClick = { onInspectTrack(track) }).padding(horizontal = 6.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

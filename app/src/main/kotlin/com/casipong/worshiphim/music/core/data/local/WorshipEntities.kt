@@ -127,3 +127,16 @@ data class PlaybackHistoryEntity(
     val totalListenedMs: Long = 0L,
     val lastPlayedAt: Long = 0L
 )
+
+@Entity(tableName = "daily_playback", primaryKeys = ["trackId", "dayKey"])
+data class DailyPlaybackEntity(
+    val trackId: String,
+    val dayKey: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String,
+    val genreName: String = "FOR_YOU",
+    val playCount: Int = 0,
+    val totalListenedMs: Long = 0L,
+    val lastPlayedAt: Long = 0L
+)

@@ -1,8 +1,10 @@
 package com.casipong.worshiphim.music.core.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,12 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -31,56 +30,54 @@ fun WorshipArtworkImage(
     modifier: Modifier = Modifier,
     preferMaxRes: Boolean = false,
     contentScale: ContentScale = ContentScale.Fit,
-    placeholder: (@Composable () -> Unit)? = null
+    placeholder: (@Composable () -> Unit)? = null,
+    onLoadFailed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val cleanUrl = artworkUrl.trim()
     val primaryUrl = remember(cleanUrl, preferMaxRes) { upgradeThumbnailUrl(cleanUrl, preferMaxRes) }
-    val fallbackUrl = remember(primaryUrl) { fallbackThumbnailUrl(primaryUrl) }
+    val fallbacks = remember(cleanUrl, primaryUrl) {
+        buildList {
+            fallbackThumbnailUrl(primaryUrl)?.let { add(it) }
+            if (cleanUrl.isNotEmpty() && cleanUrl != primaryUrl && cleanUrl !in this) add(cleanUrl)
+        }
+    }
     var activeUrl by remember(primaryUrl) { mutableStateOf(primaryUrl) }
+    var fallbackIdx by remember(primaryUrl) { mutableStateOf(0) }
+    var loaded by remember(primaryUrl) { mutableStateOf(false) }
+    val imageAlpha by animateFloatAsState(targetValue = if (loaded) 1f else 0f, label = "artworkAlpha")
 
     Box(
-        modifier = modifier.background(
-            Brush.linearGradient(
-                colors = listOf(
-                    accentColor.copy(alpha = 0.55f),
-                    AccentGold.copy(alpha = 0.35f),
-                    DarkBackground
-                )
-            )
-        ),
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer),
         contentAlignment = Alignment.Center
     ) {
-        placeholder?.invoke()
-
-        if (activeUrl.isNotEmpty()) {
-            val request = ImageRequest.Builder(context)
-                .data(activeUrl)
-                .apply { if (!preferMaxRes) size(320, 320) }
-                .crossfade(150)
-                .build()
-
-            if (contentScale != ContentScale.Crop) {
-                AsyncImage(
-                    model = request,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(18.dp)
-                        .alpha(0.35f)
-                )
+        if (activeUrl.isEmpty()) {
+            androidx.compose.runtime.LaunchedEffect(primaryUrl) { onLoadFailed() }
+        } else {
+            val request = remember(activeUrl, preferMaxRes) {
+                ImageRequest.Builder(context)
+                    .data(activeUrl)
+                    .apply { if (!preferMaxRes) size(320, 320) }
+                    .crossfade(150)
+                    .build()
             }
             AsyncImage(
                 model = request,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
+                onSuccess = { loaded = true },
                 onError = {
-                    if (fallbackUrl != null && activeUrl != fallbackUrl) {
-                        activeUrl = fallbackUrl
+                    val next = fallbacks.getOrNull(fallbackIdx)
+                    if (next != null) {
+                        fallbackIdx += 1
+                        activeUrl = next
+                    } else {
+                        onLoadFailed()
                     }
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(imageAlpha)
             )
         }
     }

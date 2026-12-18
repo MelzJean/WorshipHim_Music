@@ -1,8 +1,14 @@
 package com.casipong.worshiphim.music.feature.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.Saver
+import com.casipong.worshiphim.music.core.ui.theme.ScreenTransitions
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +43,7 @@ import com.casipong.worshiphim.music.feature.artist.ArrowBackIcon
 import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
 import com.casipong.worshiphim.music.feature.player.GraphicEqIcon
 import com.casipong.worshiphim.music.feature.support.BuyMeACoffeeScreen
+import com.casipong.worshiphim.music.feature.support.ShareAppScreen
 import com.casipong.worshiphim.music.feature.updates.WhatsNewScreen
 
 @Composable
@@ -153,54 +160,67 @@ fun SettingsDialogs(
     }
 }
 
+enum class SettingsOverlay { EQ, WHATS_NEW, COFFEE, SHARE_APP, ABOUT }
+
+internal val SettingsOverlayStackSaver: Saver<List<SettingsOverlay>, Any> = Saver(
+    save = { stack -> ArrayList(stack.map { it.name }) },
+    restore = { raw ->
+        (raw as? List<*>)?.mapNotNull { name ->
+            (name as? String)?.let { runCatching { SettingsOverlay.valueOf(it) }.getOrNull() }
+        }.orEmpty()
+    }
+)
+
 @Composable
 fun SettingsOverlays(
-    isEqOpen: Boolean,
-    isWhatsNewOpen: Boolean,
-    isCoffeeOpen: Boolean,
-    isAboutOpen: Boolean,
-    onDismissEq: () -> Unit,
-    onDismissWhatsNew: () -> Unit,
-    onDismissCoffee: () -> Unit,
-    onDismissAbout: () -> Unit,
+    parentBackEnabled: Boolean = true,
+    activeOverlay: SettingsOverlay?,
+    stackDepth: Int,
+    onPopOverlay: () -> Unit,
     onOpenWhatsNewFromAbout: () -> Unit,
     onOpenCoffeeFromAbout: () -> Unit,
     onNavigateFromWhatsNew: (WhatsNewDestination) -> Unit
 ) {
-    AnimatedVisibility(
-        visible = isEqOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) { EqualizerScreen(onDismiss = onDismissEq, backHandlerEnabled = isEqOpen) }
-
-    AnimatedVisibility(
-        visible = isWhatsNewOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        WhatsNewScreen(
-            onNavigate = onNavigateFromWhatsNew,
-            onDismiss = onDismissWhatsNew,
-            backHandlerEnabled = isWhatsNewOpen
-        )
-    }
-
-    AnimatedVisibility(
-        visible = isCoffeeOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) { BuyMeACoffeeScreen(onDismiss = onDismissCoffee, backHandlerEnabled = isCoffeeOpen) }
-
-    AnimatedVisibility(
-        visible = isAboutOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        AboutScreen(
-            onOpenWhatsNew = onOpenWhatsNewFromAbout,
-            onOpenCoffee = onOpenCoffeeFromAbout,
-            onDismiss = onDismissAbout,
-            backHandlerEnabled = isAboutOpen
-        )
+    AnimatedContent(
+        targetState = activeOverlay to stackDepth,
+        contentKey = { (overlay, _) -> overlay?.name ?: "none" },
+        transitionSpec = {
+            when {
+                targetState.first == null -> EnterTransition.None togetherWith ScreenTransitions.drillExit
+                initialState.first == null -> ScreenTransitions.drillEnter togetherWith ExitTransition.None
+                targetState.second >= initialState.second ->
+                    ScreenTransitions.drillEnter togetherWith fadeOut(tween(180))
+                else -> fadeIn(tween(180)) togetherWith ScreenTransitions.drillExit
+            }
+        },
+        label = "settingsOverlays"
+    ) { (overlay, _) ->
+        if (overlay == null) return@AnimatedContent
+        val backEnabled = parentBackEnabled && overlay == activeOverlay
+        when (overlay) {
+            SettingsOverlay.EQ -> EqualizerScreen(
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            SettingsOverlay.WHATS_NEW -> WhatsNewScreen(
+                onNavigate = onNavigateFromWhatsNew,
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            SettingsOverlay.COFFEE -> BuyMeACoffeeScreen(
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            SettingsOverlay.SHARE_APP -> ShareAppScreen(
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            SettingsOverlay.ABOUT -> AboutScreen(
+                onOpenWhatsNew = onOpenWhatsNewFromAbout,
+                onOpenCoffee = onOpenCoffeeFromAbout,
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+        }
     }
 }

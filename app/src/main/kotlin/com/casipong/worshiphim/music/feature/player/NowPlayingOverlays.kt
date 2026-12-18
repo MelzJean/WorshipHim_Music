@@ -2,163 +2,160 @@ package com.casipong.worshiphim.music.feature.player
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
+import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.ui.theme.ScreenTransitions
 import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
-import com.casipong.worshiphim.music.feature.lyrics.KaraokeLyricsSheet
 import com.casipong.worshiphim.music.feature.lyrics.SyncedLyricsScreen
+import com.casipong.worshiphim.music.feature.playlist.PlaylistCatalogData
 import com.casipong.worshiphim.music.feature.soaking.SoakingTimerScreen
+
+enum class NowPlayingOverlay {
+    EQ, LYRICS, QUEUE, SOAKING, CREDITS, INSPECTOR, AUDIO_OUTPUT
+}
+
+internal val NowPlayingOverlayStackSaver: Saver<List<NowPlayingOverlay>, Any> = Saver(
+    save = { stack -> ArrayList(stack.map { it.name }) },
+    restore = { raw ->
+        (raw as? List<*>)?.mapNotNull { name ->
+            (name as? String)?.let { runCatching { NowPlayingOverlay.valueOf(it) }.getOrNull() }
+        }.orEmpty()
+    }
+)
 
 @Composable
 fun NowPlayingOverlays(
     track: WorshipTrack,
     isPlaying: Boolean,
     progress: Float,
-    isEqOpen: Boolean,
-    isLyricsOpen: Boolean,
-    isQueueOpen: Boolean,
-    isSoakingOpen: Boolean,
-    isCreditsOpen: Boolean,
-    isAudioOutputOpen: Boolean,
-    isKaraokeOpen: Boolean,
+    activeOverlay: NowPlayingOverlay?,
+    stackDepth: Int,
+    parentBackEnabled: Boolean,
     onProgressChange: (Float) -> Unit,
-    onSeekTo: (Long) -> Unit,
     onSelectTrack: (WorshipTrack) -> Unit,
     onTogglePlay: () -> Unit,
-    onNextTrack: () -> Unit,
     onOpenArtist: (WorshipMinistry) -> Unit,
+    onOpenTeamSync: () -> Unit = {},
+    onOpenAlbum: (PlaylistDetailData) -> Unit = {},
     onOpenSettings: () -> Unit,
-    onDismissEq: () -> Unit,
-    onDismissLyrics: () -> Unit,
-    onDismissQueue: () -> Unit,
-    onDismissSoaking: () -> Unit,
-    onDismissCredits: () -> Unit,
-    onOpenLyricsFromCredits: () -> Unit,
-    onDismissAudioOutput: () -> Unit,
-    onExitKaraoke: () -> Unit
+    onPushOverlay: (NowPlayingOverlay) -> Unit,
+    onPopOverlay: () -> Unit
 ) {
-    AnimatedVisibility(
-        visible = isEqOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        EqualizerScreen(
-            onDismiss = onDismissEq,
-            backHandlerEnabled = isEqOpen
-        )
-    }
-
-    if (isLyricsOpen) {
-        SyncedLyricsScreen(
-            track = track,
-            isPlaying = isPlaying,
-            progress = progress,
-            onProgressChange = onProgressChange,
-            onTogglePlay = onTogglePlay,
-            onDismiss = onDismissLyrics,
-            backHandlerEnabled = isLyricsOpen
-        )
-    }
-
-    AnimatedVisibility(
-        visible = isQueueOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        QueueScreen(
-            currentTrack = track,
-            isPlaying = isPlaying,
-            progress = progress,
-            onSelectTrack = { selected ->
-                onSelectTrack(selected)
-                onDismissQueue()
-            },
-            onTogglePlay = onTogglePlay,
-            onDismiss = onDismissQueue,
-            backHandlerEnabled = isQueueOpen
-        )
-    }
-
-    AnimatedVisibility(
-        visible = isSoakingOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        SoakingTimerScreen(
-            track = track,
-            isPlaying = isPlaying,
-            progress = progress,
-            onTogglePlay = onTogglePlay,
-            onTimerComplete = { if (isPlaying) onTogglePlay() },
-            onOpenSettings = {
-                onDismissSoaking()
-                onOpenSettings()
-            },
-            onDismiss = onDismissSoaking,
-            backHandlerEnabled = isSoakingOpen
-        )
-    }
-
-    AnimatedVisibility(
-        visible = isCreditsOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        SongCreditsScreen(
-            track = track,
-            onOpenLyrics = onOpenLyricsFromCredits,
-            onArtistClick = {
-                onDismissCredits()
-                onOpenArtist(
-                    WorshipMinistry(
-                        id = "artist-${track.artist.lowercase().replace(" ", "-")}",
-                        name = track.artist,
-                        avatarUrl = track.artworkUrl,
-                        useSecondaryRing = false,
-                        accentHue = track.accentHue
+    AnimatedContent(
+        targetState = activeOverlay to stackDepth,
+        contentKey = { (overlay, _) -> overlay?.name ?: "none" },
+        transitionSpec = {
+            when {
+                targetState.first == null -> EnterTransition.None togetherWith ScreenTransitions.sheetExit
+                initialState.first == null -> ScreenTransitions.sheetEnter togetherWith ExitTransition.None
+                targetState.second >= initialState.second ->
+                    ScreenTransitions.sheetEnter togetherWith fadeOut(tween(180))
+                else -> fadeIn(tween(180)) togetherWith ScreenTransitions.sheetExit
+            }
+        },
+        label = "nowPlayingOverlays"
+    ) { (overlay, _) ->
+        if (overlay == null) return@AnimatedContent
+        val backEnabled = parentBackEnabled && overlay == activeOverlay
+        when (overlay) {
+            NowPlayingOverlay.EQ -> EqualizerScreen(
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            NowPlayingOverlay.LYRICS -> SyncedLyricsScreen(
+                track = track,
+                isPlaying = isPlaying,
+                progress = progress,
+                onProgressChange = onProgressChange,
+                onTogglePlay = onTogglePlay,
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            NowPlayingOverlay.QUEUE -> QueueScreen(
+                currentTrack = track,
+                isPlaying = isPlaying,
+                progress = progress,
+                onSelectTrack = { selected -> onSelectTrack(selected); onPopOverlay() },
+                onTogglePlay = onTogglePlay,
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            NowPlayingOverlay.SOAKING -> SoakingTimerScreen(
+                track = track,
+                isPlaying = isPlaying,
+                progress = progress,
+                onTogglePlay = onTogglePlay,
+                onTimerComplete = { if (isPlaying) onTogglePlay() },
+                onOpenSettings = onOpenSettings,
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            NowPlayingOverlay.CREDITS -> SongCreditsScreen(
+                track = track,
+                onOpenLyrics = { onPushOverlay(NowPlayingOverlay.LYRICS) },
+                onArtistClick = {
+                    onOpenArtist(
+                        WorshipMinistry(
+                            id = "artist-${track.artist.lowercase().replace(" ", "-")}",
+                            name = track.artist,
+                            avatarUrl = track.artworkUrl,
+                            useSecondaryRing = false,
+                            accentHue = track.accentHue
+                        )
                     )
+                },
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+            NowPlayingOverlay.INSPECTOR -> {
+                val artistMinistry = WorshipMinistry(
+                    id = "artist-${track.artist.lowercase().replace(" ", "-")}",
+                    name = track.artist,
+                    avatarUrl = track.artworkUrl,
+                    useSecondaryRing = false,
+                    accentHue = track.accentHue
                 )
-            },
-            onDismiss = onDismissCredits,
-            backHandlerEnabled = isCreditsOpen
-        )
-    }
-
-    AnimatedVisibility(
-        visible = isAudioOutputOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        AudioOutputScreen(
-            isPlaying = isPlaying,
-            onOpenSettings = {
-                onDismissAudioOutput()
-                onOpenSettings()
-            },
-            onDismiss = onDismissAudioOutput,
-            backHandlerEnabled = isAudioOutputOpen
-        )
-    }
-
-    AnimatedVisibility(
-        visible = isKaraokeOpen,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it })
-    ) {
-        KaraokeLyricsSheet(
-            track = track,
-            isPlaying = isPlaying,
-            progress = progress,
-            onProgressChange = onProgressChange,
-            onTogglePlay = onTogglePlay,
-            onNextTrack = onNextTrack,
-            onExitKaraoke = onExitKaraoke,
-            backHandlerEnabled = isKaraokeOpen
-        )
+                SongInspectorScreen(
+                    track = track,
+                    onDismiss = onPopOverlay,
+                    onOpenCredits = { onPushOverlay(NowPlayingOverlay.CREDITS) },
+                    onOpenTeamSync = onOpenTeamSync,
+                    onOpenSleepTimer = { onPushOverlay(NowPlayingOverlay.SOAKING) },
+                    onOpenArtist = { onOpenArtist(artistMinistry) },
+                    onOpenAlbum = {
+                        val albumTitle = SongInspectorCatalog.albumLabelFor(track)
+                        val sec = (track.durationMs / 1000L).coerceAtLeast(0L)
+                        val durLabel = if (sec > 0L) "%d:%02d".format(sec / 60L, sec % 60L) else "Worship"
+                        onOpenAlbum(
+                            PlaylistCatalogData.forShelf(
+                                title = albumTitle,
+                                tracks = listOf(track),
+                                metaLabel = "${track.artist} • $durLabel"
+                            )
+                        )
+                    },
+                    onOpenLyrics = { onPushOverlay(NowPlayingOverlay.LYRICS) },
+                    onOpenEqualizer = { onPushOverlay(NowPlayingOverlay.EQ) },
+                    backHandlerEnabled = backEnabled
+                )
+            }
+            NowPlayingOverlay.AUDIO_OUTPUT -> AudioOutputScreen(
+                isPlaying = isPlaying,
+                onOpenSettings = onOpenSettings,
+                onDismiss = onPopOverlay,
+                backHandlerEnabled = backEnabled
+            )
+        }
     }
 }
 

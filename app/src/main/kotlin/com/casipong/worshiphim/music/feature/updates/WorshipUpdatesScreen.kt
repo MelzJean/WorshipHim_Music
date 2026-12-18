@@ -29,6 +29,7 @@ import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
 fun WorshipUpdatesScreen(
     onNavigate: (WorshipUpdateDestination) -> Unit,
     onDismiss: () -> Unit,
+    backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val allUpdates = remember {
@@ -90,7 +91,7 @@ fun WorshipUpdatesScreen(
         else allUpdates.filter { it.filter == selectedFilter }
     }
 
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
     Box(
         modifier = modifier

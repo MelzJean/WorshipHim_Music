@@ -17,6 +17,7 @@ class WorshipEqualizerController {
 
     private var enabled: Boolean = true
     private var loudnessBoostActive: Boolean = false
+    private var wiredHeadphoneBoost: Boolean = false
     private var bandsDb: List<Int> = List(15) { 0 }
 
     fun attachToSession(audioSessionId: Int) {
@@ -27,7 +28,7 @@ class WorshipEqualizerController {
         runCatching {
             val cfg = buildConfig()
             dynamicsProcessing = DynamicsProcessing(0, audioSessionId, cfg).apply {
-                enabled = true
+                enabled = this@WorshipEqualizerController.enabled && bandsDb.any { it != 0 }
                 configureLimiter(this)
             }
             _isAvailable.value = true
@@ -48,6 +49,12 @@ class WorshipEqualizerController {
         applyPreampAndBands()
     }
 
+    fun setWiredHeadphoneBoost(active: Boolean) {
+        if (wiredHeadphoneBoost == active) return
+        wiredHeadphoneBoost = active
+        applyPreampAndBands()
+    }
+
     fun setBandsFromString(bands: String) {
         setBands(bands.toGainList())
     }
@@ -59,15 +66,21 @@ class WorshipEqualizerController {
 
     private fun computePreampDb(): Float {
         val maxBoost = if (enabled) (bandsDb.maxOrNull() ?: 0).coerceAtLeast(0) else 0
-        if (maxBoost == 0 && !loudnessBoostActive) return 0f
-        val scaled = 3.0f + (maxBoost / 12f) * 1.5f
-        return -scaled.coerceIn(MIN_PREAMP_CUT_DB, MAX_PREAMP_CUT_DB)
+        val eqHeadroomCut = (maxBoost / 12f) * MAX_PREAMP_CUT_DB
+        val boostDb = when {
+            !loudnessBoostActive -> 0f
+            wiredHeadphoneBoost -> WIRED_INPUT_BOOST_DB
+            else -> SPEAKER_INPUT_BOOST_DB
+        }
+        return (boostDb - eqHeadroomCut).coerceIn(-MAX_PREAMP_CUT_DB, WIRED_INPUT_BOOST_DB)
     }
 
     private fun applyPreampAndBands() {
         val dp = dynamicsProcessing ?: return
         runCatching {
+            dp.enabled = enabled && bandsDb.any { it != 0 }
             dp.setInputGainAllChannelsTo(computePreampDb())
+            configureLimiter(dp)
             val channelCount = dp.channelCount.coerceAtLeast(1)
             for (ch in 0 until channelCount) {
                 val eq = dp.getPostEqByChannelIndex(ch)
@@ -96,7 +109,7 @@ class WorshipEqualizerController {
                     LIMITER_RELEASE_MS,
                     LIMITER_RATIO,
                     LIMITER_THRESHOLD_DB,
-                    LIMITER_POST_GAIN_DB
+                    if (loudnessBoostActive) LIMITER_POST_GAIN_DB else 0f
                 )
             )
         }
@@ -127,12 +140,13 @@ class WorshipEqualizerController {
     }
 
     private companion object {
-        const val MIN_PREAMP_CUT_DB = 3.0f
-        const val MAX_PREAMP_CUT_DB = 4.5f
+        const val MAX_PREAMP_CUT_DB = 2.0f
+        const val SPEAKER_INPUT_BOOST_DB = 0.0f
+        const val WIRED_INPUT_BOOST_DB = 0.0f
         const val LIMITER_ATTACK_MS = 2f
         const val LIMITER_RELEASE_MS = 80f
-        const val LIMITER_RATIO = 4.0f
-        const val LIMITER_THRESHOLD_DB = -1.0f
-        const val LIMITER_POST_GAIN_DB = 0f
+        const val LIMITER_RATIO = 2.5f
+        const val LIMITER_THRESHOLD_DB = 0.0f
+        const val LIMITER_POST_GAIN_DB = 0.0f
     }
 }

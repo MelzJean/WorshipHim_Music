@@ -24,6 +24,7 @@ import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.WaveformEmblemIcon
 import com.casipong.worshiphim.music.feature.library.ChevronRightIcon
+import com.casipong.worshiphim.music.feature.player.ShareGlyphIcon
 
 @Composable
 fun EcosystemAndAboutSections(
@@ -40,6 +41,7 @@ fun EcosystemAndAboutSections(
     onCheckUpdate: () -> Unit,
     onToggleHistory: () -> Unit,
     onSupportCoffee: () -> Unit,
+    onShareApp: () -> Unit,
     onOpenWhatsNew: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
@@ -48,67 +50,17 @@ fun EcosystemAndAboutSections(
     val colorScheme = MaterialTheme.colorScheme
     val glass = LocalLiquidGlassColors.current
     val dividerColor = colorScheme.outlineVariant.copy(alpha = 0.25f)
-    val btnBg = if (glass.isDark) colorScheme.background.copy(alpha = 0.70f) else colorScheme.surfaceContainerLow
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        SettingsSectionCard(
-            title = "WorshipHim Ecosystem & Local",
-            accentColor = colorScheme.primary
-        ) {
-            SettingsSwitchRow(
-                title = "Sync Chords & Line-Up",
-                subtitle = "Connect with WorshipHim App",
-                checked = syncChordsEnabled,
-                onCheckedChange = onSyncChordsChange
-            )
-            HorizontalDivider(color = dividerColor)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenLocalAudio),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text("Scan Local Device Audio Folders", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                    Text("Index offline MP3 & FLAC gospel files", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
-                }
-                ChevronRightIcon(tint = colorScheme.primary)
-            }
-            HorizontalDivider(color = dividerColor)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val exportLabel = if (exportConfirmed) "Exported!" else "Export Backup"
-                val importLabel = if (importConfirmed) "Restored!" else "Import Backup"
-                listOf(
-                    Triple(exportLabel, exportConfirmed, onExportBackup),
-                    Triple(importLabel, importConfirmed, onImportBackup)
-                ).forEach { (label, confirmed, onClick) ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (confirmed) colorScheme.primaryContainer.copy(alpha = 0.35f) else btnBg)
-                            .border(
-                                1.dp,
-                                if (confirmed) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                CircleShape
-                            )
-                            .clickable(onClick = onClick)
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (confirmed) colorScheme.primary else colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-        }
+        EcosystemSectionCard(
+            syncChordsEnabled = syncChordsEnabled,
+            exportConfirmed = exportConfirmed,
+            importConfirmed = importConfirmed,
+            onSyncChordsChange = onSyncChordsChange,
+            onOpenLocalAudio = onOpenLocalAudio,
+            onExportBackup = onExportBackup,
+            onImportBackup = onImportBackup
+        )
 
         SettingsSectionCard(
             title = "Updates, Support & About",
@@ -214,6 +166,40 @@ fun EcosystemAndAboutSections(
                         color = colorScheme.onSecondary
                     )
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colorScheme.primaryContainer.copy(alpha = if (glass.isDark) 0.15f else 0.65f))
+                    .border(1.dp, colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .clickable(onClick = onShareApp)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(colorScheme.primary.copy(alpha = 0.20f))
+                            .border(1.dp, colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ShareGlyphIcon(tint = colorScheme.primary, size = 18.dp)
+                    }
+                    Column {
+                        Text("Share This App", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
+                        Text("Invite friends & worship teams", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
+                    }
+                }
+                ChevronRightIcon(tint = colorScheme.primary, size = 18.dp)
             }
 
             Row(

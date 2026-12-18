@@ -1,34 +1,45 @@
 package com.casipong.worshiphim.music.feature.home
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement
+import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.audio.ActiveNetworkType
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.casipong.worshiphim.music.core.domain.model.AccentPaletteOption
 import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
@@ -58,31 +69,28 @@ fun AmbientRefractionBackdrop(modifier: Modifier = Modifier) {
         colorScheme.secondaryContainer.copy(alpha = (0.70f * intensityMultiplier).coerceAtMost(1f))
     }
 
-    Canvas(modifier = modifier) {
-        val violetCenter = Offset(x = size.width * 0.12f, y = size.height * 0.04f)
-        val violetRadius = size.width * 0.68f
-        drawCircle(
-            brush = Brush.radialGradient(
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val violetCenter = Offset(x = size.width * 0.12f, y = size.height * 0.04f)
+            val violetRadius = size.width * 0.68f
+            val violetBrush = Brush.radialGradient(
                 colors = listOf(topLeftGlow, Color.Transparent),
                 center = violetCenter,
                 radius = violetRadius
-            ),
-            radius = violetRadius,
-            center = violetCenter
-        )
-
-        val goldCenter = Offset(x = size.width * 0.92f, y = size.height * 0.30f)
-        val goldRadius = size.width * 0.62f
-        drawCircle(
-            brush = Brush.radialGradient(
+            )
+            val goldCenter = Offset(x = size.width * 0.92f, y = size.height * 0.30f)
+            val goldRadius = size.width * 0.62f
+            val goldBrush = Brush.radialGradient(
                 colors = listOf(midRightGlow, Color.Transparent),
                 center = goldCenter,
                 radius = goldRadius
-            ),
-            radius = goldRadius,
-            center = goldCenter
-        )
-    }
+            )
+            onDrawBehind {
+                drawCircle(brush = violetBrush, radius = violetRadius, center = violetCenter)
+                drawCircle(brush = goldBrush, radius = goldRadius, center = goldCenter)
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,32 +108,33 @@ fun HomeFeedBody(
     onSeeTrending: () -> Unit,
     onSeeHymns: () -> Unit,
     onSeeShelf: (String, List<WorshipTrack>) -> Unit = { _, _ -> },
+    onOpenConnectionStatus: () -> Unit = {},
     hasMiniPlayer: Boolean = false,
-    listState: LazyListState = rememberLazyListState(
-        initialFirstVisibleItemIndex = 0,
-        initialFirstVisibleItemScrollOffset = 0
-    ),
+    listState: LazyListState = rememberLazyListState(0, 0),
     modifier: Modifier = Modifier
 ) {
-    val hasContent = feed.spotlight != null ||
-        feed.quickPicks.isNotEmpty() ||
-        feed.trending.isNotEmpty() ||
-        feed.devotionalHymns.isNotEmpty() ||
-        feed.extraShelves.isNotEmpty()
+    val hasContent = feed.spotlight != null || feed.quickPicks.isNotEmpty() || feed.trending.isNotEmpty() || feed.devotionalHymns.isNotEmpty() || feed.extraShelves.isNotEmpty()
+    var failedArtworkIds by remember { mutableStateOf(emptySet<String>()) }
+    val onArtFail: (String) -> Unit = { id -> failedArtworkIds = failedArtworkIds + id }
+    fun List<WorshipTrack>.withCover() = filter { it.hasCoverPhoto && it.id !in failedArtworkIds }
+    val visibleSpotlight = feed.spotlight?.takeIf { it.hasCoverPhoto && it.id !in failedArtworkIds }
+    val visibleQuickPicks = feed.quickPicks.withCover(); val visibleTrending = feed.trending.withCover(); val visibleDevotional = feed.devotionalHymns.withCover()
 
     LaunchedEffect(listState, hasContent, isLoadingMore, isRefreshing, isBackgroundRefreshing, feed.extraShelves.size) {
         if (!hasContent || isLoadingMore || isRefreshing || isBackgroundRefreshing) return@LaunchedEffect
         snapshotFlow {
-            val layoutInfo = listState.layoutInfo
-            val total = layoutInfo.totalItemsCount
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            total > 0 && lastVisible >= total - 2
-        }
-            .distinctUntilChanged()
-            .collect { shouldLoadMore ->
-                if (shouldLoadMore) onLoadMore()
-            }
+            val info = listState.layoutInfo
+            info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 5
+        }.distinctUntilChanged().collect { if (it) onLoadMore() }
     }
+
+    val context = LocalContext.current
+    val appContainer = remember(context) { (context.applicationContext as? WorshipHimApplication)?.container }
+    val networkType by appContainer?.networkQualityResolver?.networkType?.collectAsState() ?: remember { mutableStateOf(ActiveNetworkType.WIFI) }
+    val isOffline = networkType == ActiveNetworkType.OFFLINE
+    val downloadedEntities by appContainer?.database?.savedTrackDao()?.observeOfflineDownloads()?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val localTracks by appContainer?.catalogRepository?.localTracks?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val offlineTracks = remember(downloadedEntities, localTracks) { (downloadedEntities.map { it.toDomain() } + localTracks).distinctBy { it.id } }
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -138,57 +147,89 @@ fun HomeFeedBody(
         contentPadding = PaddingValues(top = 16.dp, bottom = if (hasMiniPlayer) 180.dp else 104.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp)
     ) {
-        item(key = "section_for_you") {
-            val spotlight = feed.spotlight
-            if (spotlight != null) {
+        if (isOffline) {
+            item(key = "offline-banner") {
+                val shape = RoundedCornerShape(14.dp)
+                Text(
+                    text = "Offline Mode • Playing downloaded & on-device worship",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), shape)
+                        .clickable(onClick = onOpenConnectionStatus)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+            }
+            if (offlineTracks.isNotEmpty()) {
+                item(key = "offline-library-shelf") {
+                    WorshipCarouselSection(
+                        title = "Downloaded & On-Device",
+                        tracks = offlineTracks,
+                        onSeeAllClick = { onSeeShelf("Downloaded & On-Device", offlineTracks) },
+                        onTrackClick = onSelectTrack
+                    )
+                }
+            }
+        }
+        item(key = "section_for_you", contentType = "spotlight") {
+            if (visibleSpotlight != null) {
                 HeroSpotlightSection(
-                    track = spotlight,
-                    isPlayingCurrent = isPlaying && activeTrackId == spotlight.id,
-                    onPlayClick = onSelectTrack
+                    track = visibleSpotlight,
+                    isPlayingCurrent = isPlaying && activeTrackId == visibleSpotlight.id,
+                    onPlayClick = onSelectTrack,
+                    onArtworkFailed = { onArtFail(visibleSpotlight.id) }
                 )
             } else {
                 HeroSpotlightSkeleton()
             }
         }
-        if (feed.quickPicks.isNotEmpty()) {
-            item(key = "section_quick_picks") {
+        if (visibleQuickPicks.isNotEmpty()) {
+            item(key = "section_quick_picks", contentType = "quick_picks") {
                 QuickWorshipPicksSection(
-                    tracks = feed.quickPicks,
-                    onTrackClick = onSelectTrack
+                    tracks = visibleQuickPicks,
+                    onTrackClick = onSelectTrack,
+                    onArtworkFailed = onArtFail
                 )
             }
         }
 
-        if (feed.trending.isNotEmpty()) {
-            item(key = "section_trending_ccm") {
+        if (visibleTrending.isNotEmpty()) {
+            item(key = "section_trending_ccm", contentType = "carousel") {
                 WorshipCarouselSection(
                     title = "Trending CCM & Gospel",
-                    tracks = feed.trending,
-                    onSeeAllClick = { onSeeShelf("Trending CCM & Gospel", feed.trending) },
-                    onTrackClick = onSelectTrack
+                    tracks = visibleTrending,
+                    onSeeAllClick = { onSeeShelf("Trending CCM & Gospel", visibleTrending) },
+                    onTrackClick = onSelectTrack,
+                    onArtworkFailed = onArtFail
                 )
             }
         }
-        if (feed.devotionalHymns.isNotEmpty()) {
-            item(key = "section_devotional_hymns") {
+        if (visibleDevotional.isNotEmpty()) {
+            item(key = "section_devotional_hymns", contentType = "carousel") {
                 WorshipCarouselSection(
                     title = "Hymns & Acoustic Devotion",
-                    tracks = feed.devotionalHymns,
-                    onSeeAllClick = { onSeeShelf("Hymns & Acoustic Devotion", feed.devotionalHymns) },
-                    onTrackClick = onSelectTrack
+                    tracks = visibleDevotional,
+                    onSeeAllClick = { onSeeShelf("Hymns & Acoustic Devotion", visibleDevotional) },
+                    onTrackClick = onSelectTrack,
+                    onArtworkFailed = onArtFail
                 )
             }
         }
-        items(items = feed.extraShelves, key = { "shelf_${it.id}" }) { shelf ->
-            WorshipCarouselSection(
-                title = shelf.title,
-                tracks = shelf.tracks,
-                onSeeAllClick = { onSeeShelf(shelf.title, shelf.tracks) },
-                onTrackClick = onSelectTrack
-            )
+        items(items = feed.extraShelves, key = { "shelf_${it.id}" }, contentType = { "carousel" }) { shelf ->
+            val shelfTracks = shelf.tracks.withCover()
+            if (shelfTracks.isNotEmpty()) {
+                WorshipCarouselSection(
+                    title = shelf.title,
+                    tracks = shelfTracks,
+                    onSeeAllClick = { onSeeShelf(shelf.title, shelfTracks) },
+                    onTrackClick = onSelectTrack,
+                    onArtworkFailed = onArtFail
+                )
+            }
         }
         if (isLoadingMore) {
-            item(key = "home-loading-more") {
+            item(key = "home-loading-more", contentType = "loading") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

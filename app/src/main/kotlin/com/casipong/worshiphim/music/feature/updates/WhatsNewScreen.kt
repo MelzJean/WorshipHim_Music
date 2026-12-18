@@ -4,8 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import com.casipong.worshiphim.music.core.ui.theme.ScreenTransitions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,8 +149,8 @@ fun WhatsNewScreen(
 
         AnimatedVisibility(
             visible = isFullHistoryOpen,
-            enter = slideInVertically(initialOffsetY = { it }),
-            exit = slideOutVertically(targetOffsetY = { it })
+            enter = ScreenTransitions.drillEnter,
+            exit = ScreenTransitions.drillExit
         ) {
             UpdateHistoryScreen(
                 onDismiss = { isFullHistoryOpen = false },

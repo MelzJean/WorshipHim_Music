@@ -1,10 +1,12 @@
 package com.casipong.worshiphim.music.feature.playlist
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +19,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import com.casipong.worshiphim.music.WorshipHimApplication
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +48,7 @@ import com.casipong.worshiphim.music.feature.artist.MoreVertDotsIcon
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 import com.casipong.worshiphim.music.feature.library.DownloadDoneIcon
 import com.casipong.worshiphim.music.feature.player.DynamicMeshBackdrop
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 
 @Composable
 fun PlaylistDetailScreen(
@@ -52,7 +61,12 @@ fun PlaylistDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var isSavedOffline by rememberSaveable(detail.id) { mutableStateOf(true) }
+    val appContainer = remember(context) { (context.applicationContext as? WorshipHimApplication)?.container }
+    val scope = rememberCoroutineScope()
+    val offlineDownloads by appContainer?.database?.savedTrackDao()?.observeOfflineDownloads()?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val downloadedIds = remember(offlineDownloads) { offlineDownloads.map { it.id }.toSet() }
+    val playlistTracks = remember(detail.tracks) { detail.tracks.map { it.track } }
+    val isSavedOffline = detail.tracks.isNotEmpty() && detail.tracks.all { it.track.id in downloadedIds }
 
     BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
@@ -70,11 +84,12 @@ fun PlaylistDetailScreen(
             PlaylistStickyTopBar(
                 onBackClick = onDismiss,
                 onMoreClick = {
-                    Toast.makeText(
-                        context,
-                        "\"${detail.title}\" setlist copied",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val text = buildString {
+                        appendLine(detail.title)
+                        detail.tracks.forEachIndexed { idx, item -> appendLine("${idx + 1}. ${item.track.title} — ${item.track.artist}") }
+                    }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text.trim()) }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share ${detail.title}"))
                 }
             )
 
@@ -87,13 +102,27 @@ fun PlaylistDetailScreen(
                     PlaylistHeroHeader(
                         detail = detail,
                         isSavedOffline = isSavedOffline,
-                        onToggleSaved = { isSavedOffline = !isSavedOffline },
+                        onToggleSaved = {
+                            val dm = appContainer?.downloadManager ?: return@PlaylistHeroHeader
+                            if (!isSavedOffline) {
+                                val toDownload = detail.tracks.filter { it.track.id !in downloadedIds }
+                                toDownload.forEach { dm.enqueueDownload(it.track) }
+                                Toast.makeText(context, "Downloading ${toDownload.size} tracks for offline playback", Toast.LENGTH_SHORT).show()
+                            } else {
+                                scope.launch { detail.tracks.forEach { dm.deleteDownload(it.track.id) } }
+                                Toast.makeText(context, "Removed playlist downloads", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         onOpenQueue = onOpenQueue,
                         onShuffleClick = {
-                            detail.tracks.randomOrNull()?.let { onSelectTrack(it.track) }
+                            val first = playlistTracks.randomOrNull() ?: return@PlaylistHeroHeader
+                            val ac = appContainer?.audioController
+                            if (ac != null) ac.startWorshipMix(first, playlistTracks) else onSelectTrack(first)
                         },
                         onPlayClick = {
-                            detail.tracks.firstOrNull()?.let { onSelectTrack(it.track) }
+                            val first = playlistTracks.firstOrNull() ?: return@PlaylistHeroHeader
+                            val ac = appContainer?.audioController
+                            if (ac != null) ac.playTrack(first, playlistTracks) else onSelectTrack(first)
                         }
                     )
                 }
@@ -122,9 +151,12 @@ fun PlaylistDetailScreen(
                         key = { it.track.id }
                     ) { item ->
                         PlaylistTrackRow(
-                            item = item,
+                            item = item.copy(isDownloaded = item.isDownloaded || item.track.id in downloadedIds),
                             isActive = item.track.id == activeTrackId,
-                            onClick = { onSelectTrack(item.track) }
+                            onClick = {
+                                val ac = appContainer?.audioController
+                                if (ac != null) ac.playTrack(item.track, playlistTracks) else onSelectTrack(item.track)
+                            }
                         )
                     }
                 }
@@ -152,6 +184,7 @@ private fun PlaylistTrackRow(
         else -> colorScheme.outlineVariant.copy(alpha = 0.60f)
     }
     val shape = RoundedCornerShape(16.dp)
+    val onInspectTrack = LocalInspectTrack.current
 
     Row(
         modifier = Modifier
@@ -161,7 +194,7 @@ private fun PlaylistTrackRow(
             .clip(shape)
             .background(cardBg)
             .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { onInspectTrack(item.track) })
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -194,7 +227,11 @@ private fun PlaylistTrackRow(
 
         if (item.isDownloaded) {
             DownloadDoneIcon(tint = colorScheme.secondary, size = 18.dp)
-        } else {
+        }
+        IconButton(
+            onClick = { onInspectTrack(item.track) },
+            modifier = Modifier.size(32.dp)
+        ) {
             MoreVertDotsIcon(tint = colorScheme.onSurfaceVariant)
         }
     }

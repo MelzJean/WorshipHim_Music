@@ -18,12 +18,17 @@ import com.casipong.worshiphim.music.core.data.WorshipCatalogRepository
 import com.casipong.worshiphim.music.core.data.WorshipMusicRepository
 import com.casipong.worshiphim.music.core.data.WorshipPreferenceStore
 import com.casipong.worshiphim.music.core.data.download.WorshipDownloadManager
+import com.casipong.worshiphim.music.core.data.local.DailyPlaybackDeviceBackup
+import com.casipong.worshiphim.music.core.data.local.LikedSongsDeviceBackup
+import com.casipong.worshiphim.music.core.data.local.PlaylistsDeviceBackup
+import com.casipong.worshiphim.music.core.data.local.RecentlyPlayedDeviceBackup
+import com.casipong.worshiphim.music.core.data.local.WorshipRecapDeviceBackup
 import com.casipong.worshiphim.music.core.data.local.WorshipDatabase
 import com.casipong.worshiphim.music.core.datastore.PlaybackSessionStore
 import com.casipong.worshiphim.music.core.datastore.SettingsRepository
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
-import com.casipong.worshiphim.music.core.network.AiMinusOneClient
 import com.casipong.worshiphim.music.core.network.ExploreRemoteDataSource
+import com.casipong.worshiphim.music.core.network.ImagePrefetcher
 import com.casipong.worshiphim.music.core.network.JamendoDataSource
 import com.casipong.worshiphim.music.core.network.LrcLibDataSource
 import com.casipong.worshiphim.music.core.network.NewPipeDownloader
@@ -31,13 +36,16 @@ import com.casipong.worshiphim.music.core.network.RadioBrowserDataSource
 import com.casipong.worshiphim.music.core.network.WorshipHttpClient
 import com.casipong.worshiphim.music.core.network.WorshipLyricsRepository
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
+import com.casipong.worshiphim.music.core.notifications.NewWorshipReleaseWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val httpClient by lazy { WorshipHttpClient.instance }
     val database by lazy { WorshipDatabase.create(appContext) }
@@ -48,9 +56,6 @@ class AppContainer(context: Context) {
     val radioBrowserDataSource by lazy { RadioBrowserDataSource(httpClient) }
     val jamendoDataSource by lazy { JamendoDataSource(httpClient, networkQualityResolver) }
     val worshipStreamDataSource by lazy { WorshipStreamDataSource() }
-    val aiMinusOneClient by lazy {
-        AiMinusOneClient(appContext, settingsRepository, worshipStreamDataSource, database.savedTrackDao())
-    }
     val exploreRemoteDataSource by lazy { ExploreRemoteDataSource() }
     val lrcLibDataSource by lazy { LrcLibDataSource(httpClient) }
     val lyricsRepository by lazy {
@@ -101,6 +106,7 @@ class AppContainer(context: Context) {
             qualityResolver = networkQualityResolver,
             savedTrackDao = database.savedTrackDao(),
             playbackHistoryDao = database.playbackHistoryDao(),
+            dailyPlaybackDao = database.dailyPlaybackDao(),
             downloadManager = downloadManager,
             streamDataSource = worshipStreamDataSource,
             preferenceStore = preferenceStore,
@@ -117,14 +123,34 @@ class WorshipHimApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        // Warm up NewPipe, Room DB, and cached/online worship catalogs off the main thread.
+        // Warm up cached Home feed + thumbnails immediately in parallel with NewPipe & session init.
         appScope.launch {
-            runCatching { NewPipeDownloader.ensureInitialized() }
-            runCatching { container.database.openHelper.writableDatabase }
-            runCatching { container.playbackSessionStore.readSession() }
-            runCatching { container.catalogRepository.loadCachedFeed(HomeGenre.FOR_YOU) }
-            runCatching { container.catalogRepository.refreshCatalog() }
-            runCatching { container.musicRepository.refreshOnlineCatalog() }
+            val cachedJob = async {
+                val safUri = runCatching { container.settingsRepository.settingsFlow.first().downloadDirectoryUri }.getOrDefault("")
+                runCatching { LikedSongsDeviceBackup.restoreIfEmpty(this@WorshipHimApplication, container.database.savedTrackDao(), safUri) }
+                runCatching { PlaylistsDeviceBackup.restoreIfEmpty(this@WorshipHimApplication, container.database.playlistDao(), container.database.savedTrackDao(), safUri) }
+                runCatching { RecentlyPlayedDeviceBackup.restoreIfEmpty(this@WorshipHimApplication, container.database.savedTrackDao(), safUri) }
+                runCatching { WorshipRecapDeviceBackup.restoreIfEmpty(this@WorshipHimApplication, container.database.playbackHistoryDao(), safUri) }
+                runCatching { DailyPlaybackDeviceBackup.restoreIfEmpty(this@WorshipHimApplication, container.database.dailyPlaybackDao(), safUri) }
+                runCatching { container.catalogRepository.loadCachedFeed(HomeGenre.FOR_YOU) }.getOrNull()
+            }
+            val newPipeJob = async { runCatching { NewPipeDownloader.ensureInitialized() } }
+            launch { runCatching { NewWorshipReleaseWorker.schedule(this@WorshipHimApplication) } }
+            launch { runCatching { container.playbackSessionStore.readSession() } }
+            launch { runCatching { container.musicRepository.refreshOnlineCatalog() } }
+
+            val cached = cachedJob.await()
+            if (cached != null) {
+                val urls = (listOfNotNull(cached.spotlight) + cached.quickPicks + cached.trending)
+                    .map { it.artworkUrl }
+                runCatching { ImagePrefetcher.prefetchThumbnails(this@WorshipHimApplication, urls, maxCount = 14) }
+            }
+            newPipeJob.await()
+            if (cached == null) {
+                runCatching { container.catalogRepository.refreshCatalog(HomeGenre.FOR_YOU) }
+            } else if (!container.catalogRepository.hasFreshCache(HomeGenre.FOR_YOU)) {
+                runCatching { container.catalogRepository.refreshCacheSilently(HomeGenre.FOR_YOU) }
+            }
         }
     }
 

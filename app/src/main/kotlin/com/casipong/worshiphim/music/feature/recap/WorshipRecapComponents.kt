@@ -1,9 +1,11 @@
 package com.casipong.worshiphim.music.feature.recap
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +39,7 @@ import com.casipong.worshiphim.music.core.domain.model.RecapTopTrackItem
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 
 @Composable
 fun TopMinistryAndStyleRow(
@@ -154,6 +157,7 @@ fun RecapTrackRow(
     }
     val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
     val shape = RoundedCornerShape(16.dp)
+    val onInspectTrack = LocalInspectTrack.current
 
     Row(
         modifier = modifier
@@ -162,7 +166,7 @@ fun RecapTrackRow(
             .clip(shape)
             .background(cardBg)
             .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { onInspectTrack(item.track) })
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

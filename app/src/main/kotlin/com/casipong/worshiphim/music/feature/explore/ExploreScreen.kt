@@ -8,25 +8,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
+import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
+import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.home.WorshipCarouselSection
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,6 +41,9 @@ fun ExploreScreen(
     onMinistryClick: (WorshipMinistry) -> Unit,
     onSearchSubmit: () -> Unit,
     onToggleTheme: () -> Unit,
+    onOpenRecentlyPlayed: () -> Unit = {},
+    onOpenPlaylist: (PlaylistDetailData) -> Unit = {},
+    onOpenLiked: (List<WorshipTrack>) -> Unit = {},
     hasMiniPlayer: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -54,6 +62,21 @@ fun ExploreScreen(
         )
     } else null
     val exploreState = exploreViewModel?.uiState?.collectAsState()?.value ?: ExploreUiState()
+    val recentEntities by appContainer?.database?.savedTrackDao()?.observeRecentlyPlayed()?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val recentTracks = remember(recentEntities) { recentEntities.map { it.toDomain() } }
+    val likedEntities by appContainer?.database?.savedTrackDao()?.observeFavorites()?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val likedTracks = remember(likedEntities) { likedEntities.map { it.toDomain() } }
+
+    val listState = rememberLazyListState(0, 0)
+    var hasUserScrolled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { inProgress ->
+            if (inProgress) hasUserScrolled = true
+        }
+    }
+    LaunchedEffect(likedTracks.isNotEmpty(), recentTracks.isNotEmpty(), exploreState.newReleases.isNotEmpty()) {
+        if (!hasUserScrolled) listState.scrollToItem(0)
+    }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val normalizedQuery = searchQuery.trim()
@@ -75,7 +98,8 @@ fun ExploreScreen(
                 exploreViewModel?.onQueryChange(it)
             },
             onSearchSubmit = onSearchSubmit,
-            onToggleTheme = onToggleTheme
+            onToggleTheme = onToggleTheme,
+            onOpenRecentlyPlayed = onOpenRecentlyPlayed
         )
 
         if (exploreState.isLoading) {
@@ -84,10 +108,11 @@ fun ExploreScreen(
 
         PullToRefreshBox(
             isRefreshing = exploreState.isLoading,
-            onRefresh = { exploreViewModel?.refreshExploreFeed() },
+            onRefresh = { exploreViewModel?.refreshExploreFeed(userInitiated = true) },
             modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 16.dp, bottom = if (hasMiniPlayer) 180.dp else 104.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp)
@@ -99,6 +124,28 @@ fun ExploreScreen(
                             tracks = exploreState.searchResults,
                             onSeeAllClick = onSearchSubmit,
                             onTrackClick = { track -> exploreViewModel?.playTrack(track) }
+                        )
+                    }
+                }
+
+                if (normalizedQuery.isEmpty() && likedTracks.isNotEmpty()) {
+                    item(key = "explore-liked-songs") {
+                        WorshipCarouselSection(
+                            title = "Liked Worship Songs",
+                            tracks = likedTracks.take(10),
+                            onSeeAllClick = { onOpenLiked(likedTracks) },
+                            onTrackClick = { track -> exploreViewModel?.playTrack(track, likedTracks) }
+                        )
+                    }
+                }
+
+                if (normalizedQuery.isEmpty() && recentTracks.isNotEmpty()) {
+                    item(key = "explore-recently-played") {
+                        WorshipCarouselSection(
+                            title = "Recently Played",
+                            tracks = recentTracks.take(10),
+                            onSeeAllClick = onOpenRecentlyPlayed,
+                            onTrackClick = { track -> exploreViewModel?.playTrack(track, recentTracks) }
                         )
                     }
                 }
@@ -163,7 +210,7 @@ fun ExploreScreen(
                     item(key = "curated-playlists") {
                         CuratedPlaylistsSection(
                             playlists = exploreState.curatedPlaylists,
-                            onPlaylistClick = { playlist -> exploreViewModel?.playPlaylist(playlist) }
+                            onPlaylistClick = { playlist -> exploreViewModel?.openPlaylist(playlist, onOpenPlaylist) }
                         )
                     }
                 }
@@ -176,7 +223,7 @@ fun ExploreScreen(
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .padding(horizontal = 16.dp)
-                                .clickable { exploreViewModel?.refreshExploreFeed() }
+                                .clickable { exploreViewModel?.refreshExploreFeed(userInitiated = true) }
                         )
                     }
                 }

@@ -1,0 +1,91 @@
+package com.casipong.worshiphim.music.core.notifications
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.domain.model.HomeGenre
+import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.network.NewPipeDownloader
+import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Periodically checks YouTube for newly uploaded worship/praise songs and notifies the user. */
+class NewWorshipReleaseWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val seenIds = prefs.getStringSet(KEY_SEEN_IDS, null).orEmpty()
+
+        val tracks = runCatching {
+            NewPipeDownloader.ensureInitialized()
+            val dataSource = (applicationContext as? WorshipHimApplication)
+                ?.container?.worshipStreamDataSource ?: WorshipStreamDataSource()
+            RELEASE_QUERIES.flatMap { query ->
+                dataSource.searchWorshipTracks(query = query, genre = HomeGenre.FOR_YOU, limit = 5)
+            }.distinctBy { it.id }
+        }.getOrNull() ?: return@withContext Result.retry()
+
+        if (tracks.isEmpty()) return@withContext Result.success()
+
+        val currentIds = tracks.map { it.id }.toSet()
+        if (seenIds.isEmpty()) {
+            // Seed baseline on first run so existing songs don't trigger spam notifications.
+            prefs.edit().putStringSet(KEY_SEEN_IDS, currentIds.take(MAX_SEEN_IDS).toSet()).apply()
+            return@withContext Result.success()
+        }
+
+        val newTracks = tracks.filter { it.id !in seenIds }
+        val latestNew: WorshipTrack? = newTracks.firstOrNull()
+        if (latestNew != null) {
+            WorshipReleaseNotifier.notifyNewRelease(applicationContext, latestNew)
+        }
+
+        val merged = (currentIds + seenIds).take(MAX_SEEN_IDS).toSet()
+        prefs.edit().putStringSet(KEY_SEEN_IDS, merged).apply()
+        Result.success()
+    }
+
+    companion object {
+        private const val WORK_NAME = "new_worship_releases"
+        private const val PREFS_NAME = "worship_release_alerts"
+        private const val KEY_SEEN_IDS = "seen_release_ids"
+        private const val MAX_SEEN_IDS = 120
+        private const val CHECK_INTERVAL_HOURS = 6L
+
+        private val RELEASE_QUERIES = listOf(
+            "Victory Worship new song",
+            "Musikatha new worship",
+            "Malayang Pilipino worship",
+            "Elevation Worship new song",
+            "Maverick City Music new song"
+        )
+
+        fun schedule(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val request = PeriodicWorkRequestBuilder<NewWorshipReleaseWorker>(
+                CHECK_INTERVAL_HOURS,
+                TimeUnit.HOURS
+            )
+                .setConstraints(constraints)
+                .build()
+            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+                WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+    }
+}

@@ -21,12 +21,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.casipong.worshiphim.music.core.domain.model.BottomNavTab
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
@@ -84,26 +87,31 @@ private fun FloatingCapsuleBottomNav(
     onTabSelected: (BottomNavTab) -> Unit,
     liquidState: LiquidState
 ) {
-    val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
+    val glass = LocalLiquidGlassColors.current
+    val season = remember { HomeSeason.current() }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .trueLiquidGlassPill(liquidState)
-            .padding(6.dp),
+            .shadow(
+                elevation = 10.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.22f),
+                spotColor = Color.Black.copy(alpha = 0.28f)
+            )
+            .clip(CircleShape)
+            .background(colorScheme.surfaceContainerHigh)
+            .seasonalNavEffect(season = season, glass = glass, colorScheme = colorScheme)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BottomNavTab.entries.forEach { tab ->
             val selected = tab == selectedTab
-            val pillBg = if (selected) {
-                colorScheme.primaryContainer.copy(alpha = if (glass.isDark) 0.25f else 0.80f)
-            } else {
-                Color.Transparent
-            }
+            val pillBg = if (selected) colorScheme.secondaryContainer else Color.Transparent
             val contentColor = if (selected) {
-                colorScheme.primary
+                colorScheme.onSecondaryContainer
             } else {
                 colorScheme.onSurfaceVariant
             }
@@ -114,28 +122,31 @@ private fun FloatingCapsuleBottomNav(
                     .clip(CircleShape)
                     .background(pillBg)
                     .clickable { onTabSelected(tab) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 17.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 when (tab) {
                     BottomNavTab.HOME -> HomeGlyphIcon(
                         tint = contentColor,
-                        size = 18.dp
+                        size = 20.dp
                     )
                     BottomNavTab.EXPLORE -> ExploreCompassIcon(
                         tint = contentColor,
-                        size = 18.dp
+                        size = 20.dp
                     )
                     BottomNavTab.LIBRARY -> LibraryMusicIcon(
                         tint = contentColor,
-                        size = 18.dp
+                        size = 20.dp
                     )
                 }
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = tab.label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = contentColor,
                     maxLines = 1
                 )

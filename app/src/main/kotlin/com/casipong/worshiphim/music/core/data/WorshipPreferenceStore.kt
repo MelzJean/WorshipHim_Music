@@ -54,6 +54,18 @@ class WorshipPreferenceStore(context: Context) {
             .take(limit)
             .toList()
 
+    @Synchronized
+    fun removeSearchQuery(query: String) {
+        val current = recentSearchQueries(MAX_SEARCH_HISTORY).toMutableList()
+        current.removeAll { it.equals(query.trim(), ignoreCase = true) }
+        prefs.edit().putString(KEY_SEARCH_HISTORY, current.joinToString("\n")).apply()
+    }
+
+    @Synchronized
+    fun clearSearchHistory() {
+        prefs.edit().remove(KEY_SEARCH_HISTORY).apply()
+    }
+
     fun totalSignals(): Int = prefs.getInt(KEY_TOTAL_SIGNALS, 0)
 
     fun topGenres(limit: Int = 2): List<HomeGenre> =

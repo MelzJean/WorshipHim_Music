@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.data.download.DownloadStatus
@@ -34,10 +35,8 @@ fun TrackInfoAndChordsSection(
     isLiked: Boolean,
     isDownloaded: Boolean = false,
     downloadStatus: DownloadStatus? = null,
-    isKaraokeEnabled: Boolean = false,
     onToggleLike: () -> Unit,
     onDownloadClick: () -> Unit = {},
-    onToggleKaraoke: () -> Unit = {},
     onArtistClick: () -> Unit,
     onOutputClick: () -> Unit,
     onSoakingClick: () -> Unit,
@@ -86,20 +85,6 @@ fun TrackInfoAndChordsSection(
                     SleepMoonIcon(tint = colorScheme.secondary, size = 14.dp)
                 }
             }
-            item(key = "karaoke-toggle") {
-                val karaokeBg = if (isKaraokeEnabled) colorScheme.secondaryContainer.copy(alpha = 0.45f) else pillBg
-                val karaokeBorder = if (isKaraokeEnabled) colorScheme.secondary.copy(alpha = 0.60f) else pillBorder
-                val karaokeTint = if (isKaraokeEnabled) colorScheme.secondary else colorScheme.primary
-                QuickActionPill(
-                    label = if (isKaraokeEnabled) "Vocals Off" else "Karaoke",
-                    bg = karaokeBg,
-                    border = karaokeBorder,
-                    textColor = if (isKaraokeEnabled) colorScheme.secondary else colorScheme.onSurface,
-                    onClick = onToggleKaraoke
-                ) {
-                    KaraokeMicIcon(muted = isKaraokeEnabled, tint = karaokeTint, size = 14.dp)
-                }
-            }
             item(key = "chords-lyrics") {
                 QuickActionPill(label = "Chords • WorshipHim", bg = pillBg, border = pillBorder, onClick = onChordsClick) {
                     ExploreCategoryGlyph(icon = ExploreCategoryIcon.MUSIC_NOTE, tint = colorScheme.primary, size = 14.dp)
@@ -125,6 +110,6 @@ internal fun QuickActionPill(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         icon()
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = textColor)
+        Text(text = label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = textColor)
     }
 }

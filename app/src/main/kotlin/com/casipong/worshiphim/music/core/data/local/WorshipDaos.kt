@@ -21,8 +21,17 @@ interface SavedTrackDao {
     @Query("SELECT * FROM saved_tracks WHERE lastPlayedAt > 0 ORDER BY lastPlayedAt DESC LIMIT :limit")
     suspend fun getRecentlyPlayed(limit: Int = 10): List<SavedTrackEntity>
 
+    @Query("SELECT * FROM saved_tracks WHERE lastPlayedAt > 0 ORDER BY lastPlayedAt DESC LIMIT 100")
+    suspend fun getAllRecentlyPlayed(): List<SavedTrackEntity>
+
+    @Query("UPDATE saved_tracks SET lastPlayedAt = 0 WHERE lastPlayedAt > 0")
+    suspend fun clearRecentlyPlayed()
+
     @Query("SELECT * FROM saved_tracks WHERE isFavorite = 1 ORDER BY lastPlayedAt DESC, title ASC LIMIT :limit")
     suspend fun getFavoriteTracks(limit: Int = 10): List<SavedTrackEntity>
+
+    @Query("SELECT * FROM saved_tracks WHERE isFavorite = 1 ORDER BY title ASC")
+    suspend fun getAllFavorites(): List<SavedTrackEntity>
 
     @Query("SELECT * FROM saved_tracks WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): SavedTrackEntity?
@@ -67,6 +76,10 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY createdAtMs DESC")
     fun observePlaylistsWithTracks(): Flow<List<PlaylistWithTracks>>
 
+    @Transaction
+    @Query("SELECT * FROM playlists ORDER BY createdAtMs DESC")
+    suspend fun getAllPlaylistsWithTracks(): List<PlaylistWithTracks>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaylist(playlist: PlaylistEntity)
 
@@ -88,9 +101,33 @@ interface PlaybackHistoryDao {
     @Query("SELECT * FROM playback_history ORDER BY lastPlayedAt DESC LIMIT :limit")
     suspend fun getRecentHistory(limit: Int = 10): List<PlaybackHistoryEntity>
 
+    @Query("SELECT * FROM playback_history ORDER BY lastPlayedAt DESC")
+    suspend fun getAllHistory(): List<PlaybackHistoryEntity>
+
     @Query("SELECT * FROM playback_history WHERE trackId = :trackId AND monthKey = :monthKey LIMIT 1")
     suspend fun get(trackId: String, monthKey: String): PlaybackHistoryEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: PlaybackHistoryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<PlaybackHistoryEntity>)
+}
+
+@Dao
+interface DailyPlaybackDao {
+    @Query("SELECT * FROM daily_playback WHERE dayKey = :dayKey ORDER BY playCount DESC, totalListenedMs DESC")
+    suspend fun getByDay(dayKey: String): List<DailyPlaybackEntity>
+
+    @Query("SELECT * FROM daily_playback ORDER BY lastPlayedAt DESC")
+    suspend fun getAll(): List<DailyPlaybackEntity>
+
+    @Query("SELECT * FROM daily_playback WHERE trackId = :trackId AND dayKey = :dayKey LIMIT 1")
+    suspend fun get(trackId: String, dayKey: String): DailyPlaybackEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: DailyPlaybackEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<DailyPlaybackEntity>)
 }

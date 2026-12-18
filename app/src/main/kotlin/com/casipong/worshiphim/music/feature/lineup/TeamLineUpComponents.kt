@@ -1,8 +1,10 @@
 package com.casipong.worshiphim.music.feature.lineup
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.PlayPauseGlyph
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 
 @Composable
 fun ServiceInfoCard(
@@ -162,6 +165,7 @@ fun TeamLineUpSongRow(
         colorScheme.primaryContainer.copy(alpha = if (glass.isDark) 0.25f else 0.70f)
     }
     val badgeColor = if (item.useSecondaryBadge) colorScheme.secondary else colorScheme.primary
+    val onInspectTrack = LocalInspectTrack.current
 
     Row(
         modifier = modifier
@@ -170,7 +174,7 @@ fun TeamLineUpSongRow(
             .clip(shape)
             .background(cardBg)
             .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { onInspectTrack(item.track) })
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

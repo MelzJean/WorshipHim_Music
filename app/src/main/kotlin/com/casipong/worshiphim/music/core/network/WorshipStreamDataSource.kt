@@ -61,7 +61,7 @@ class WorshipStreamDataSource {
         if (base.isBlank()) return@withContext emptyList()
         runCatching {
             NewPipeDownloader.ensureInitialized()
-            if (loadMore) return@runCatching loadMoreTracks(base, genre, query, limit)
+            if (loadMore && searchNextPages.containsKey(base)) return@runCatching loadMoreTracks(base, genre, query, limit)
 
             val official = linkedMapOf<String, WorshipTrack>()
             collectPage(base, listOf("music_songs"), genre, query, official, fetchPage2 = false)
@@ -131,8 +131,11 @@ class WorshipStreamDataSource {
     ): List<WorshipTrack> = withContext(Dispatchers.IO) {
         val queries = if (genre == HomeGenre.FOR_YOU && !customQueries.isNullOrEmpty()) customQueries else queriesForGenre(genre)
         coroutineScope {
-            queries.map { (q, itemGenre) -> async { searchWorshipTracks(query = q, genre = itemGenre, limit = 8) } }
-                .awaitAll().flatten().distinctBy { it.id }
+            queries.map { (q, itemGenre) ->
+                async {
+                    kotlinx.coroutines.withTimeoutOrNull(4_500L) { runCatching { searchWorshipTracks(q, itemGenre, 8) }.getOrDefault(emptyList()) }.orEmpty()
+                }
+            }.awaitAll().flatten().distinctBy { it.id }
         }
     }
 
@@ -141,14 +144,13 @@ class WorshipStreamDataSource {
         return (listOf(entry.streamUrl) + entry.fallbackUrls).distinct()
     }
 
-    fun getCachedMimeType(pageUrl: String): String? =
-        streamUrlCache.get(pageUrl)?.mimeType
-
-    fun getCachedStreamInfo(videoIdOrUrl: String): StreamInfo? =
-        StreamUrlCache.normalizeKey(videoIdOrUrl)?.let { streamInfoCache[it] }
-
+    fun getCachedMimeType(pageUrl: String, streamUrl: String? = null): String? {
+        val entry = streamUrlCache.get(pageUrl)
+        return if (!streamUrl.isNullOrBlank()) entry?.urlMimeTypes?.get(streamUrl) ?: MultiSourceStreamExtractor.inferAudioMimeType(streamUrl)
+        else entry?.mimeType
+    }
+    fun getCachedStreamInfo(videoIdOrUrl: String): StreamInfo? = StreamUrlCache.normalizeKey(videoIdOrUrl)?.let { streamInfoCache[it] }
     fun evictStreamCache(videoIdOrUrl: String) = streamUrlCache.evict(videoIdOrUrl)
-
     fun evictOnError(videoIdOrUrl: String, error: Throwable?) = streamUrlCache.evictIfForbidden(videoIdOrUrl, error)
 
     suspend fun resolveAudioStream(videoId: String, forceRefresh: Boolean = false): CachedStreamEntry? {
@@ -217,7 +219,7 @@ class WorshipStreamDataSource {
             relatedTracksCache[key] = related
             if (streamUrlCache.get(key) == null) {
                 val (urls, mimeType) = info.extractPlayableAudioUrlsWithMime()
-                urls.firstOrNull()?.let { primary -> streamUrlCache.put(key, primary, mimeType, urls.drop(1)) }
+                urls.firstOrNull()?.let { primary -> streamUrlCache.put(key, primary, mimeType, urls.drop(1), info.extractAudioMimeMap()) }
             }
             related
         }.getOrDefault(emptyList())

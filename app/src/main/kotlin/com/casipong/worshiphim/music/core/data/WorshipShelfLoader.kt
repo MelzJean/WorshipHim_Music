@@ -129,18 +129,26 @@ internal object WorshipShelfLoader {
         startCursor: Int,
         batchSize: Int,
         existingIds: MutableSet<String>,
-        sessionSeed: Long
+        sessionSeed: Long,
+        onShelfReady: (suspend (WorshipShelf) -> Unit)? = null
     ): Pair<List<WorshipShelf>, Int> {
         if (templates.isEmpty()) return emptyList<WorshipShelf>() to startCursor
         var cursor = startCursor
         val loopCount = cursor / templates.size
         val paginate = loopCount > 0 || Random(sessionSeed + cursor).nextBoolean()
+        val suffixes = listOf("live" to "Live", "acoustic" to "Acoustic", "session" to "Sessions", "chords" to "Praise")
         val batch = (0 until batchSize).map {
             val template = templates[cursor % templates.size]
+            val cycle = cursor / templates.size
             cursor++
-            ShelfSeed("shelf-${template.id}-$sessionSeed-$cursor", template.title, template.query, template.genre)
+            if (cycle > 0) {
+                val suffix = suffixes[(cycle - 1) % suffixes.size]
+                ShelfSeed("shelf-${template.id}-$sessionSeed-$cursor", "${template.title} • ${suffix.second}", "${template.query} ${suffix.first}", template.genre)
+            } else {
+                ShelfSeed("shelf-${template.id}-$sessionSeed-$cursor", template.title, template.query, template.genre)
+            }
         }
-        val shelves = fetchShelfBatch(streamDataSource, batch, existingIds, loadMore = paginate)
+        val shelves = fetchShelfBatch(streamDataSource, batch, existingIds, loadMore = paginate, onShelfReady = onShelfReady)
         return shelves to cursor
     }
 

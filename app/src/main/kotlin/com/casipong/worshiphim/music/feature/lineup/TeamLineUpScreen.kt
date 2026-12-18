@@ -32,12 +32,13 @@ import kotlinx.coroutines.delay
 fun TeamLineUpScreen(
     onSelectTrack: (WorshipTrack) -> Unit,
     onDismiss: () -> Unit,
+    backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var isSyncing by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
     LaunchedEffect(isSyncing) {
         if (isSyncing) {

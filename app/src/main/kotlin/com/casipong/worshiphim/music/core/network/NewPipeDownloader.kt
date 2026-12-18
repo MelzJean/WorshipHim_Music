@@ -68,6 +68,19 @@ class NewPipeDownloader(
         const val BROWSER_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val ANDROID_YT_USER_AGENT =
+            "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip"
+        private const val IOS_YT_USER_AGENT =
+            "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)"
+
+        fun userAgentForStreamUrl(url: String): String {
+            val lower = url.lowercase()
+            return when {
+                "c=android" in lower -> ANDROID_YT_USER_AGENT
+                "c=ios" in lower -> IOS_YT_USER_AGENT
+                else -> BROWSER_USER_AGENT
+            }
+        }
 
         @Volatile
         private var initialized = false
@@ -84,7 +97,20 @@ class NewPipeDownloader(
             }
         }
 
-        fun playbackOkHttpClient(): OkHttpClient = instance.client
+        private val playbackClient: OkHttpClient by lazy {
+            instance.client.newBuilder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    val urlStr = req.url.toString()
+                    val updated = if ("googlevideo.com" in urlStr.lowercase()) {
+                        req.newBuilder().header("User-Agent", userAgentForStreamUrl(urlStr)).build()
+                    } else req
+                    chain.proceed(updated)
+                }
+                .build()
+        }
+
+        fun playbackOkHttpClient(): OkHttpClient = playbackClient
 
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)

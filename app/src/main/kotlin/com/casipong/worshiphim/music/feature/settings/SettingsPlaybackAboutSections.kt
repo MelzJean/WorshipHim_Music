@@ -23,6 +23,7 @@ fun PlaybackDspSection(
     crossfadeSeconds: Float,
     gaplessEnabled: Boolean,
     loudnessNorm: Boolean,
+    uniformVolume: Boolean,
     usbDacBitPerfect: Boolean,
     keepScreenOnLyrics: Boolean,
     dynamicLockscreenWallpaper: Boolean,
@@ -31,6 +32,7 @@ fun PlaybackDspSection(
     onCrossfadeChange: (Float) -> Unit,
     onGaplessChange: (Boolean) -> Unit,
     onLoudnessChange: (Boolean) -> Unit,
+    onUniformVolumeChange: (Boolean) -> Unit,
     onUsbDacChange: (Boolean) -> Unit,
     onKeepScreenChange: (Boolean) -> Unit,
     onDynamicLockscreenWallpaperChange: (Boolean) -> Unit,
@@ -72,6 +74,13 @@ fun PlaybackDspSection(
             subtitle = "ReplayGain for hymns & live anthems",
             checked = loudnessNorm,
             onCheckedChange = onLoudnessChange
+        )
+        HorizontalDivider(color = dividerColor)
+        SettingsSwitchRow(
+            title = "Uniform Volume",
+            subtitle = if (uniformVolume) "All tracks play at the same loudness" else "Dynamic loudness based on album",
+            checked = uniformVolume,
+            onCheckedChange = onUniformVolumeChange
         )
         HorizontalDivider(color = dividerColor)
         SettingsSwitchRow(

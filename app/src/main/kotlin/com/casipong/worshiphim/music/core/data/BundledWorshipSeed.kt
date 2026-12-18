@@ -59,8 +59,8 @@ object BundledWorshipSeed {
         }
         val prioritized = if (seed == 0L) base else base.shuffled(kotlin.random.Random(seed + genre.ordinal))
         val spotlight = prioritized.firstOrNull()
-        val quickPicks = prioritized.drop(1).take(4)
-        val trending = prioritized.drop(5).take(6).ifEmpty { prioritized.take(6) }
+        val quickPicks = prioritized.drop(1).take(8)
+        val trending = prioritized.drop(9).take(8).ifEmpty { prioritized.take(8) }
         val devotional = prioritized
             .filter { it.genre == HomeGenre.HYMNS || it.genre == HomeGenre.ACOUSTIC || it.genre == HomeGenre.SOAKING }
             .ifEmpty { prioritized.takeLast(4) }

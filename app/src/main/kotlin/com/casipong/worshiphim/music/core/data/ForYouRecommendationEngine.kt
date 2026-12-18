@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 
 data class UserWorshipProfile(
@@ -91,7 +92,7 @@ internal class ForYouRecommendationEngine(
         profile.topTagalogArtists.take(2).reversed().forEach { artist ->
             base.add(0, "$artist Tagalog worship" to HomeGenre.CONTEMPORARY)
         }
-        return base.distinctBy { it.first.lowercase() }.take(8)
+        return base.distinctBy { it.first.lowercase() }.take(4)
     }
 
     suspend fun fetchProgressiveShelves(
@@ -103,26 +104,26 @@ internal class ForYouRecommendationEngine(
         onShelfReady: (suspend (WorshipShelf) -> Unit)? = null
     ): List<WorshipShelf> {
         val profile = buildUserProfile()
-        val plan = buildShelfPlan(profile, startShelfIndex, count + 2, sessionSeed)
+        val plan = buildShelfPlan(profile, startShelfIndex, count + 1, sessionSeed)
         val mutex = Mutex()
         val results = mutableListOf<WorshipShelf>()
         coroutineScope {
             plan.forEach { seed ->
                 launch {
-                    val tracks = runCatching {
-                        streamDataSource.searchWorshipTracks(seed.query, seed.genre, TRACKS_PER_SHELF, loadMore)
-                    }.getOrDefault(emptyList())
+                    val tracks = withTimeoutOrNull(SHELF_QUERY_TIMEOUT_MS) {
+                        runCatching {
+                            streamDataSource.searchWorshipTracks(seed.query, seed.genre, TRACKS_PER_SHELF, loadMore = false)
+                        }.getOrDefault(emptyList())
+                    }.orEmpty()
                     val isForeign = seed.id.startsWith(FOREIGN_PREFIX)
                     val shelf = mutex.withLock {
                         if (results.size >= count) return@withLock null
-                        val filtered = tracks.filter { track ->
-                            val validTier = if (isForeign) {
-                                TagalogWorshipClassifier.isModernRelease(track, MIN_MODERN_YEAR)
-                            } else {
-                                TagalogWorshipClassifier.isModernStrictTagalog(track, MIN_MODERN_YEAR)
-                            }
-                            validTier && existingIds.add(track.id)
-                        }.take(TRACKS_PER_SHELF)
+                        val prioritized = if (isForeign) {
+                            tracks.sortedByDescending { TagalogWorshipClassifier.isModernRelease(it, MIN_MODERN_YEAR) }
+                        } else {
+                            tracks.sortedByDescending { TagalogWorshipClassifier.isStrictTagalogWorship(it.title, it.artist) }
+                        }
+                        val filtered = prioritized.filter { existingIds.add(it.id) }.take(TRACKS_PER_SHELF)
                         if (filtered.size < MIN_TRACKS_PER_SHELF) null
                         else WorshipShelf(seed.id, seed.title, seed.genre, filtered).also { results += it }
                     }
@@ -149,13 +150,25 @@ internal class ForYouRecommendationEngine(
             val shelfIndex = startIndex + offset
             val useForeign = shouldUseForeignShelf(shelfIndex, profile.foreignAffinityRatio)
             val pool = if (useForeign) foreignPool else tagalogPool
-            var picked = pool[(if (useForeign) fCursor++ else tCursor++) % pool.size]
+            val rawIndex = if (useForeign) fCursor++ else tCursor++
+            var picked = pool[rawIndex % pool.size]
             var guard = 0
             while (!usedTitles.add(picked.title.lowercase()) && guard < pool.size) {
-                picked = pool[(if (useForeign) fCursor++ else tCursor++) % pool.size]
+                val nextIdx = if (useForeign) fCursor++ else tCursor++
+                picked = pool[nextIdx % pool.size]
                 guard++
             }
-            picked.copy(id = "${picked.id}-$sessionSeed-$shelfIndex")
+            val cycle = rawIndex / pool.size
+            if (cycle > 0) {
+                val suffix = INFINITE_SUFFIXES[(cycle - 1) % INFINITE_SUFFIXES.size]
+                picked.copy(
+                    id = "${picked.id}-$sessionSeed-$shelfIndex",
+                    title = "${picked.title} • ${suffix.second}",
+                    query = "${picked.query} ${suffix.first}"
+                )
+            } else {
+                picked.copy(id = "${picked.id}-$sessionSeed-$shelfIndex")
+            }
         }
     }
 
@@ -180,7 +193,13 @@ internal class ForYouRecommendationEngine(
             ShelfSeed("tagalog-musikatha", "Musikatha & Malayang Pilipino", "Musikatha Malayang Pilipino worship", HomeGenre.CONTEMPORARY),
             ShelfSeed("tagalog-faithmusic", "Faithmusic Manila", "Faithmusic Manila Tagalog worship", HomeGenre.CONTEMPORARY),
             ShelfSeed("tagalog-acoustic", "Tagalog Acoustic Worship", "Tagalog acoustic worship 2024 2025", HomeGenre.ACOUSTIC),
-            ShelfSeed("tagalog-overflow", "Overflow TV & His Life", "Overflow TV His Life Tagalog worship", HomeGenre.CONTEMPORARY)
+            ShelfSeed("tagalog-overflow", "Overflow TV & His Life", "Overflow TV His Life Tagalog worship", HomeGenre.CONTEMPORARY),
+            ShelfSeed("tagalog-rommel", "Rommel Guevara & Classics", "Rommel Guevara Tagalog worship", HomeGenre.CONTEMPORARY),
+            ShelfSeed("tagalog-jesus", "Jesus One Generation", "Jesus One Generation Tagalog worship", HomeGenre.CONTEMPORARY),
+            ShelfSeed("tagalog-ccf", "CCF & Sunday Worship", "Tagalog Sunday worship service live", HomeGenre.ANTHEMS),
+            ShelfSeed("tagalog-soaking", "Tagalog Soaking & Prayer", "Tagalog soaking worship instrumental", HomeGenre.SOAKING),
+            ShelfSeed("tagalog-hymns", "Tagalog Hymns & Choir", "Papuri Singers Tagalog hymns", HomeGenre.HYMNS),
+            ShelfSeed("tagalog-opm-new", "Fresh OPM Praise", "OPM Christian praise worship 2025 2026", HomeGenre.CONTEMPORARY)
         ).shuffled(Random(seed))
         return (personal + defaults).distinctBy { it.title.lowercase() }
     }
@@ -198,7 +217,11 @@ internal class ForYouRecommendationEngine(
         val defaults = listOf(
             ShelfSeed("${FOREIGN_PREFIX}new", "New International Worship", "New Christian worship songs 2025 2026", HomeGenre.CONTEMPORARY),
             ShelfSeed("${FOREIGN_PREFIX}global", "Global Praise Anthems", "Modern Christian praise worship 2025 2026", HomeGenre.ANTHEMS),
-            ShelfSeed("${FOREIGN_PREFIX}acoustic", "International Acoustic Worship", "Modern acoustic worship 2025 2026", HomeGenre.ACOUSTIC)
+            ShelfSeed("${FOREIGN_PREFIX}acoustic", "International Acoustic Worship", "Modern acoustic worship 2025 2026", HomeGenre.ACOUSTIC),
+            ShelfSeed("${FOREIGN_PREFIX}elevation", "Elevation & Maverick City", "Elevation Worship Maverick City 2025", HomeGenre.CONTEMPORARY),
+            ShelfSeed("${FOREIGN_PREFIX}bethel", "Bethel & Hillsong Anthems", "Bethel Music Hillsong Worship", HomeGenre.ANTHEMS),
+            ShelfSeed("${FOREIGN_PREFIX}soaking", "Deep Prayer & Soaking", "Christian soaking worship instrumental", HomeGenre.SOAKING),
+            ShelfSeed("${FOREIGN_PREFIX}gospel", "Gospel Choir & Praise", "Contemporary gospel choir worship", HomeGenre.GOSPEL_CHOIR)
         ).shuffled(Random(seed))
         return (personal + searchSeeds + defaults).distinctBy { it.title.lowercase() }
     }
@@ -207,6 +230,17 @@ internal class ForYouRecommendationEngine(
         internal const val FOREIGN_PREFIX = "foreign-"
         private const val MIN_MODERN_YEAR = 2024
         private const val MIN_TRACKS_PER_SHELF = 3
-        private const val TRACKS_PER_SHELF = 12
+        private const val TRACKS_PER_SHELF = 16
+        private const val SHELF_QUERY_TIMEOUT_MS = 7_000L
+        private val INFINITE_SUFFIXES = listOf(
+            "live" to "Live",
+            "acoustic" to "Acoustic",
+            "session" to "Sessions",
+            "lyrics" to "Sing-Along",
+            "medley" to "Medley",
+            "worship" to "Worship",
+            "chords" to "Chords",
+            "instrumental" to "Instrumental"
+        )
     }
 }

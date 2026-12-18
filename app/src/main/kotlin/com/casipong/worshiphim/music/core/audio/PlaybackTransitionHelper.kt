@@ -110,7 +110,7 @@ internal class PlaybackTransitionHelper(
             val primary = urls.firstOrNull() ?: return@launch
             if (controller.mediaItemCount <= controller.currentMediaItemIndex + 1) {
                 controller.addMediaItem(
-                    buildExoMediaItem(nextTrack, primary, streamDataSource.getCachedMimeType(nextTrack.streamUrl))
+                    buildExoMediaItem(nextTrack, primary, streamDataSource.getCachedMimeType(nextTrack.streamUrl, primary))
                 )
             }
         }

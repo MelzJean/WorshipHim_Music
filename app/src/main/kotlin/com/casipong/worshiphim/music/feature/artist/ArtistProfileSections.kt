@@ -1,8 +1,10 @@
 package com.casipong.worshiphim.music.feature.artist
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +31,7 @@ import com.casipong.worshiphim.music.core.domain.model.ArtistSongItem
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 import com.casipong.worshiphim.music.feature.player.GraphicEqIcon
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 
 @Composable
 fun PopularSongRow(
@@ -45,6 +49,7 @@ fun PopularSongRow(
     val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
     val shape = RoundedCornerShape(16.dp)
 
+    val onInspectTrack = LocalInspectTrack.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -53,7 +58,7 @@ fun PopularSongRow(
             .clip(shape)
             .background(cardBg)
             .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { onInspectTrack(item.track) })
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -91,7 +96,12 @@ fun PopularSongRow(
         }
         if (isActive) {
             GraphicEqIcon(tint = colorScheme.primary, size = 18.dp)
-        } else {
+        }
+        val onInspectTrack = LocalInspectTrack.current
+        IconButton(
+            onClick = { onInspectTrack(item.track) },
+            modifier = Modifier.size(32.dp)
+        ) {
             MoreVertDotsIcon(tint = colorScheme.onSurfaceVariant)
         }
     }

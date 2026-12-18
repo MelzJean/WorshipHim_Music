@@ -6,7 +6,8 @@ data class CachedStreamEntry(
     val streamUrl: String,
     val mimeType: String,
     val expiresAtMs: Long,
-    val fallbackUrls: List<String> = emptyList()
+    val fallbackUrls: List<String> = emptyList(),
+    val urlMimeTypes: Map<String, String> = emptyMap()
 )
 
 class StreamUrlCache(
@@ -29,7 +30,8 @@ class StreamUrlCache(
         videoIdOrUrl: String,
         streamUrl: String,
         mimeType: String,
-        fallbackUrls: List<String> = emptyList()
+        fallbackUrls: List<String> = emptyList(),
+        urlMimeTypes: Map<String, String> = emptyMap()
     ) {
         val key = normalizeKey(videoIdOrUrl) ?: return
         val cleanUrl = streamUrl.trim()
@@ -38,7 +40,8 @@ class StreamUrlCache(
             streamUrl = cleanUrl,
             mimeType = mimeType.ifBlank { "audio/mp4" },
             expiresAtMs = System.currentTimeMillis() + ttlMs,
-            fallbackUrls = fallbackUrls.filter { it.isNotBlank() && it != cleanUrl }
+            fallbackUrls = fallbackUrls.filter { it.isNotBlank() && it != cleanUrl },
+            urlMimeTypes = urlMimeTypes
         )
     }
 

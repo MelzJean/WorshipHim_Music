@@ -16,6 +16,7 @@ import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.network.ImagePrefetcher
+import com.casipong.worshiphim.music.core.ui.WorshipHaptics
 
 
 @Stable
@@ -104,6 +105,7 @@ fun rememberHomePlaybackBridge(selectedGenre: HomeGenre): HomePlaybackBridge {
         isLoadingMore = homeState?.isLoadingMore == true,
         errorMessage = homeState?.errorMessage,
         onSelectTrack = { track ->
+            WorshipHaptics.tap(context)
             if (homeViewModel != null) {
                 if (playbackState?.currentTrack?.id == track.id) {
                     appContainer.audioController.playPause()

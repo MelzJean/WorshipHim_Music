@@ -31,6 +31,7 @@ import com.casipong.worshiphim.music.core.ui.theme.DarkOnSecondary
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.artist.VerifiedBadgeIcon
 import com.casipong.worshiphim.music.feature.home.PlayPauseGlyph
+import com.casipong.worshiphim.music.feature.home.SearchGlyphIcon
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 import com.casipong.worshiphim.music.feature.library.ChevronRightIcon
 
@@ -197,5 +198,44 @@ fun SearchPlaylistRow(
             )
         }
         ChevronRightIcon(tint = colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun RecentSearchesSection(
+    searches: List<String>,
+    onSelectQuery: (String) -> Unit,
+    onRemoveQuery: (String) -> Unit,
+    onClearAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val glass = LocalLiquidGlassColors.current
+    val rowBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.55f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+    val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.35f else 0.55f)
+    val shape = RoundedCornerShape(14.dp)
+
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Recent Searches", style = MaterialTheme.typography.titleMedium, color = colorScheme.onSurface)
+            Text(
+                text = "Clear",
+                style = MaterialTheme.typography.labelLarge,
+                color = colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClearAll).padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
+        searches.forEach { term ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(shape).background(rowBg).border(1.dp, border, shape)
+                    .clickable { onSelectQuery(term) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SearchGlyphIcon(tint = colorScheme.onSurfaceVariant, size = 16.dp)
+                Text(term, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                CloseGlyphIcon(tint = colorScheme.onSurfaceVariant, size = 16.dp, modifier = Modifier.clickable { onRemoveQuery(term) })
+            }
+        }
     }
 }

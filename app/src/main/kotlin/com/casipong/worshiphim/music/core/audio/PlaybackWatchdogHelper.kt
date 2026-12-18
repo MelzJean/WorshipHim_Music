@@ -169,6 +169,11 @@ internal class PlaybackWatchdogController(
             controller.pause()
         } else {
             clearPendingPause()
+            if (controller.playerError != null) {
+                val track = currentTrack ?: return
+                onLoadQueue(queue.ifEmpty { listOf(track) }, track, controller.currentPosition.coerceAtLeast(0L))
+                return
+            }
             if (controller.playbackState == Player.STATE_IDLE || controller.playbackState == Player.STATE_ENDED) {
                 if (controller.playbackState == Player.STATE_ENDED) controller.seekTo(0L)
                 controller.prepare()

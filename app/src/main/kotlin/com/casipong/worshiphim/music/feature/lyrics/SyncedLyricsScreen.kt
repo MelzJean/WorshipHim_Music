@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,6 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.player.ChevronDownIcon
 import com.casipong.worshiphim.music.feature.player.DynamicMeshBackdrop
-import com.casipong.worshiphim.music.feature.player.KaraokeMicIcon
 
 @Composable
 fun SyncedLyricsScreen(
@@ -66,7 +66,6 @@ fun SyncedLyricsScreen(
         factory = SyncedLyricsViewModel.factory(track, container.lyricsRepository)
     )
     val state by vm.uiState.collectAsState()
-    val isKaraokeEnabled = track.sourceBadge == "AI Minus-One"
     val positionMs by container.audioController.currentPositionMs.collectAsState()
     val durationMs by container.audioController.durationMs.collectAsState()
     val totalMs = durationMs.coerceAtLeast(track.durationMs).coerceAtLeast(1L)
@@ -74,9 +73,9 @@ fun SyncedLyricsScreen(
     val activeIndex = remember(effectivePosMs, state.lines) {
         state.lines.indexOfLast { it.timestampMs <= effectivePosMs }.coerceAtLeast(0)
     }
-    var showEditDialog by remember { mutableStateOf(false) }
+    var showEditDialog by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled && !showEditDialog, onBack = onDismiss)
 
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         DynamicMeshBackdrop(track = track, modifier = Modifier.fillMaxSize())
@@ -84,8 +83,6 @@ fun SyncedLyricsScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             LyricsTopHeader(
                 track = track,
-                isKaraokeEnabled = isKaraokeEnabled,
-                onToggleKaraoke = { container.audioController.setKaraokeModeEnabled(!isKaraokeEnabled) },
                 onDismiss = onDismiss,
                 onEditClick = { showEditDialog = true }
             )
@@ -157,8 +154,6 @@ fun SyncedLyricsScreen(
 @Composable
 private fun LyricsTopHeader(
     track: WorshipTrack,
-    isKaraokeEnabled: Boolean,
-    onToggleKaraoke: () -> Unit,
     onDismiss: () -> Unit,
     onEditClick: () -> Unit
 ) {
@@ -167,9 +162,6 @@ private fun LyricsTopHeader(
     val headerBg = if (glass.isDark) colorScheme.surface.copy(alpha = 0.40f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.80f)
     val btnBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.65f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
     val btnBorder = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f)
-    val karaokeBg = if (isKaraokeEnabled) colorScheme.secondaryContainer.copy(alpha = 0.40f) else btnBg
-    val karaokeBorder = if (isKaraokeEnabled) colorScheme.secondary.copy(alpha = 0.60f) else btnBorder
-    val karaokeTint = if (isKaraokeEnabled) colorScheme.secondary else colorScheme.primary
 
     Column(modifier = Modifier.fillMaxWidth().background(headerBg).statusBarsPadding().padding(top = 12.dp)) {
         Row(
@@ -187,25 +179,10 @@ private fun LyricsTopHeader(
                 Text(text = track.artist, style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier.clip(CircleShape).background(karaokeBg).border(1.dp, karaokeBorder, CircleShape)
-                        .clickable(onClick = onToggleKaraoke).padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    KaraokeMicIcon(muted = isKaraokeEnabled, tint = karaokeTint, size = 15.dp)
-                    Text(
-                        text = if (isKaraokeEnabled) "Vocals Off" else "Karaoke",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isKaraokeEnabled) colorScheme.secondary else colorScheme.onSurface
-                    )
-                }
-                Box(
-                    modifier = Modifier.size(36.dp).clip(CircleShape).background(btnBg).border(1.dp, btnBorder, CircleShape).clickable(onClick = onEditClick),
-                    contentAlignment = Alignment.Center
-                ) { EditPencilIcon(tint = colorScheme.onSurface, size = 18.dp) }
-            }
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(btnBg).border(1.dp, btnBorder, CircleShape).clickable(onClick = onEditClick),
+                contentAlignment = Alignment.Center
+            ) { EditPencilIcon(tint = colorScheme.onSurface, size = 18.dp) }
         }
         HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.30f else 0.50f))
     }

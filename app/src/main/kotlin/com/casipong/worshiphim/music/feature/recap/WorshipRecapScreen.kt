@@ -41,6 +41,7 @@ fun WorshipRecapScreen(
     onSelectTrack: (WorshipTrack) -> Unit,
     onSelectMinistry: (WorshipMinistry) -> Unit,
     onDismiss: () -> Unit,
+    backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -113,7 +114,7 @@ fun WorshipRecapScreen(
         }
     }
 
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
     Box(
         modifier = modifier

@@ -5,6 +5,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.network.MultiSourceStreamExtractor
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ internal fun handlePlayerErrorAction(
     activeCandidateUrls: List<String>,
     activeCandidateIndex: Int,
     retriedFreshExtract: Boolean,
+    retriedAlternateSearch: Boolean,
     context: Context,
     savedTrackDao: SavedTrackDao,
     streamDataSource: WorshipStreamDataSource,
@@ -25,18 +27,29 @@ internal fun handlePlayerErrorAction(
     onRetryCandidate: (Int, String) -> Unit,
     onFreshStreamsReady: (List<String>) -> Unit,
     onMarkRetried: () -> Unit,
+    onMarkAlternateRetried: () -> Unit,
     onError: (String) -> Unit
 ) {
     if (controller != null && track != null && isRetryableStreamError(error)) {
-        val isFormatOrGoneError = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
-            error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        val failedUrl = activeCandidateUrls.getOrNull(activeCandidateIndex)
+        val failedMime = failedUrl?.let(MultiSourceStreamExtractor::inferAudioMimeType)
+        val isFormatError = isFormatOrDecodingError(error)
+        val isGoneError = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
         val nextIdx = activeCandidateIndex + 1
         val maxRetries = minOf(activeCandidateUrls.size, 6)
-        if (!isFormatOrGoneError && nextIdx < maxRetries) {
+        if (isFormatError) {
+            val altIdx = (nextIdx until maxRetries).firstOrNull { idx ->
+                val candMime = MultiSourceStreamExtractor.inferAudioMimeType(activeCandidateUrls[idx])
+                candMime != null && candMime != failedMime
+            }
+            if (altIdx != null) {
+                onRetryCandidate(altIdx, activeCandidateUrls[altIdx])
+                return
+            }
+        } else if (!isGoneError && nextIdx < maxRetries) {
             onRetryCandidate(nextIdx, activeCandidateUrls[nextIdx])
             return
         }
-        val failedUrl = activeCandidateUrls.getOrNull(activeCandidateIndex)
         if (!retriedFreshExtract && (isLocalPlayableUri(track.streamUrl) || (failedUrl != null && isLocalPlayableUri(failedUrl)))) {
             onMarkRetried()
             scope.launch {
@@ -51,24 +64,45 @@ internal fun handlePlayerErrorAction(
             }
             return
         }
-        if (!retriedFreshExtract && !isLocalPlayableUri(track.streamUrl) && WorshipStreamDataSource.isStreamPageUrl(track.streamUrl)) {
+        if (!retriedFreshExtract && !isLocalPlayableUri(track.streamUrl)) {
             onMarkRetried()
-            streamDataSource.evictStreamCache(track.streamUrl)
+            if (WorshipStreamDataSource.isStreamPageUrl(track.streamUrl)) {
+                streamDataSource.evictStreamCache(track.streamUrl)
+            }
             scope.launch {
                 val fresh = withContext(Dispatchers.IO) {
-                    resolvePlayableUrisAction(context, track, track.streamUrl, savedTrackDao, streamDataSource, forceRefresh = true)
+                    val urlHint = if (WorshipStreamDataSource.isStreamPageUrl(track.streamUrl)) track.streamUrl else ""
+                    resolvePlayableUrisAction(context, track, urlHint, savedTrackDao, streamDataSource, forceRefresh = true)
                 }
-                val reordered = if (failedUrl != null && fresh.firstOrNull() == failedUrl && fresh.size > 1) {
-                    fresh.drop(1) + failedUrl
+                val reordered = when {
+                    isFormatError && failedMime != null -> {
+                        val diff = fresh.filter { MultiSourceStreamExtractor.inferAudioMimeType(it) != failedMime }
+                        val same = fresh.filter { MultiSourceStreamExtractor.inferAudioMimeType(it) == failedMime && it != failedUrl }
+                        diff + same
+                    }
+                    failedUrl != null && fresh.firstOrNull() == failedUrl && fresh.size > 1 -> fresh.drop(1) + failedUrl
+                    else -> fresh
+                }
+                if (reordered.isNotEmpty()) {
+                    onFreshStreamsReady(reordered)
+                } else if (nextIdx < maxRetries) {
+                    onRetryCandidate(nextIdx, activeCandidateUrls[nextIdx])
                 } else {
-                    fresh
+                    onError(friendlyPlaybackError(error))
                 }
-                if (reordered.isNotEmpty()) onFreshStreamsReady(reordered) else onError(friendlyPlaybackError(error))
             }
             return
         }
         if (nextIdx < maxRetries) {
             onRetryCandidate(nextIdx, activeCandidateUrls[nextIdx])
+            return
+        }
+        if (!retriedAlternateSearch && !track.isLocal && !track.isLiveRadio) {
+            onMarkAlternateRetried()
+            scope.launch {
+                val alt = withContext(Dispatchers.IO) { resolveAlternateStreamUrlsAction(track, streamDataSource) }
+                if (alt.isNotEmpty()) onFreshStreamsReady(alt) else onError(friendlyPlaybackError(error))
+            }
             return
         }
     }

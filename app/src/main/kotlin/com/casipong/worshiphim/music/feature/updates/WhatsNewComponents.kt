@@ -1,5 +1,6 @@
 package com.casipong.worshiphim.music.feature.updates
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,10 +16,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.domain.model.DynamicReleaseHighlight
 import com.casipong.worshiphim.music.core.domain.model.DynamicReleaseNotes
@@ -38,6 +44,10 @@ fun UpdateReleaseHeroCard(
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val appIconBitmap = remember(context) {
+        runCatching { context.packageManager.getApplicationIcon(context.packageName).toBitmap().asImageBitmap() }.getOrNull()
+    }
     val cardBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.75f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.92f)
     val isUpToDate = remoteUpdate == null && !isChecking
     val installedVersion = BuildConfig.VERSION_NAME.substringBefore("-")
@@ -64,12 +74,21 @@ fun UpdateReleaseHeroCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(colorScheme.primaryContainer.copy(alpha = 0.25f))
-                    .border(1.dp, colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(16.dp)),
+                    .border(1.dp, colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                DynamicReleaseIcon(icon = heroIcon, tint = colorScheme.primary, size = 20.dp)
+                if (remoteUpdate == null && !isChecking && appIconBitmap != null) {
+                    Image(
+                        bitmap = appIconBitmap,
+                        contentDescription = "WorshipHim Music",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                } else {
+                    DynamicReleaseIcon(icon = heroIcon, tint = colorScheme.primary, size = 20.dp)
+                }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(

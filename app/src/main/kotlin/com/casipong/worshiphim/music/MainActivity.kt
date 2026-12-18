@@ -67,10 +67,11 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val systemDark = isSystemInDarkTheme()
             val isDarkTheme = when (settings.themeMode) {
-                ThemeModeOption.DARK_OBSIDIAN -> true
+                ThemeModeOption.DARK_OBSIDIAN, ThemeModeOption.PURE_MIDNIGHT -> true
                 ThemeModeOption.LIGHT_ALABASTER -> false
                 ThemeModeOption.SYSTEM_AUTO -> systemDark
             }
+            val isPureMidnight = settings.themeMode == ThemeModeOption.PURE_MIDNIGHT
 
             LaunchedEffect(isDarkTheme) {
                 val barStyle = if (isDarkTheme) {
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
             WorshipHimTheme(
                 darkTheme = isDarkTheme,
+                pureMidnight = isPureMidnight,
                 accentPalette = settings.accentPalette,
                 refractionIntensity = settings.refractionIntensity
             ) {
@@ -100,7 +102,7 @@ class MainActivity : ComponentActivity() {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Crossfade(
                         targetState = stage,
-                        animationSpec = tween(durationMillis = 250),
+                        animationSpec = tween(durationMillis = 320),
                         label = "appLaunchStage"
                     ) { currentStage ->
                         when (currentStage) {

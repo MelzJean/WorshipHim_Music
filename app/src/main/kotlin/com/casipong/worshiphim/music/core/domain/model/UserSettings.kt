@@ -12,15 +12,16 @@ data class UserSettings(
     val downloadDirectoryUri: String = "",
     val downloadDirectoryLabel: String = "/storage/emulated/0/Music/WorshipHim",
     val downloadWifiOnly: Boolean = true,
-    val autoDownloadLiked: Boolean = true,
+    val autoDownloadLiked: Boolean = false,
     val autoDownloadLyrics: Boolean = true,
     val crossfadeSeconds: Float = 4.5f,
     val gaplessEnabled: Boolean = true,
     val loudnessNormalization: Boolean = true,
+    val uniformVolumeEnabled: Boolean = false,
     val loudnessBoostEnabled: Boolean = true,
     val bitPerfectUsbDac: Boolean = true,
     val keepScreenOnLyrics: Boolean = true,
-    val dynamicLockscreenWallpaper: Boolean = false,
+    val dynamicLockscreenWallpaper: Boolean = true,
     val sleepTimerIndex: Int = 0,
     val syncChordsWithWorshipHim: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
@@ -31,10 +32,8 @@ data class UserSettings(
     val activeLocalFolderPath: String = "/storage/emulated/0/Music",
     val activeLocalFolderUri: String? = null,
     val lastSeenVersionCode: Int = 0,
-    val minusOneServerUrl: String = DEFAULT_MINUS_ONE_SERVER_URL,
-    val minusOneApiKey: String = ""
-) {
-    companion object {
-        const val DEFAULT_MINUS_ONE_SERVER_URL = "http://161.118.215.141:8080"
-    }
-}
+    val lastDailyRecapDayKey: String = "",
+    val lastWeeklyRecapMilestone: Int = 0,
+    val lastMonthlyRecapMilestone: Int = 0,
+    val lastYearlyRecapYear: Int = 0
+)

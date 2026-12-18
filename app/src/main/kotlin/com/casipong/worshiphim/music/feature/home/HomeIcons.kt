@@ -1,9 +1,12 @@
 package com.casipong.worshiphim.music.feature.home
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import com.casipong.worshiphim.music.R
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -19,27 +22,11 @@ fun WaveformEmblemIcon(
     modifier: Modifier = Modifier,
     size: Dp = 20.dp
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        val stroke = 2.2.dp.toPx()
-        val unitX = this.size.width / 24f
-        val unitY = this.size.height / 24f
-        val bars = listOf(
-            Triple(4f, 10f, 14f),
-            Triple(8f, 6f, 18f),
-            Triple(12f, 4f, 20f),
-            Triple(16f, 7f, 17f),
-            Triple(20f, 10f, 14f)
-        )
-        bars.forEach { (x, y1, y2) ->
-            drawLine(
-                color = tint,
-                start = Offset(x * unitX, y1 * unitY),
-                end = Offset(x * unitX, y2 * unitY),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round
-            )
-        }
-    }
+    Image(
+        painter = painterResource(R.drawable.ic_worshiphim_icon),
+        contentDescription = "WorshipHim Music",
+        modifier = modifier.size(size)
+    )
 }
 
 @Composable

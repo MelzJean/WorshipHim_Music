@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +30,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.core.ui.theme.trueLiquidGlassPill
+import com.casipong.worshiphim.music.feature.home.HomeSeason
+import com.casipong.worshiphim.music.feature.home.seasonalNavEffect
 import io.github.fletchmckee.liquid.LiquidState
 import io.github.fletchmckee.liquid.rememberLiquidState
 
@@ -43,6 +47,8 @@ fun PlayerBottomDock(
     liquidState: LiquidState = rememberLiquidState()
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val glass = LocalLiquidGlassColors.current
+    val season = remember { HomeSeason.current() }
 
     Row(
         modifier = modifier
@@ -50,6 +56,7 @@ fun PlayerBottomDock(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 16.dp)
             .trueLiquidGlassPill(liquidState)
+            .seasonalNavEffect(season = season, glass = glass, colorScheme = colorScheme, drawStandardBorder = false)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically

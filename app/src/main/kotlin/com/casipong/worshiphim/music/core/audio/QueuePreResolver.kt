@@ -24,7 +24,7 @@ internal fun CoroutineScope.preResolveNeighborsAction(
     streamDataSource: WorshipStreamDataSource,
     previousJob: Job?
 ): Job? {
-    if (queue.size <= 1) return previousJob
+    if (queue.size <= 1 || qualityResolver.isOffline()) return previousJob
     val nextIdx = (currentIndex + 1).takeIf { it in queue.indices }
     val targets = listOfNotNull(nextIdx, (currentIndex + 2).takeIf { it in queue.indices }, (currentIndex - 1).takeIf { it in queue.indices })
         .filter { it != currentIndex }
@@ -49,6 +49,7 @@ internal fun CoroutineScope.replenishQueueAction(
     onAppended: (List<WorshipTrack>) -> Unit
 ): Job = launch(Dispatchers.IO) {
     val existingIds = currentQueue.map { it.id }.toSet()
+    val existingTitles = currentQueue.map { SmartQueueBuilder.cleanBaseTitleKey(it.title) }.filter { it.isNotBlank() }.toSet()
     val related = runCatching {
         streamDataSource.getRelatedWorshipTracks(currentTrack.streamUrl, currentTrack.genre)
     }.getOrDefault(emptyList())
@@ -57,10 +58,14 @@ internal fun CoroutineScope.replenishQueueAction(
             streamDataSource.searchWorshipTracks("${currentTrack.artist} worship", currentTrack.genre, limit = 15)
         }.getOrDefault(emptyList())
     } else emptyList()
-    val additions = (related + artistMore)
+    val additions = SmartQueueBuilder.buildUpNextQueue(
+        seedTrack = currentTrack,
+        poolTracks = artistMore,
+        relatedTracks = related,
+        recentlyPlayedIds = existingIds
+    )
         .filter { !it.isLocal && !it.isLiveRadio && it.id !in existingIds }
-        .filter { WorshipSearchFilter.isAllowedInAutoDiscovery(it.title, it.artist, it.durationMs / 1000L, currentTrack.genre.label) }
-        .distinctBy { it.id }
+        .filter { SmartQueueBuilder.cleanBaseTitleKey(it.title) !in existingTitles }
         .take(15)
     if (additions.isNotEmpty()) {
         withContext(Dispatchers.Main.immediate) { onAppended(additions) }

@@ -27,11 +27,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.ui.theme.trueLiquidGlassPill
+import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.core.ui.theme.rainbowLiquidGlassPill
 import io.github.fletchmckee.liquid.LiquidState
 import io.github.fletchmckee.liquid.rememberLiquidState
 
@@ -46,11 +49,12 @@ fun FloatingCapsuleMiniPlayer(
     liquidState: LiquidState = rememberLiquidState()
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val glass = LocalLiquidGlassColors.current
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .trueLiquidGlassPill(liquidState)
+            .rainbowLiquidGlassPill(liquidState)
             .clip(CircleShape)
             .clickable(onClick = onClick)
     ) {
@@ -78,15 +82,15 @@ fun FloatingCapsuleMiniPlayer(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = track.artist,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (glass.isDark) colorScheme.onSurfaceVariant else colorScheme.onSurface.copy(alpha = 0.78f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -117,7 +121,16 @@ fun FloatingCapsuleMiniPlayer(
         } else {
             colorScheme.surfaceContainerHigh
         }
-        val fill = colorScheme.secondary
+        val rainbowFill = Brush.horizontalGradient(
+            colors = listOf(
+                Color(0xFFFF6B9D),
+                Color(0xFFFF9E44),
+                Color(0xFFFABC45),
+                Color(0xFF34D399),
+                Color(0xFF38BDF8),
+                Color(0xFFC084FC)
+            )
+        )
 
         Box(
             modifier = Modifier
@@ -129,7 +142,7 @@ fun FloatingCapsuleMiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .fillMaxHeight()
-                    .background(fill)
+                    .background(rainbowFill)
             )
         }
     }

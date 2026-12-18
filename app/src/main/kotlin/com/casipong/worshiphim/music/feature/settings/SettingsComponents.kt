@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,7 @@ fun SettingsSectionCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSegmentedRow(
     label: String,
@@ -106,14 +108,17 @@ fun SettingsSegmentedRow(
             style = MaterialTheme.typography.labelMedium,
             color = colorScheme.onSurfaceVariant
         )
-        Row(
+        val containerShape = if (options.size > 3) RoundedCornerShape(18.dp) else CircleShape
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(CircleShape)
+                .clip(containerShape)
                 .background(trackBg)
-                .border(1.dp, border, CircleShape)
+                .border(1.dp, border, containerShape)
                 .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            maxItemsInEachRow = if (options.size > 3) 2 else options.size.coerceAtLeast(1)
         ) {
             options.forEachIndexed { index, option ->
                 val selected = index == selectedIndex
@@ -172,7 +177,7 @@ fun SettingsPillGroup(
             ) {
                 Text(
                     text = option,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = if (selected) colorScheme.onPrimary else colorScheme.onSurfaceVariant
                 )
             }

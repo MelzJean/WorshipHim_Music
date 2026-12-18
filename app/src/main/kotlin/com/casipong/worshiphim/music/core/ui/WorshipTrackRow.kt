@@ -1,8 +1,9 @@
 package com.casipong.worshiphim.music.core.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.artist.MoreVertDotsIcon
 import com.casipong.worshiphim.music.feature.home.WorshipArtwork
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 import com.casipong.worshiphim.music.feature.search.SourceBadgePill
 
 fun formatTrackSubtitleMeta(
@@ -62,6 +64,7 @@ fun WorshipTrackRow(
     val shape = RoundedCornerShape(16.dp)
 
     var menuExpanded by remember { mutableStateOf(false) }
+    val onInspectTrack = LocalInspectTrack.current
 
     Row(
         modifier = modifier
@@ -71,7 +74,7 @@ fun WorshipTrackRow(
             .clip(shape)
             .background(cardBg)
             .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { onInspectTrack(track) })
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -123,6 +126,13 @@ fun WorshipTrackRow(
                     onClick = {
                         menuExpanded = false
                         onClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Song Details") },
+                    onClick = {
+                        menuExpanded = false
+                        onInspectTrack(track)
                     }
                 )
             }

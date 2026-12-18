@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.domain.model.LibraryCollectionItem
+import com.casipong.worshiphim.music.core.domain.model.LibraryFilter
 import com.casipong.worshiphim.music.core.domain.model.SearchFilter
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
@@ -48,6 +49,7 @@ fun SearchResultsScreen(
     onSelectPlaylist: (LibraryCollectionItem) -> Unit,
     onDismiss: () -> Unit,
     hasMiniPlayer: Boolean = false,
+    backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -60,14 +62,16 @@ fun SearchResultsScreen(
             factory = SearchViewModel.factory(
                 streamDataSource = appContainer.worshipStreamDataSource,
                 catalogRepository = appContainer.catalogRepository,
-                preferenceStore = appContainer.preferenceStore
+                preferenceStore = appContainer.preferenceStore,
+                networkQualityResolver = appContainer.networkQualityResolver,
+                savedTrackDao = appContainer.database.savedTrackDao()
             )
         )
     } else null
     val uiState by searchViewModel?.uiState?.collectAsState() ?: remember { androidx.compose.runtime.mutableStateOf(SearchUiState()) }
     val listState = rememberLazyListState()
 
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
     val query = uiState.query
     val selectedFilter = uiState.selectedFilter
@@ -90,9 +94,14 @@ fun SearchResultsScreen(
         if (q.isBlank()) null
         else ExploreCatalogData.ministries.firstOrNull { it.name.contains(q, ignoreCase = true) }
     }
-    val matchedPlaylists = remember(q) {
-        if (q.isBlank()) emptyList()
-        else LibraryCatalogData.savedPlaylists.filter { it.title.contains(q, ignoreCase = true) }
+    val customPlaylists by appContainer?.database?.playlistDao()?.observePlaylistsWithTracks()?.collectAsState(initial = emptyList()) ?: remember { androidx.compose.runtime.mutableStateOf(emptyList()) }
+    val matchedPlaylists = remember(q, customPlaylists) {
+        if (q.isBlank()) emptyList() else {
+            val userPls = customPlaylists.map { e ->
+                LibraryCollectionItem(e.playlist.id, e.playlist.name, "${e.tracks.size} tracks • ${e.playlist.description.ifBlank { "Custom Playlist" }}", e.tracks.firstOrNull()?.artworkUrl.orEmpty(), e.tracks.any { it.localUri.isNotBlank() }, LibraryFilter.PLAYLISTS, e.tracks.firstOrNull()?.accentHue ?: 0xFF7C5CFF)
+            }
+            (userPls + LibraryCatalogData.savedPlaylists).distinctBy { it.id }.filter { it.title.contains(q, ignoreCase = true) }
+        }
     }
 
     Box(
@@ -123,10 +132,17 @@ fun SearchResultsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (q.isBlank()) {
-                    item(key = "search-prompt") {
-                        SearchEmptyState(text = "Search worship songs, Tagalog praise, artists, or live radio.")
-                    }
-                } else if (isSearching) {
+                    if (uiState.recentSearches.isNotEmpty()) {
+                        item(key = "recent-searches") {
+                            RecentSearchesSection(
+                                searches = uiState.recentSearches,
+                                onSelectQuery = { searchViewModel?.onQueryChange(it) },
+                                onRemoveQuery = { searchViewModel?.removeSearchHistory(it) },
+                                onClearAll = { searchViewModel?.clearSearchHistory() }
+                            )
+                        }
+                    } else item(key = "search-prompt") { SearchEmptyState(text = "Search worship songs, Tagalog praise, artists, or live radio.") }
+                } else if (isSearching && matchedSongs.isEmpty() && matchedMinistry == null && matchedPlaylists.isEmpty()) {
                     item(key = "search-loading") {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
@@ -134,24 +150,13 @@ fun SearchResultsScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                            Text(
-                                text = "Searching \"$q\"...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text("Searching \"$q\"...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else {
-                    if (matchedMinistry != null &&
-                        (selectedFilter == SearchFilter.TOP || selectedFilter == SearchFilter.MINISTRIES)
-                    ) {
+                    if (matchedMinistry != null && (selectedFilter == SearchFilter.TOP || selectedFilter == SearchFilter.MINISTRIES)) {
                         item(key = "top-result-heading") {
-                            Text(
-                                text = "Top Result",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                            Text("Top Result", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 16.dp))
                         }
                         item(key = "top-result-card") {
                             TopResultCard(

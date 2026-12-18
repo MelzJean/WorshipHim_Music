@@ -6,6 +6,7 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.upgradeThumbnailUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
@@ -13,6 +14,7 @@ import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 class ExploreRemoteDataSource {
+    private val avatarCache = ConcurrentHashMap<String, String>()
 
     suspend fun searchWorshipPlaylists(
         query: String = "Tagalog worship playlist",
@@ -63,6 +65,7 @@ class ExploreRemoteDataSource {
     suspend fun fetchMinistryAvatar(ministryName: String): String? = withContext(Dispatchers.IO) {
         val clean = ministryName.trim()
         if (clean.isBlank()) return@withContext null
+        avatarCache[clean.lowercase()]?.let { return@withContext it }
         runCatching {
             NewPipeDownloader.ensureInitialized()
             val extractor = ServiceList.YouTube.getSearchExtractor(clean, listOf("channels"), "")
@@ -72,6 +75,6 @@ class ExploreRemoteDataSource {
                 .firstOrNull { !it.thumbnails.isNullOrEmpty() }
             val rawThumb = channel?.thumbnails?.maxByOrNull { it.width }?.url?.trim().orEmpty()
             rawThumb.takeIf { it.isNotBlank() }?.let { upgradeThumbnailUrl(it) }
-        }.getOrNull()
+        }.getOrNull()?.also { avatarCache[clean.lowercase()] = it }
     }
 }

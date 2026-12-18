@@ -54,6 +54,8 @@ object GitHubUpdateChecker {
         "https://api.github.com/repos/MelzJean/WorshipHim_Music/releases?per_page=10"
     const val RELEASES_PAGE_URL =
         "https://github.com/MelzJean/WorshipHim_Music/releases"
+    const val LATEST_RELEASE_PAGE_URL =
+        "https://github.com/MelzJean/WorshipHim_Music/releases/latest"
 
     suspend fun checkLatestRelease(
         currentVersion: String = BuildConfig.VERSION_NAME

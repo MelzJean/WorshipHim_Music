@@ -6,8 +6,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import com.casipong.worshiphim.music.core.ui.theme.DarkOnSurfaceVariant
 import com.casipong.worshiphim.music.core.ui.theme.DarkPrimary
 import com.casipong.worshiphim.music.core.ui.theme.DarkSecondary
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 
 @Composable
 fun WorshipArtwork(
@@ -52,7 +55,8 @@ fun WorshipArtwork(
     accentColor: Color,
     modifier: Modifier = Modifier,
     preferMaxRes: Boolean = false,
-    contentScale: ContentScale = ContentScale.Fit
+    contentScale: ContentScale = ContentScale.Fit,
+    onLoadFailed: () -> Unit = {}
 ) {
     WorshipArtworkImage(
         artworkUrl = artworkUrl,
@@ -61,9 +65,10 @@ fun WorshipArtwork(
         modifier = modifier,
         preferMaxRes = preferMaxRes,
         contentScale = contentScale,
+        onLoadFailed = onLoadFailed,
         placeholder = {
-            WaveformEmblemIcon(
-                tint = Color.White.copy(alpha = 0.22f),
+            LibraryMusicIcon(
+                tint = Color.White.copy(alpha = 0.36f),
                 size = 24.dp
             )
         }
@@ -75,6 +80,7 @@ fun HeroSpotlightSection(
     track: WorshipTrack,
     isPlayingCurrent: Boolean,
     onPlayClick: (WorshipTrack) -> Unit,
+    onArtworkFailed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalLiquidGlassColors.current.isDark
@@ -82,18 +88,24 @@ fun HeroSpotlightSection(
     val scrimColor = if (isDark) DarkBackground else Color(0xFF0F172A)
     val fabBg = if (isDark) DarkPrimary.copy(alpha = 0.90f) else colorScheme.primary
     val fabTint = if (isDark) DarkOnPrimary else colorScheme.onPrimary
+    val onInspectTrack = LocalInspectTrack.current
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(256.dp)
             .shadow(if (isDark) 16.dp else 8.dp)
-            .clickable { onPlayClick(track) }
+            .combinedClickable(
+                onClick = { onPlayClick(track) },
+                onLongClick = { onInspectTrack(track) }
+            )
     ) {
         WorshipArtwork(
             artworkUrl = track.artworkUrl,
             contentDescription = "Worship stage bathed in warm gold and violet light",
             accentColor = AccentViolet,
+            contentScale = ContentScale.Crop,
+            onLoadFailed = onArtworkFailed,
             modifier = Modifier.fillMaxSize()
         )
 

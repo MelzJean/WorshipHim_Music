@@ -25,6 +25,11 @@ object ExploreCatalogData {
         WorshipMinistry("min-elevation", "Elevation Worship", "", false, 0xFF4F46E5),
         WorshipMinistry("min-hillsong", "Hillsong Worship", "", true, 0xFFFABC45),
         WorshipMinistry("min-planetshakers", "Planetshakers", "", false, 0xFF7C5CFF),
-        WorshipMinistry("min-maverick", "Maverick City Music", "", true, 0xFFFABC45)
+        WorshipMinistry("min-maverick", "Maverick City Music", "", true, 0xFFFABC45),
+        WorshipMinistry("min-brandon", "Brandon Lake", "", false, 0xFF4F46E5),
+        WorshipMinistry("min-phil", "Phil Wickham", "", true, 0xFFFABC45),
+        WorshipMinistry("min-cece", "CeCe Winans", "", false, 0xFF7C5CFF),
+        WorshipMinistry("min-upperroom", "UPPERROOM", "", true, 0xFFFABC45),
+        WorshipMinistry("min-yeti", "Yeti Salma", "", false, 0xFF4F46E5)
     )
 }

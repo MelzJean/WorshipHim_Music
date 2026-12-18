@@ -1,8 +1,10 @@
 package com.casipong.worshiphim.music.feature.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,16 +31,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.DarkBackground
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.feature.player.LocalInspectTrack
 
 @Composable
 fun QuickWorshipPicksSection(
     tracks: List<WorshipTrack>,
     onTrackClick: (WorshipTrack) -> Unit,
+    onArtworkFailed: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -67,6 +72,7 @@ fun QuickWorshipPicksSection(
                             QuickPickCard(
                                 track = track,
                                 onClick = { onTrackClick(track) },
+                                onArtworkFailed = { onArtworkFailed(track.id) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -84,24 +90,21 @@ fun QuickWorshipPicksSection(
 private fun QuickPickCard(
     track: WorshipTrack,
     onClick: () -> Unit,
+    onArtworkFailed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
-    val cardBg = if (glass.isDark) {
-        colorScheme.surfaceContainer.copy(alpha = 0.65f)
-    } else {
-        colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
-    }
+    val cardBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.65f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
     val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.40f else 0.60f)
     val shape = RoundedCornerShape(16.dp)
-
+    val onInspectTrack = LocalInspectTrack.current
     Row(
         modifier = modifier
             .clip(shape)
             .background(cardBg)
             .border(1.dp, border, shape)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { onInspectTrack(track) })
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -110,6 +113,8 @@ private fun QuickPickCard(
             artworkUrl = track.artworkUrl,
             contentDescription = track.title,
             accentColor = Color(track.accentHue),
+            contentScale = ContentScale.Crop,
+            onLoadFailed = onArtworkFailed,
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(12.dp))
@@ -131,6 +136,7 @@ fun WorshipCarouselSection(
     tracks: List<WorshipTrack>,
     onSeeAllClick: () -> Unit,
     onTrackClick: (WorshipTrack) -> Unit,
+    onArtworkFailed: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -168,11 +174,13 @@ fun WorshipCarouselSection(
         ) {
             items(
                 items = tracks,
-                key = { it.id }
+                key = { it.id },
+                contentType = { "carousel_card" }
             ) { track ->
                 WorshipCarouselCard(
                     track = track,
-                    onClick = { onTrackClick(track) }
+                    onClick = { onTrackClick(track) },
+                    onArtworkFailed = { onArtworkFailed(track.id) }
                 )
             }
         }
@@ -182,16 +190,18 @@ fun WorshipCarouselSection(
 @Composable
 private fun WorshipCarouselCard(
     track: WorshipTrack,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onArtworkFailed: () -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = LocalLiquidGlassColors.current.isDark
+    val onInspectTrack = LocalInspectTrack.current
 
     Column(
         modifier = Modifier
             .width(160.dp)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = { onInspectTrack(track) }),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
@@ -205,6 +215,8 @@ private fun WorshipCarouselCard(
                 artworkUrl = track.artworkUrl,
                 contentDescription = "${track.title} album cover",
                 accentColor = Color(track.accentHue),
+                onLoadFailed = onArtworkFailed,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
             if (isDark) {
@@ -226,21 +238,8 @@ private fun WorshipCarouselCard(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.labelMedium,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 2.dp)
-            )
+            Text(text = track.title, style = MaterialTheme.typography.titleMedium, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = track.artist, style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
         }
     }
 }

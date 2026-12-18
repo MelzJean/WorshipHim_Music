@@ -67,10 +67,13 @@ class NetworkQualityResolver(
         }
     }
 
+    fun isOffline(): Boolean = _networkType.value == ActiveNetworkType.OFFLINE
+
     private fun readCurrentNetworkType(): ActiveNetworkType {
         val cm = connectivityManager ?: return ActiveNetworkType.OFFLINE
         val network = cm.activeNetwork ?: return ActiveNetworkType.OFFLINE
         val caps = cm.getNetworkCapabilities(network) ?: return ActiveNetworkType.OFFLINE
+        if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return ActiveNetworkType.OFFLINE
         return when {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> ActiveNetworkType.WIFI

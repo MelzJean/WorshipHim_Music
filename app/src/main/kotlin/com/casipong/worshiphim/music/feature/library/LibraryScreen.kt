@@ -37,6 +37,7 @@ fun LibraryScreen(
     onOpenLocalAudio: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenTeamLineUp: () -> Unit,
+    onOpenRecentlyPlayed: () -> Unit = {},
     onOpenLiked: (List<com.casipong.worshiphim.music.core.domain.model.WorshipTrack>) -> Unit = {},
     onToggleTheme: () -> Unit,
     hasMiniPlayer: Boolean = false,
@@ -52,7 +53,8 @@ fun LibraryScreen(
                 playbackHistoryDao = appContainer.database.playbackHistoryDao(),
                 downloadManager = appContainer.downloadManager,
                 audioController = appContainer.audioController,
-                musicRepository = appContainer.musicRepository
+                musicRepository = appContainer.musicRepository,
+                appContext = appContainer.appContext
             )
         )
     } else null
@@ -92,7 +94,7 @@ fun LibraryScreen(
             onFilterSelected = { selectedFilter = it },
             onToggleTheme = onToggleTheme,
             onOpenSettings = onOpenSettings,
-            onAddPlaylistClick = { showNewPlaylistDialog = true }
+            onAddPlaylistClick = onCreatePlaylist
         )
 
         LazyColumn(
@@ -117,6 +119,7 @@ fun LibraryScreen(
                 Spacer(modifier = Modifier.height(18.dp))
             }
             libraryPlaylistsSection(
+                selectedFilter = selectedFilter,
                 filteredPlaylists = filteredPlaylists,
                 customPlaylists = libraryState.customPlaylists,
                 onOpenPlaylist = onOpenPlaylist,
@@ -129,7 +132,8 @@ fun LibraryScreen(
                 onDeleteDownload = { libraryViewModel?.deleteDownload(it) },
                 onRemoveTrackFromPlaylist = { pid, tid -> libraryViewModel?.removeTrackFromPlaylist(pid, tid) },
                 onDeletePlaylist = { libraryViewModel?.deletePlaylist(it) },
-                onUnlike = { libraryViewModel?.toggleFavorite(it) }
+                onUnlike = { libraryViewModel?.toggleFavorite(it) },
+                onOpenRecentlyPlayed = onOpenRecentlyPlayed
             )
         }
     }

@@ -3,8 +3,8 @@
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
-import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -14,7 +14,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -34,10 +37,11 @@ class WorshipPlaybackService : MediaSessionService() {
 
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
-    private var loudnessEnhancer: LoudnessEnhancer? = null
     private var loudnessBoostEnabled: Boolean = true
     private var lockscreenWallpaperEnabled: Boolean = false
     private var lockscreenWallpaperManager: LockscreenWallpaperManager? = null
+    private var wiredAudioGainHelper: WiredAudioGainHelper? = null
+    private val pcmGainProcessor = PcmGainAudioProcessor()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @OptIn(UnstableApi::class)
@@ -62,7 +66,11 @@ class WorshipPlaybackService : MediaSessionService() {
             .setBufferDurationsMs(15_000, 50_000, 500, 1_500)
             .build()
 
-        val exoPlayer = ExoPlayer.Builder(this)
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(pcmGainProcessor)).build()
+        }
+        val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
@@ -93,6 +101,8 @@ class WorshipPlaybackService : MediaSessionService() {
             }
         })
         player = exoPlayer
+        wiredAudioGainHelper = WiredAudioGainHelper(this) { applyLoudnessBoost() }.also { it.register() }
+        attachAudioEffects(exoPlayer.audioSessionId)
 
         val launchIntent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP }
         val pendingIntent = PendingIntent.getActivity(this, 0, launchIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -161,6 +171,7 @@ class WorshipPlaybackService : MediaSessionService() {
             app.container.settingsRepository.settingsFlow.collectLatest { settings ->
                 exoPlayer.pauseAtEndOfMediaItems = !settings.gaplessEnabled
                 loudnessBoostEnabled = settings.loudnessBoostEnabled
+                pcmGainProcessor.uniformVolumeEnabled = settings.uniformVolumeEnabled
                 lockscreenWallpaperEnabled = settings.dynamicLockscreenWallpaper
                 applyLoudnessBoost()
                 val eq = app.container.equalizerController
@@ -171,27 +182,22 @@ class WorshipPlaybackService : MediaSessionService() {
     }
 
     private fun applyLoudnessBoost() {
-        runCatching {
-            val safeGain = LOUDNESS_GAIN_MB.coerceAtMost(MAX_LOUDNESS_GAIN_MB)
-            loudnessEnhancer?.enabled = loudnessBoostEnabled
-            if (loudnessBoostEnabled) loudnessEnhancer?.setTargetGain(safeGain)
+        val isHeadphone = wiredAudioGainHelper?.isHeadphoneConnected() == true
+        pcmGainProcessor.gainLinear = when {
+            !loudnessBoostEnabled -> 1.0f
+            isHeadphone -> HEADPHONE_PCM_GAIN
+            else -> SPEAKER_PCM_GAIN
         }
-        (application as? WorshipHimApplication)?.container?.equalizerController?.setLoudnessBoostActive(loudnessBoostEnabled)
+        val eq = (application as? WorshipHimApplication)?.container?.equalizerController
+        eq?.apply { setWiredHeadphoneBoost(isHeadphone); setLoudnessBoostActive(loudnessBoostEnabled) }
     }
 
     private fun attachAudioEffects(audioSessionId: Int) {
         if (audioSessionId == C.AUDIO_SESSION_ID_UNSET) return
-        runCatching {
-            val safeGain = LOUDNESS_GAIN_MB.coerceAtMost(MAX_LOUDNESS_GAIN_MB)
-            loudnessEnhancer?.release()
-            loudnessEnhancer = LoudnessEnhancer(audioSessionId).apply {
-                enabled = loudnessBoostEnabled
-                if (loudnessBoostEnabled) setTargetGain(safeGain)
-            }
-        }
-        val app = application as? WorshipHimApplication ?: return
-        app.container.equalizerController.setLoudnessBoostActive(loudnessBoostEnabled)
-        app.container.equalizerController.attachToSession(audioSessionId)
+        val isHeadphone = wiredAudioGainHelper?.isHeadphoneConnected() == true
+        pcmGainProcessor.gainLinear = if (!loudnessBoostEnabled) 1.0f else if (isHeadphone) HEADPHONE_PCM_GAIN else SPEAKER_PCM_GAIN
+        val eq = (application as? WorshipHimApplication)?.container?.equalizerController
+        eq?.apply { setWiredHeadphoneBoost(isHeadphone); setLoudnessBoostActive(loudnessBoostEnabled); attachToSession(audioSessionId) }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -207,19 +213,11 @@ class WorshipPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         persistCleanExit()
         serviceScope.cancel()
-        lockscreenWallpaperManager?.let { manager ->
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                manager.restoreOriginalWallpaper()
-            }
-        }
+        lockscreenWallpaperManager?.let { m -> CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { m.restoreOriginalWallpaper() } }
         lockscreenWallpaperManager = null
+        wiredAudioGainHelper?.unregister(); wiredAudioGainHelper = null
         (application as? WorshipHimApplication)?.container?.equalizerController?.release()
-        runCatching { loudnessEnhancer?.release() }
-        loudnessEnhancer = null
-        mediaSession?.run {
-            player.release()
-            release()
-        }
+        mediaSession?.run { player.release(); release() }
         mediaSession = null
         player = null
         super.onDestroy()
@@ -232,10 +230,10 @@ class WorshipPlaybackService : MediaSessionService() {
     }
 
     private companion object {
-        const val MAX_LOUDNESS_GAIN_MB = 300
-        const val LOUDNESS_GAIN_MB = 300
+        const val SPEAKER_PCM_GAIN = 3.0f
+        const val HEADPHONE_PCM_GAIN = 5.5f
         const val PLAYBACK_CHANNEL_ID = "worshiphim_playback_v2"
-        const val PLAYBACK_USER_AGENT = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-        val PLAYBACK_HEADERS = mapOf("Accept" to "*/*", "Origin" to "https://www.youtube.com", "Referer" to "https://www.youtube.com/")
+        const val PLAYBACK_USER_AGENT = com.casipong.worshiphim.music.core.network.NewPipeDownloader.BROWSER_USER_AGENT
+        val PLAYBACK_HEADERS = mapOf("Accept" to "*/*")
     }
 }

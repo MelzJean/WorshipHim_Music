@@ -7,6 +7,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import com.casipong.worshiphim.music.core.data.WorshipPreferenceStore
 import com.casipong.worshiphim.music.core.data.download.WorshipDownloadManager
+import com.casipong.worshiphim.music.core.data.local.LikedSongsDeviceBackup
+import com.casipong.worshiphim.music.core.data.local.RecentlyPlayedDeviceBackup
 import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
 import com.casipong.worshiphim.music.core.data.local.SavedTrackEntity
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
@@ -26,7 +28,8 @@ internal fun CoroutineScope.toggleLikeAction(
     savedTrackDao: SavedTrackDao,
     downloadManager: WorshipDownloadManager,
     settings: UserSettings,
-    preferenceStore: WorshipPreferenceStore? = null
+    preferenceStore: WorshipPreferenceStore? = null,
+    context: Context? = null
 ) {
     launch(Dispatchers.IO) {
         val existing = savedTrackDao.getById(track.id)
@@ -36,11 +39,11 @@ internal fun CoroutineScope.toggleLikeAction(
         } else {
             savedTrackDao.setFavorite(track.id, nextFavorite)
         }
+        if (context != null) {
+            LikedSongsDeviceBackup.syncFavorites(context, savedTrackDao)
+        }
         if (nextFavorite) {
             preferenceStore?.recordInteraction(track, weight = 2)
-        }
-        if (nextFavorite && settings.autoDownloadLiked && existing?.localUri.isNullOrBlank()) {
-            downloadManager.enqueueDownload(track)
         }
     }
 }
@@ -48,7 +51,8 @@ internal fun CoroutineScope.toggleLikeAction(
 internal fun CoroutineScope.recordPlayHistoryAction(
     track: WorshipTrack,
     savedTrackDao: SavedTrackDao,
-    preferenceStore: WorshipPreferenceStore? = null
+    preferenceStore: WorshipPreferenceStore? = null,
+    context: Context? = null
 ) {
     preferenceStore?.recordInteraction(track, weight = 1)
     launch(Dispatchers.IO) {
@@ -58,6 +62,9 @@ internal fun CoroutineScope.recordPlayHistoryAction(
             savedTrackDao.upsert(SavedTrackEntity.fromDomain(track, lastPlayedAt = now))
         } else {
             savedTrackDao.updateLastPlayed(track.id, now)
+        }
+        if (context != null) {
+            RecentlyPlayedDeviceBackup.syncRecentlyPlayed(context, savedTrackDao)
         }
     }
 }
@@ -77,7 +84,8 @@ internal suspend fun resolvePlayableUrisAction(
     rawStreamUrl: String,
     savedTrackDao: SavedTrackDao,
     streamDataSource: WorshipStreamDataSource,
-    forceRefresh: Boolean = false
+    forceRefresh: Boolean = false,
+    isOffline: Boolean = false
 ): List<String> {
     val readableOffline = resolveReadableOfflineUriAction(context, track.id, savedTrackDao)
     if (readableOffline != null) return listOf(readableOffline)
@@ -86,6 +94,7 @@ internal suspend fun resolvePlayableUrisAction(
     if (rawCandidate.isNotBlank() && isLocalPlayableUri(rawCandidate)) {
         validateOrClearOfflineUri(context, track.id, rawCandidate, savedTrackDao)?.let { return listOf(it) }
     }
+    if (isOffline) return emptyList()
 
     val fallbackCandidate = when {
         rawCandidate.isNotBlank() && !isLocalPlayableUri(rawCandidate) -> rawCandidate
@@ -98,16 +107,19 @@ internal suspend fun resolvePlayableUrisAction(
                 ?.let { StreamUrlCache.toYouTubeWatchUrl(it) }
                 .orEmpty()
     }
-    if (fallbackCandidate.isBlank()) return emptyList()
-    return if (WorshipStreamDataSource.isStreamPageUrl(fallbackCandidate)) {
-        streamDataSource.resolvePlayableAudioUrls(fallbackCandidate, forceRefresh = forceRefresh)
-    } else {
-        listOf(fallbackCandidate)
-    }
+    if (fallbackCandidate.isBlank()) return resolveAlternateStreamUrlsAction(track, streamDataSource)
+    val direct = if (WorshipStreamDataSource.isStreamPageUrl(fallbackCandidate)) {
+        streamDataSource.resolvePlayableAudioUrls(fallbackCandidate, forceRefresh = forceRefresh).ifEmpty {
+            if (!forceRefresh) streamDataSource.resolvePlayableAudioUrls(fallbackCandidate, forceRefresh = true) else emptyList()
+        }
+    } else listOf(fallbackCandidate)
+    return direct.ifEmpty { resolveAlternateStreamUrlsAction(track, streamDataSource) }
 }
 
 internal fun buildExoMediaItem(track: WorshipTrack, uriString: String, mimeType: String? = null): MediaItem {
-    val resolvedMime = mimeType?.takeIf { it.isNotBlank() } ?: MultiSourceStreamExtractor.inferAudioMimeType(uriString)
+    val resolvedMime = if (isLocalPlayableUri(uriString)) null else {
+        mimeType?.takeIf { it.isNotBlank() } ?: MultiSourceStreamExtractor.inferAudioMimeType(uriString)
+    }
     val builder = MediaItem.Builder()
         .setMediaId(track.id)
         .setUri(normalizePlayableUri(uriString))
@@ -126,11 +138,18 @@ internal fun buildExoMediaItem(track: WorshipTrack, uriString: String, mimeType:
 
 internal fun isRetryableStreamError(error: PlaybackException): Boolean = error.errorCode in RETRYABLE_STREAM_ERRORS
 
-private val RETRYABLE_STREAM_ERRORS = setOf(
+internal fun isFormatOrDecodingError(error: PlaybackException): Boolean = error.errorCode in FORMAT_OR_DECODING_ERRORS
+
+private val FORMAT_OR_DECODING_ERRORS = setOf(
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+    PlaybackException.ERROR_CODE_DECODING_FAILED, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+)
+
+private val RETRYABLE_STREAM_ERRORS = FORMAT_OR_DECODING_ERRORS + setOf(
     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
-    PlaybackException.ERROR_CODE_IO_UNSPECIFIED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-    PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
+    PlaybackException.ERROR_CODE_IO_UNSPECIFIED
 )
 
 internal fun friendlyPlaybackError(error: PlaybackException): String {
@@ -171,75 +190,20 @@ internal fun resolveNextAutoTrack(
     }
 }
 
-internal fun CoroutineScope.recordPlaybackStatsAction(
-    dao: com.casipong.worshiphim.music.core.data.local.PlaybackHistoryDao,
-    track: WorshipTrack,
-    monthKey: String,
-    listenedMsDelta: Long,
-    countAsPlay: Boolean
-) {
-    if (listenedMsDelta <= 0L && !countAsPlay) return
-    launch(Dispatchers.IO) {
-        val existing = dao.get(track.id, monthKey)
-        val next = (existing ?: com.casipong.worshiphim.music.core.data.local.PlaybackHistoryEntity(
-            trackId = track.id,
-            monthKey = monthKey,
-            title = track.title,
-            artist = track.artist,
-            artworkUrl = track.artworkUrl
-        )).let {
-            it.copy(
-                title = track.title,
-                artist = track.artist,
-                artworkUrl = track.artworkUrl,
-                playCount = it.playCount + if (countAsPlay) 1 else 0,
-                totalListenedMs = (it.totalListenedMs + listenedMsDelta).coerceAtLeast(0L),
-                lastPlayedAt = System.currentTimeMillis()
-            )
-        }
-        dao.upsert(next)
-    }
-}
-
-internal fun currentMonthKey(): String {
-    val cal = java.util.Calendar.getInstance()
-    val y = cal.get(java.util.Calendar.YEAR)
-    val m = cal.get(java.util.Calendar.MONTH) + 1
-    return "%04d-%02d".format(y, m)
-}
-
 internal suspend fun expandSmartQueueAction(
     seedTrack: WorshipTrack,
     poolTracks: List<WorshipTrack>,
     streamDataSource: WorshipStreamDataSource
 ): List<WorshipTrack> = withContext(Dispatchers.IO) {
     if (seedTrack.isLiveRadio) return@withContext listOf(seedTrack)
-    val seedYear = seedTrack.releaseYear ?: 2025
-    val eraQuery = "${seedTrack.artist} $seedYear worship".trim()
+    val artistQuery = if (seedTrack.artist.isNotBlank()) "${seedTrack.artist} worship" else "${seedTrack.title} worship"
     coroutineScope {
-        val relatedDeferred = async {
-            runCatching {
-                streamDataSource.getRelatedWorshipTracks(seedTrack.streamUrl, seedTrack.genre)
-            }.getOrDefault(emptyList())
-        }
-        val eraDeferred = async {
+        val relatedDeferred = async { runCatching { streamDataSource.getRelatedWorshipTracks(seedTrack.streamUrl, seedTrack.genre) }.getOrDefault(emptyList()) }
+        val artistDeferred = async {
             if (seedTrack.isLocal) emptyList()
-            else runCatching {
-                streamDataSource.searchWorshipTracks(
-                    query = eraQuery,
-                    genre = seedTrack.genre,
-                    limit = 15
-                )
-            }.getOrDefault(emptyList())
+            else runCatching { streamDataSource.searchWorshipTracks(query = artistQuery, genre = seedTrack.genre, limit = 18) }.getOrDefault(emptyList())
         }
-        val relatedTracks = relatedDeferred.await()
-        val eraTracks = eraDeferred.await()
-        val combinedPool = (poolTracks + eraTracks).distinctBy { it.id }
-        val refinedUpNext = SmartQueueBuilder.buildUpNextQueue(
-            seedTrack = seedTrack,
-            poolTracks = combinedPool,
-            relatedTracks = relatedTracks
-        )
-        listOf(seedTrack) + refinedUpNext
+        val combinedPool = (artistDeferred.await() + poolTracks).distinctBy { it.id }
+        listOf(seedTrack) + SmartQueueBuilder.buildUpNextQueue(seedTrack = seedTrack, poolTracks = combinedPool, relatedTracks = relatedDeferred.await())
     }
 }

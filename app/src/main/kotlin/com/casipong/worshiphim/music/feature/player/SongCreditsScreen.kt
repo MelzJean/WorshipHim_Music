@@ -58,11 +58,11 @@ fun SongCreditsScreen(
                 }
 
                 item(key = "scripture-story") {
-                    ScriptureStoryCard()
+                    ScriptureStoryCard(track = track)
                 }
 
                 item(key = "production-credits") {
-                    ProductionCreditsCard(artist = track.artist)
+                    ProductionCreditsCard(track = track)
                 }
             }
         }
@@ -70,7 +70,7 @@ fun SongCreditsScreen(
 }
 
 @Composable
-private fun ProductionCreditsCard(artist: String) {
+private fun ProductionCreditsCard(track: WorshipTrack) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
     val cardBg = if (glass.isDark) {
@@ -82,11 +82,11 @@ private fun ProductionCreditsCard(artist: String) {
     val dividerColor = colorScheme.outlineVariant.copy(alpha = 0.25f)
     val shape = RoundedCornerShape(18.dp)
 
-    val rows = listOf(
-        "Performed By" to artist,
-        "Songwriters" to "Lee Simon Brown, Isa Fabregas",
-        "Spatial Mastering" to "Dolby Atmos Sanctuary Mix",
-        "Label & Ministry" to "Victory Music Manila"
+    val (analysis, isAnalyzing) = rememberTrackAnalysisState(track)
+    val rows = SongCreditsCatalog.creditRowsFor(
+        track = track,
+        detectedBpm = analysis?.bpm,
+        isAnalyzingBpm = isAnalyzing
     )
 
     Column(

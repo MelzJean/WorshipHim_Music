@@ -6,6 +6,7 @@ import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipShelf
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.network.WorshipSearchFilter
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -73,11 +74,19 @@ object HomeFeedCacheCodec {
         )
 
     fun fromEntity(entity: HomeFeedCacheEntity): HomeFeedContent? = runCatching {
+        fun List<CachedTrackDto>.toAllowedTracks() = map { it.toDomain() }
+            .filter { it.hasCoverPhoto && WorshipSearchFilter.isAllowedCachedTrack(it.title, it.artist, it.isLocal) }
         val spotlight = json.decodeFromString<CachedTrackDto?>(entity.spotlightJson)?.toDomain()
-        val quickPicks = json.decodeFromString<List<CachedTrackDto>>(entity.quickPicksJson).map { it.toDomain() }
-        val trending = json.decodeFromString<List<CachedTrackDto>>(entity.trendingJson).map { it.toDomain() }
-        val devotional = json.decodeFromString<List<CachedTrackDto>>(entity.devotionalJson).map { it.toDomain() }
-        val shelves = json.decodeFromString<List<CachedShelfDto>>(entity.shelvesJson).map { it.toDomain() }
+            ?.takeIf { it.hasCoverPhoto && WorshipSearchFilter.isAllowedCachedTrack(it.title, it.artist, it.isLocal) }
+            ?: return@runCatching null
+        val quickPicks = json.decodeFromString<List<CachedTrackDto>>(entity.quickPicksJson).toAllowedTracks()
+        val trending = json.decodeFromString<List<CachedTrackDto>>(entity.trendingJson).toAllowedTracks()
+        val devotional = json.decodeFromString<List<CachedTrackDto>>(entity.devotionalJson).toAllowedTracks()
+        if (quickPicks.isEmpty() && trending.isEmpty()) return@runCatching null
+        val shelves = json.decodeFromString<List<CachedShelfDto>>(entity.shelvesJson).mapNotNull { dto ->
+            val tracks = dto.tracks.toAllowedTracks()
+            if (tracks.size < 3) null else dto.toDomain().copy(tracks = tracks)
+        }
         HomeFeedContent(spotlight, quickPicks, trending, devotional, shelves)
     }.getOrNull()
 

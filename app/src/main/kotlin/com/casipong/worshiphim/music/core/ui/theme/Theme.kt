@@ -105,48 +105,15 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun WorshipHimTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    pureMidnight: Boolean = false,
     accentPalette: AccentPaletteOption = AccentPaletteOption.SANCTUARY_GOLD,
     refractionIntensity: RefractionIntensity = RefractionIntensity.BALANCED,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
     val baseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val colorScheme = remember(darkTheme, accentPalette, context) {
-        when (accentPalette) {
-            AccentPaletteOption.SANCTUARY_GOLD -> baseScheme
-            AccentPaletteOption.MATERIAL_YOU -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                } else {
-                    baseScheme
-                }
-            }
-            AccentPaletteOption.MONOCHROME -> if (darkTheme) {
-                baseScheme.copy(
-                    primary = Color(0xFFE2E8F0),
-                    onPrimary = Color(0xFF0F172A),
-                    primaryContainer = Color(0xFF334155),
-                    onPrimaryContainer = Color(0xFFF8FAFC),
-                    secondary = Color(0xFF94A3B8),
-                    onSecondary = Color(0xFF0F172A),
-                    secondaryContainer = Color(0xFF1E293B),
-                    onSecondaryContainer = Color(0xFFE2E8F0),
-                    tertiary = Color(0xFFCBD5E1)
-                )
-            } else {
-                baseScheme.copy(
-                    primary = Color(0xFF0F172A),
-                    onPrimary = Color(0xFFFFFFFF),
-                    primaryContainer = Color(0xFFE2E8F0),
-                    onPrimaryContainer = Color(0xFF0F172A),
-                    secondary = Color(0xFF334155),
-                    onSecondary = Color(0xFFFFFFFF),
-                    secondaryContainer = Color(0xFFF1F5F9),
-                    onSecondaryContainer = Color(0xFF0F172A),
-                    tertiary = Color(0xFF475569)
-                )
-            }
-        }
+    val colorScheme = remember(darkTheme, pureMidnight, accentPalette, context) {
+        resolveWorshipColorScheme(baseScheme, darkTheme, pureMidnight, accentPalette, context)
     }
 
     val glassColors = remember(darkTheme, accentPalette, refractionIntensity, colorScheme) {

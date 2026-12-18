@@ -1,5 +1,6 @@
 ﻿package com.casipong.worshiphim.music.feature.library
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,7 @@ import com.casipong.worshiphim.music.core.data.local.PlaybackHistoryDao
 import com.casipong.worshiphim.music.core.data.local.PlaylistDao
 import com.casipong.worshiphim.music.core.data.local.PlaylistEntity
 import com.casipong.worshiphim.music.core.data.local.PlaylistWithTracks
+import com.casipong.worshiphim.music.core.data.local.PlaylistsDeviceBackup
 import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
 import com.casipong.worshiphim.music.core.datastore.SettingsRepository
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
@@ -38,7 +40,8 @@ class LibraryViewModel(
     private val downloadManager: WorshipDownloadManager,
     private val audioController: WorshipAudioController,
     private val musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository,
-    private val settingsRepository: SettingsRepository? = null
+    private val settingsRepository: SettingsRepository? = null,
+    private val appContext: Context? = null
 ) : ViewModel() {
 
     private val monthKey = currentMonthKey()
@@ -89,15 +92,22 @@ class LibraryViewModel(
         val clean = name.trim().ifBlank { return }
         viewModelScope.launch {
             playlistDao.upsertPlaylist(PlaylistEntity(id = "pl-${System.currentTimeMillis()}", name = clean, description = description.trim()))
+            appContext?.let { PlaylistsDeviceBackup.syncPlaylists(it, playlistDao) }
         }
     }
 
     fun removeTrackFromPlaylist(playlistId: String, trackId: String) {
-        viewModelScope.launch { playlistDao.removeTrackFromPlaylist(playlistId, trackId) }
+        viewModelScope.launch {
+            playlistDao.removeTrackFromPlaylist(playlistId, trackId)
+            appContext?.let { PlaylistsDeviceBackup.syncPlaylists(it, playlistDao) }
+        }
     }
 
     fun deletePlaylist(playlistId: String) {
-        viewModelScope.launch { playlistDao.deletePlaylist(playlistId) }
+        viewModelScope.launch {
+            playlistDao.deletePlaylist(playlistId)
+            appContext?.let { PlaylistsDeviceBackup.syncPlaylists(it, playlistDao) }
+        }
     }
 
     companion object {
@@ -108,11 +118,12 @@ class LibraryViewModel(
             downloadManager: WorshipDownloadManager,
             audioController: WorshipAudioController,
             musicRepository: com.casipong.worshiphim.music.core.data.WorshipMusicRepository,
-            settingsRepository: SettingsRepository? = null
+            settingsRepository: SettingsRepository? = null,
+            appContext: Context? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                LibraryViewModel(savedTrackDao, playlistDao, playbackHistoryDao, downloadManager, audioController, musicRepository, settingsRepository) as T
+                LibraryViewModel(savedTrackDao, playlistDao, playbackHistoryDao, downloadManager, audioController, musicRepository, settingsRepository, appContext) as T
         }
 
         fun currentMonthKey(): String {

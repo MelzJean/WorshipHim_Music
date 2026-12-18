@@ -8,8 +8,8 @@ import com.casipong.worshiphim.music.core.domain.model.HomeFeedContent
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipShelf
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.network.TagalogWorshipClassifier
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,35 +34,47 @@ class WorshipCatalogRepository(
     private val _extraShelves = MutableStateFlow<List<WorshipShelf>>(emptyList())
     val extraShelves: StateFlow<List<WorshipShelf>> = _extraShelves.asStateFlow()
     private val _cachedFeeds = MutableStateFlow<Map<HomeGenre, HomeFeedContent>>(emptyMap())
+    private val cachedFeedTimestamps = ConcurrentHashMap<HomeGenre, Long>()
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
     private val _hasCompletedInitialLoad = MutableStateFlow(false)
     val hasCompletedInitialLoad: StateFlow<Boolean> = _hasCompletedInitialLoad.asStateFlow()
-    private val _sessionSeed = MutableStateFlow(System.currentTimeMillis())
+    private val _sessionSeed = MutableStateFlow(ANCHORED_HOME_SEED)
     val sessionSeed: StateFlow<Long> = _sessionSeed.asStateFlow()
 
     private var shelfCursor = 0
+    private var forYouShelfCursor = 0
     private var rerollCount = 0L
-    private var lastSpotlightId: String? = null
+    private var pinnedSpotlightId: String? = null
+    private var avoidSpotlightId: String? = null
     private var lastLoadedGenre: HomeGenre = HomeGenre.FOR_YOU
     @Volatile private var activeTracksGenre: HomeGenre = HomeGenre.FOR_YOU
     private val forYouEngine = ForYouRecommendationEngine(streamDataSource, savedTrackDao, playbackHistoryDao, preferenceStore)
-    @Volatile private var shelfTemplates: List<WorshipShelfTemplate> = WorshipShelfTemplates.tagalogForDay(dailySeed())
+    @Volatile private var shelfTemplates: List<WorshipShelfTemplate> = WorshipShelfTemplates.tagalogForDay(ANCHORED_HOME_SEED)
 
     fun hasLiveTracksFor(genre: HomeGenre): Boolean = activeTracksGenre == genre && _onlineTracks.value.isNotEmpty()
 
-    private fun dailySeed(): Long {
-        val cal = java.util.Calendar.getInstance()
-        return (cal.get(java.util.Calendar.YEAR) * 1000L) + cal.get(java.util.Calendar.DAY_OF_YEAR)
+    fun hasCachedFeed(genre: HomeGenre): Boolean = _cachedFeeds.value[genre] != null
+
+    fun hasFreshCache(genre: HomeGenre, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val cached = _cachedFeeds.value[genre] ?: return false
+        if (cached.quickPicks.size < 6) return false
+        val updatedAt = cachedFeedTimestamps[genre] ?: return false
+        return (nowMs - updatedAt) < CACHE_TTL_MS
     }
 
+    private fun anchoredSeed(): Long = ANCHORED_HOME_SEED + rerollCount
+
     fun reshuffleSession() {
-        _sessionSeed.value = System.currentTimeMillis()
         rerollCount++
+        _sessionSeed.value = anchoredSeed()
+        avoidSpotlightId = pinnedSpotlightId
+        pinnedSpotlightId = null
         shelfCursor = 0
-        shelfTemplates = WorshipShelfTemplates.tagalogForDay(dailySeed() + rerollCount)
+        forYouShelfCursor = 0
+        shelfTemplates = WorshipShelfTemplates.tagalogForDay(anchoredSeed())
         _extraShelves.value = emptyList()
     }
 
@@ -74,8 +86,29 @@ class WorshipCatalogRepository(
         _cachedFeeds.value[genre]?.let { return@withContext it }
         val entity = runCatching { homeFeedCacheDao.getFeed(HomeFeedCacheCodec.categoryKey(genre)) }.getOrNull()
         val decoded = entity?.let { HomeFeedCacheCodec.fromEntity(it) } ?: return@withContext null
+        cachedFeedTimestamps[genre] = entity.updatedAtMs
         _cachedFeeds.value = _cachedFeeds.value + (genre to decoded)
         decoded
+    }
+
+    private suspend fun cacheFeedSnapshot(genre: HomeGenre, snapshot: HomeFeedContent) {
+        val now = System.currentTimeMillis()
+        cachedFeedTimestamps[genre] = now
+        _cachedFeeds.value = _cachedFeeds.value + (genre to snapshot)
+        runCatching { homeFeedCacheDao.upsertFeed(HomeFeedCacheCodec.toEntity(genre, snapshot, now)) }
+    }
+
+    /** Refreshes the Room cache in the background without mutating visible UI state. */
+    suspend fun refreshCacheSilently(genre: HomeGenre = HomeGenre.FOR_YOU) {
+        if (_isRefreshing.value || hasFreshCache(genre)) return
+        withContext(Dispatchers.IO) {
+            val snapshot = HomeFeedComposer.fetchSilentSnapshot(
+                genre, anchoredSeed(), _sessionSeed.value, rerollCount, avoidSpotlightId,
+                _cachedFeeds.value[genre], streamDataSource, localScanner, forYouEngine,
+                savedTrackDao, playbackHistoryDao, preferenceStore
+            ) ?: return@withContext
+            cacheFeedSnapshot(genre, snapshot)
+        }
     }
 
     suspend fun loadInitialHomeFeed(genre: HomeGenre = HomeGenre.FOR_YOU, force: Boolean = false) {
@@ -83,13 +116,14 @@ class WorshipCatalogRepository(
         _isRefreshing.value = true
         if (genre != lastLoadedGenre) {
             shelfCursor = 0
+            forYouShelfCursor = 0
             _extraShelves.value = emptyList()
             lastLoadedGenre = genre
         }
         shelfTemplates = if (genre == HomeGenre.FOR_YOU && shelfCursor == 0 && _extraShelves.value.isEmpty()) {
-            WorshipShelfTemplates.tagalogForDay(dailySeed() + rerollCount)
+            WorshipShelfTemplates.tagalogForDay(anchoredSeed())
         } else if (genre != HomeGenre.FOR_YOU) {
-            WorshipShelfTemplates.shuffled(dailySeed() + genre.ordinal)
+            WorshipShelfTemplates.shuffled(anchoredSeed() + genre.ordinal)
         } else shelfTemplates
         try {
             withContext(Dispatchers.IO) {
@@ -100,12 +134,12 @@ class WorshipCatalogRepository(
                     }
                     launch {
                         val customQueries = if (genre == HomeGenre.FOR_YOU) {
-                            forYouEngine.buildTier1Queries(forYouEngine.buildUserProfile(), dailySeed() + rerollCount)
+                            forYouEngine.buildTier1Queries(forYouEngine.buildUserProfile(), anchoredSeed())
                         } else null
                         val tracks = runCatching { streamDataSource.getFeaturedWorshipTracks(genre, customQueries) }.getOrDefault(emptyList())
                         if (tracks.isNotEmpty()) {
                             activeTracksGenre = genre
-                            val seed = dailySeed() + rerollCount + genre.ordinal + if (force) 1L else 0L
+                            val seed = anchoredSeed() + genre.ordinal + if (force) 1L else 0L
                             _onlineTracks.value = tracks.shuffled(Random(seed)).distinctBy { it.id }
                         }
                     }
@@ -116,8 +150,7 @@ class WorshipCatalogRepository(
                 if ((_onlineTracks.value.isNotEmpty() && activeTracksGenre == genre) || _extraShelves.value.isNotEmpty()) {
                     val snapshot = getHomeFeed(genre)
                     prefetchFeaturedTracks(snapshot)
-                    _cachedFeeds.value = _cachedFeeds.value + (genre to snapshot)
-                    runCatching { homeFeedCacheDao.upsertFeed(HomeFeedCacheCodec.toEntity(genre, snapshot)) }
+                    cacheFeedSnapshot(genre, snapshot)
                 }
             }
         } finally {
@@ -126,49 +159,39 @@ class WorshipCatalogRepository(
         }
     }
 
+    private fun appendShelf(shelf: WorshipShelf) {
+        _extraShelves.value = (_extraShelves.value + shelf).distinctBy { it.id }
+    }
+
     private suspend fun loadInitialShelves(forYou: Boolean = true) {
         val existingIds = (_onlineTracks.value + _extraShelves.value.flatMap { it.tracks }).map { it.id }.toMutableSet()
         if (forYou) {
-            forYouEngine.fetchProgressiveShelves(
-                startShelfIndex = _extraShelves.value.size,
-                count = 6,
-                existingIds = existingIds,
-                sessionSeed = dailySeed() + rerollCount,
-                loadMore = false
-            ) { shelf ->
-                _extraShelves.value = (_extraShelves.value + shelf).distinctBy { it.title }
-            }
+            forYouEngine.fetchProgressiveShelves(forYouShelfCursor, 6, existingIds, anchoredSeed(), loadMore = false, ::appendShelf)
+            forYouShelfCursor = maxOf(forYouShelfCursor, 6)
             return
         }
         val seeds = WorshipShelfLoader.buildPersonalizedSeeds(savedTrackDao, playbackHistoryDao, tagalogOnly = false)
-        val templates = shelfTemplates.ifEmpty { WorshipShelfTemplates.shuffled(dailySeed()) }
+        val templates = shelfTemplates.ifEmpty { WorshipShelfTemplates.shuffled(anchoredSeed()) }
         shelfCursor = WorshipShelfLoader.loadMinimumShelves(
-            streamDataSource = streamDataSource,
-            personalizedSeeds = seeds,
-            templates = templates,
-            initialCursor = shelfCursor,
-            existingIds = existingIds,
-            sessionSeed = dailySeed() + rerollCount,
-            minShelves = 6
-        ) { batch ->
-            _extraShelves.value = (_extraShelves.value + batch).distinctBy { it.title }
-        }
+            streamDataSource, seeds, templates, shelfCursor, existingIds, anchoredSeed(), 6
+        ) { batch -> batch.forEach(::appendShelf) }
     }
 
-    suspend fun loadMoreHomeShelves(batchSize: Int = 3, genre: HomeGenre = lastLoadedGenre) {
+    suspend fun loadMoreHomeShelves(batchSize: Int = 4, genre: HomeGenre = lastLoadedGenre) {
         if (_isLoadingMore.value) return
         _isLoadingMore.value = true
         try {
             val existingIds = (_onlineTracks.value + _extraShelves.value.flatMap { it.tracks }).map { it.id }.toMutableSet()
             if (genre == HomeGenre.FOR_YOU) {
-                val shelves = forYouEngine.fetchProgressiveShelves(_extraShelves.value.size, batchSize, existingIds, _sessionSeed.value, loadMore = true)
-                if (shelves.isNotEmpty()) _extraShelves.value = (_extraShelves.value + shelves).distinctBy { it.title }
-                return
+                val loaded = forYouEngine.fetchProgressiveShelves(forYouShelfCursor, batchSize, existingIds, _sessionSeed.value, loadMore = false, ::appendShelf)
+                forYouShelfCursor += batchSize
+                if (loaded.isNotEmpty()) return
             }
             val templates = shelfTemplates.ifEmpty { WorshipShelfTemplates.shuffled(_sessionSeed.value) }
-            val (shelves, nextCursor) = WorshipShelfLoader.fetchTemplateBatch(streamDataSource, templates, shelfCursor, batchSize, existingIds, _sessionSeed.value)
+            val (_, nextCursor) = WorshipShelfLoader.fetchTemplateBatch(
+                streamDataSource, templates, shelfCursor, batchSize, existingIds, _sessionSeed.value, ::appendShelf
+            )
             shelfCursor = nextCursor
-            if (shelves.isNotEmpty()) _extraShelves.value = (_extraShelves.value + shelves).distinctBy { it.title }
         } finally { _isLoadingMore.value = false }
     }
 
@@ -176,58 +199,30 @@ class WorshipCatalogRepository(
         streamDataSource.prefetchTracks(listOfNotNull(feed.spotlight) + feed.quickPicks)
 
     fun getHomeFeed(selectedGenre: HomeGenre): HomeFeedContent {
-        val fallback = _cachedFeeds.value[selectedGenre] ?: BundledWorshipSeed.feedForGenre(selectedGenre, _sessionSeed.value)
+        val cached = _cachedFeeds.value[selectedGenre]
+        val fallback = cached ?: BundledWorshipSeed.feedForGenre(selectedGenre, _sessionSeed.value)
         val online = if (activeTracksGenre == selectedGenre) _onlineTracks.value else emptyList()
-        val local = _localTracks.value
         val genreShelves = if (lastLoadedGenre == selectedGenre) _extraShelves.value else emptyList()
-        if (online.isEmpty() && local.isEmpty() && genreShelves.isEmpty()) return fallback
-        fun playable(list: List<WorshipTrack>) = list.filter { it.streamUrl.isNotBlank() || it.isLocal }
-        fun filterGenre(list: List<WorshipTrack>): List<WorshipTrack> =
-            if (selectedGenre == HomeGenre.FOR_YOU) {
-                list.filter { TagalogWorshipClassifier.isModernStrictTagalog(it, 2024) }
-                    .sortedByDescending { preferenceStore.scoreTrack(it) }
-            } else {
-                list.filter { it.genre == selectedGenre }.ifEmpty { list }
-            }
-
-        val filteredOnline = playable(filterGenre(online))
-        val filteredLocal = playable(local).let {
-            if (selectedGenre == HomeGenre.FOR_YOU) it.filter { t -> TagalogWorshipClassifier.isModernStrictTagalog(t, 2024) } else it
-        }
-        val combined = (filteredOnline + filteredLocal).distinctBy { it.id }
-        val usedIds = mutableSetOf<String>()
-        val rng = Random(_sessionSeed.value + rerollCount + selectedGenre.ordinal)
-        val rankedPool = (filteredOnline.take(16) + filteredLocal.take(6)).distinctBy { it.id }
-            .sortedByDescending { preferenceStore.scoreTrack(it) }
-            .take(10)
-        val spotlightPool = rankedPool.filter { it.id != lastSpotlightId }.ifEmpty { rankedPool }
-        val spotlight = spotlightPool.shuffled(rng).firstOrNull()?.also { usedIds.add(it.id); lastSpotlightId = it.id }
-        val quickPicks = combined.filter { it.id !in usedIds }.shuffled(rng)
-            .filter { usedIds.add(it.id) }.take(4)
-        val trending = filteredOnline.filter { usedIds.add(it.id) }
-            .ifEmpty { combined.filter { usedIds.add(it.id) } }.take(12)
-        val devotional = playable(online + local).filter {
-            (it.genre == HomeGenre.HYMNS || it.genre == HomeGenre.ACOUSTIC) &&
-                (selectedGenre != HomeGenre.FOR_YOU || TagalogWorshipClassifier.isModernStrictTagalog(it, 2024)) &&
-                usedIds.add(it.id)
-        }.ifEmpty { filteredLocal.filter { usedIds.add(it.id) } }.take(12)
-        val shelves = genreShelves.mapNotNull { shelf ->
-            val isForeign = shelf.id.startsWith(ForYouRecommendationEngine.FOREIGN_PREFIX)
-            val uniqueTracks = shelf.tracks.filter { track ->
-                val ok = selectedGenre != HomeGenre.FOR_YOU ||
-                    if (isForeign) TagalogWorshipClassifier.isModernRelease(track, 2024)
-                    else TagalogWorshipClassifier.isModernStrictTagalog(track, 2024)
-                ok && usedIds.add(track.id)
-            }.take(12)
-            if (uniqueTracks.size < 3) null else shelf.copy(tracks = uniqueTracks)
-        }
-        return HomeFeedContent(
-            spotlight = spotlight ?: fallback.spotlight,
-            quickPicks = quickPicks.ifEmpty { fallback.quickPicks },
-            trending = trending.ifEmpty { fallback.trending },
-            devotionalHymns = devotional.ifEmpty { fallback.devotionalHymns },
-            extraShelves = shelves.ifEmpty { fallback.extraShelves }
+        val (feed, nextSpotlightId) = HomeFeedComposer.compose(
+            selectedGenre = selectedGenre,
+            online = online,
+            local = _localTracks.value,
+            genreShelves = genreShelves,
+            fallback = fallback,
+            hasCachedFallback = cached != null,
+            sessionSeed = _sessionSeed.value,
+            rerollCount = rerollCount,
+            pinnedSpotlightId = pinnedSpotlightId,
+            avoidSpotlightId = avoidSpotlightId,
+            preferenceStore = preferenceStore
         )
+        pinnedSpotlightId = nextSpotlightId
+        return feed
+    }
+
+    companion object {
+        private const val ANCHORED_HOME_SEED = 202601L
+        private const val CACHE_TTL_MS = 6L * 60L * 60L * 1000L
     }
 
     suspend fun searchTracks(query: String, genre: HomeGenre? = null): List<WorshipTrack> {

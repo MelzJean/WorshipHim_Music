@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,9 +28,10 @@ import com.casipong.worshiphim.music.core.domain.model.AccentPaletteOption
 import com.casipong.worshiphim.music.core.domain.model.RefractionIntensity
 import com.casipong.worshiphim.music.core.domain.model.SettingsCatalog
 import com.casipong.worshiphim.music.core.domain.model.ThemeModeOption
-import com.casipong.worshiphim.music.core.ui.theme.AccentViolet
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.core.ui.theme.accentPalettePreviewDots
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppearanceSettingsSection(
     themeMode: ThemeModeOption,
@@ -79,17 +82,15 @@ fun AppearanceSettingsSection(
                 style = MaterialTheme.typography.labelMedium,
                 color = colorScheme.onSurfaceVariant
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = 3
             ) {
                 AccentPaletteOption.entries.forEach { option ->
                     val selected = option == palette
-                    val dots = when (option) {
-                        AccentPaletteOption.SANCTUARY_GOLD -> colorScheme.primary to colorScheme.secondary
-                        AccentPaletteOption.MATERIAL_YOU -> AccentViolet to Color(0xFF38BDF8)
-                        AccentPaletteOption.MONOCHROME -> colorScheme.onSurface to colorScheme.outline
-                    }
+                    val dots = accentPalettePreviewDots(option, colorScheme.primary, colorScheme.secondary, colorScheme.outline)
                     val bg = if (selected) {
                         colorScheme.primaryContainer.copy(alpha = if (glass.isDark) 0.25f else 0.70f)
                     } else if (glass.isDark) {

@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 fun LocalAudioScreen(
     onSelectTrack: (WorshipTrack) -> Unit,
     onDismiss: () -> Unit,
+    backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -106,7 +107,7 @@ fun LocalAudioScreen(
         if (granted) triggerScan()
     }
 
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
     LaunchedEffect(hasPermission, settings.activeLocalFolderPath, settings.hideShortAudioUnder60s) {
         if (hasPermission) {
