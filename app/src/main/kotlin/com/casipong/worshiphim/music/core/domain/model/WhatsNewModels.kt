@@ -27,54 +27,60 @@ data class PreviousReleaseItem(
 )
 
 object WhatsNewCatalog {
-    const val LATEST_VERSION_BADGE = "v2.1.0"
-    const val RELEASE_TITLE = "WorshipHim Music v2.1.0"
-    const val RELEASE_META = "Version 2.1.0 • Dec 2026"
-    const val RELEASE_INSTALLED_META = "Installed • Version 2.1.0 (Build 3)"
+    const val LATEST_VERSION_BADGE = "v3.0.0"
+    const val RELEASE_TITLE = "WorshipHim Music v3.0.0"
+    const val RELEASE_META = "Version 3.0.0 • Dec 2026"
+    const val RELEASE_INSTALLED_META = "Installed • Version 3.0.0 (Build 4)"
     const val RELEASE_SUMMARY =
-        "Seamless in-app APK updates with live progress, guided install permission prompts, a red Settings update badge, and cleaner Kotlin code."
+        "Background OTA update pre-downloading, a redesigned Update Available modal, edge-to-edge navigation bars, and fluid Settings transitions."
 
     val highlights = listOf(
         ReleaseHighlightItem(
-            id = "in-app-downloader",
-            title = "In-App APK Downloader",
-            description = "Download new WorshipHim Music releases directly inside the app with a live progress bar—no browser needed.",
+            id = "ota-pre-download",
+            title = "Background OTA Pre-Download",
+            description = "Checks for new releases every 15 minutes over Wi-Fi or mobile data, pre-downloads the APK, and posts a one-tap install notification.",
             actionLabel = "View Worship Recap",
             destination = WhatsNewDestination.WORSHIP_RECAP
         ),
         ReleaseHighlightItem(
-            id = "install-permission",
-            title = "Guided Install Permission",
-            description = "Checks app install permission automatically, guides you to Allow from this source when needed, and opens the installer right away.",
+            id = "update-modal",
+            title = "Redesigned Update Available Modal",
+            description = "Shows version comparison, APK size, release highlights, and a live download progress bar right inside the app.",
             actionLabel = "Open Team Lineup",
             destination = WhatsNewDestination.TEAM_LINEUP,
             useSecondaryAccent = true
         ),
         ReleaseHighlightItem(
-            id = "settings-update-dot",
-            title = "Settings Update Badge",
-            description = "Shows a red notification dot on the Settings gear icon across screens whenever an update is waiting, even if you tap Later.",
-            actionLabel = "View Worship Recap",
-            destination = WhatsNewDestination.WORSHIP_RECAP
-        ),
-        ReleaseHighlightItem(
-            id = "whats-new-in-app",
-            title = "What's New In-App Updates",
-            description = "Download, track progress, and install new releases directly from the What's New hero card.",
-            actionLabel = "Open Team Lineup",
-            destination = WhatsNewDestination.TEAM_LINEUP,
-            useSecondaryAccent = true
-        ),
-        ReleaseHighlightItem(
-            id = "deprecation-cleanup",
-            title = "Deprecation & Warning Fixes",
-            description = "Resolved Media3, Room, NewPipe, and Kotlin compiler deprecation and null-safety warnings for cleaner builds.",
+            id = "edge-to-edge-nav",
+            title = "Edge-to-Edge Navigation & Player Dock",
+            description = "Full-width Liquid Glass bottom navigation bar and Now Playing dock with seasonal accents.",
             actionLabel = "Try in 15-Band EQ",
             destination = WhatsNewDestination.EQUALIZER
+        ),
+        ReleaseHighlightItem(
+            id = "fluid-settings-chrome",
+            title = "Fluid Settings Sub-Screens",
+            description = "Smoothly hides the Now Playing pill and bottom navigation bar when browsing Updates, Support, or About.",
+            actionLabel = "Open Team Lineup",
+            destination = WhatsNewDestination.TEAM_LINEUP,
+            useSecondaryAccent = true
+        ),
+        ReleaseHighlightItem(
+            id = "splash-version-badge",
+            title = "Splash Screen Version Badge",
+            description = "Displays the installed app version cleanly below the launch loading bar.",
+            actionLabel = "View Worship Recap",
+            destination = WhatsNewDestination.WORSHIP_RECAP
         )
     )
 
     val previousReleases = listOf(
+        PreviousReleaseItem(
+            versionBuild = "v3.0.0 • Build 4",
+            dateLabel = "Dec 2026",
+            summary = "Background OTA pre-download, redesigned Update Available modal, edge-to-edge navigation & player dock, fluid Settings sub-screens, and splash version badge.",
+            useSecondaryAccent = true
+        ),
         PreviousReleaseItem(
             versionBuild = "v2.1.0 • Build 3",
             dateLabel = "Dec 2026",

@@ -31,13 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import com.casipong.worshiphim.music.BuildConfig
+import com.casipong.worshiphim.music.R
 import com.casipong.worshiphim.music.core.domain.model.DynamicReleaseHighlight
 import com.casipong.worshiphim.music.core.domain.model.ReleaseHighlightIcon
 import com.casipong.worshiphim.music.core.domain.model.ReleaseNotesParser
@@ -52,17 +51,11 @@ fun PostUpdateWhatsNewScreen(
 ) {
     BackHandler(onBack = onContinue)
 
-    val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val glass = LocalLiquidGlassColors.current
     val versionTag = remember { "v${BuildConfig.VERSION_NAME.substringBefore("-")}" }
     var releaseNotes by remember {
         mutableStateOf(ReleaseNotesParser.fromCatalogFallback(versionTag))
-    }
-    val appIconBitmap = remember(context) {
-        runCatching {
-            context.packageManager.getApplicationIcon(context.packageName).toBitmap().asImageBitmap()
-        }.getOrNull()
     }
 
     LaunchedEffect(Unit) {
@@ -119,14 +112,12 @@ fun PostUpdateWhatsNewScreen(
                                 .clip(RoundedCornerShape(16.dp))
                                 .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.50f), RoundedCornerShape(16.dp))
                         ) {
-                            if (appIconBitmap != null) {
-                                Image(
-                                    bitmap = appIconBitmap,
-                                    contentDescription = "WorshipHim Music",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
+                            Image(
+                                painter = painterResource(R.drawable.ic_worshiphim_icon),
+                                contentDescription = "WorshipHim Music",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                         Text(
                             text = releaseNotes.heading,

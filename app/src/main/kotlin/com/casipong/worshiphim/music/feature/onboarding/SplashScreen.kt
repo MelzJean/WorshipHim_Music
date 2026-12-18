@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
+import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
@@ -125,19 +127,26 @@ fun SplashScreen(
             )
         }
 
-        Box(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 48.dp, vertical = 48.dp)
-                .alpha(contentAlpha)
+                .padding(horizontal = 48.dp, vertical = 40.dp)
+                .alpha(contentAlpha),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AnimatedGlassLoadingBar(
                 progress = animatedProgress,
                 primaryColor = colorScheme.primary,
                 secondaryColor = colorScheme.secondary,
                 trackColor = colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+            )
+            Text(
+                text = "v${BuildConfig.VERSION_NAME.substringBefore("-")}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = Color.White.copy(alpha = 0.55f)
             )
         }
     }

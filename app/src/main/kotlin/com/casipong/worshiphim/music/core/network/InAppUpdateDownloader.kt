@@ -20,26 +20,6 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-sealed interface InAppUpdateState {
-    data object Idle : InAppUpdateState
-
-    data class Downloading(
-        val version: String,
-        val bytesDownloaded: Long,
-        val totalBytes: Long?
-    ) : InAppUpdateState
-
-    data class ReadyToInstall(
-        val version: String,
-        val apkFile: File
-    ) : InAppUpdateState
-
-    data class Error(
-        val version: String,
-        val message: String
-    ) : InAppUpdateState
-}
-
 object InAppUpdateDownloader {
     private const val MAX_REDIRECTS = 5
     private const val CONNECT_TIMEOUT_MS = 20_000
@@ -62,80 +42,129 @@ object InAppUpdateDownloader {
         if (current is InAppUpdateState.Downloading && current.version == version) return
 
         val appContext = context.applicationContext
-        val updatesDir = File(appContext.cacheDir, "updates").apply { mkdirs() }
-        val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val targetFile = File(updatesDir, "worshiphim-$safeVersion.apk")
-
-        if (targetFile.isFile && targetFile.length() > 0L &&
-            (expectedBytes == null || expectedBytes <= 0L || targetFile.length() == expectedBytes)
-        ) {
-            _state.value = InAppUpdateState.ReadyToInstall(version, targetFile)
+        val cachedFile = findCachedApk(appContext, version, expectedBytes)
+        if (cachedFile != null) {
+            _state.value = InAppUpdateState.ReadyToInstall(version, cachedFile)
             return
         }
 
         downloadJob?.cancel()
         downloadJob = scope.launch {
-            _state.value = InAppUpdateState.Downloading(version, 0L, expectedBytes)
-            val tempFile = File(updatesDir, "worshiphim-$safeVersion.apk.tmp")
-            var connection: HttpURLConnection? = null
-            try {
-                cleanupOldUpdates(updatesDir, keepName = targetFile.name)
-                if (tempFile.exists()) tempFile.delete()
+            downloadApkInternal(appContext, version, downloadUrl, expectedBytes, emitErrors = true)
+        }
+    }
 
-                connection = openFollowingRedirects(downloadUrl)
-                val code = connection.responseCode
-                if (code !in 200..299) {
-                    _state.value = InAppUpdateState.Error(version, "Download failed (HTTP $code).")
-                    return@launch
-                }
+    /** Downloads the update APK synchronously on the caller's coroutine for background workers. */
+    suspend fun downloadApkForBackground(
+        context: Context,
+        version: String,
+        downloadUrl: String,
+        expectedBytes: Long? = null
+    ): File? {
+        val appContext = context.applicationContext
+        findCachedApk(appContext, version, expectedBytes)?.let { cached ->
+            _state.value = InAppUpdateState.ReadyToInstall(version, cached)
+            return cached
+        }
+        val current = _state.value
+        if (current is InAppUpdateState.Downloading && current.version == version) return null
+        return downloadApkInternal(appContext, version, downloadUrl, expectedBytes, emitErrors = false)
+    }
 
-                val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: expectedBytes
-                var downloaded = 0L
-                var lastEmitTime = 0L
-                val buffer = ByteArray(16 * 1024)
+    fun findCachedApk(
+        context: Context,
+        version: String,
+        expectedBytes: Long? = null
+    ): File? {
+        val updatesDir = File(context.applicationContext.cacheDir, "updates")
+        val targetFile = targetApkFile(updatesDir, version)
+        val valid = targetFile.isFile && targetFile.length() > 0L &&
+            (expectedBytes == null || expectedBytes <= 0L || targetFile.length() == expectedBytes)
+        return targetFile.takeIf { valid }
+    }
 
-                connection.inputStream.use { input ->
-                    FileOutputStream(tempFile).use { output ->
-                        while (isActive) {
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            output.write(buffer, 0, read)
-                            downloaded += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmitTime >= PROGRESS_EMIT_INTERVAL_MS) {
-                                lastEmitTime = now
-                                _state.value = InAppUpdateState.Downloading(version, downloaded, totalBytes)
-                            }
+    private fun targetApkFile(updatesDir: File, version: String): File {
+        val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return File(updatesDir, "worshiphim-$safeVersion.apk")
+    }
+
+    private suspend fun downloadApkInternal(
+        appContext: Context,
+        version: String,
+        downloadUrl: String,
+        expectedBytes: Long?,
+        emitErrors: Boolean
+    ): File? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val updatesDir = File(appContext.cacheDir, "updates").apply { mkdirs() }
+        val targetFile = targetApkFile(updatesDir, version)
+        val tempFile = File(updatesDir, "${targetFile.name}.tmp")
+        _state.value = InAppUpdateState.Downloading(version, 0L, expectedBytes)
+        var connection: HttpURLConnection? = null
+        try {
+            cleanupOldUpdates(updatesDir, keepName = targetFile.name)
+            if (tempFile.exists()) tempFile.delete()
+
+            connection = openFollowingRedirects(downloadUrl)
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                if (emitErrors) _state.value = InAppUpdateState.Error(version, "Download failed (HTTP $code).")
+                else _state.value = InAppUpdateState.Idle
+                return@withContext null
+            }
+
+            val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: expectedBytes
+            var downloaded = 0L
+            var lastEmitTime = 0L
+            val buffer = ByteArray(16 * 1024)
+
+            connection.inputStream.use { input ->
+                FileOutputStream(tempFile).use { output ->
+                    while (isActive) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                        val now = System.currentTimeMillis()
+                        if (now - lastEmitTime >= PROGRESS_EMIT_INTERVAL_MS) {
+                            lastEmitTime = now
+                            _state.value = InAppUpdateState.Downloading(version, downloaded, totalBytes)
                         }
-                        output.flush()
                     }
+                    output.flush()
                 }
+            }
 
-                if (!isActive) {
-                    tempFile.delete()
-                    return@launch
-                }
-
-                if (downloaded <= 0L || !tempFile.renameTo(targetFile)) {
-                    tempFile.delete()
-                    _state.value = InAppUpdateState.Error(version, "Downloaded APK file is incomplete.")
-                    return@launch
-                }
-
-                _state.value = InAppUpdateState.ReadyToInstall(version, targetFile)
-            } catch (e: CancellationException) {
+            if (!isActive) {
                 tempFile.delete()
-                throw e
-            } catch (e: Exception) {
+                return@withContext null
+            }
+
+            if (downloaded <= 0L || !tempFile.renameTo(targetFile)) {
                 tempFile.delete()
+                if (emitErrors) _state.value = InAppUpdateState.Error(version, "Downloaded APK file is incomplete.")
+                else _state.value = InAppUpdateState.Idle
+                return@withContext null
+            }
+
+            _state.value = InAppUpdateState.ReadyToInstall(version, targetFile)
+            targetFile
+        } catch (e: CancellationException) {
+            tempFile.delete()
+            throw e
+        } catch (e: Exception) {
+            tempFile.delete()
+            if (emitErrors) {
                 _state.value = InAppUpdateState.Error(
                     version = version,
                     message = e.message?.takeIf { it.isNotBlank() }
                         ?: "Could not download the update. Check your connection."
                 )
-            } finally {
-                connection?.disconnect()
+            } else {
+                _state.value = InAppUpdateState.Idle
             }
+            null
+        } finally {
+            connection?.disconnect()
         }
     }
 
@@ -160,18 +189,24 @@ object InAppUpdateDownloader {
             Uri.parse("package:${context.packageName}")
         )
 
-    fun launchApkInstaller(context: Context, apkFile: File): Boolean {
-        if (!apkFile.isFile) return false
+    fun createApkInstallIntent(context: Context, apkFile: File): Intent? {
+        if (!apkFile.isFile) return null
         return runCatching {
             val uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
                 apkFile
             )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
+            Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+        }.getOrNull()
+    }
+
+    fun launchApkInstaller(context: Context, apkFile: File): Boolean {
+        val intent = createApkInstallIntent(context, apkFile) ?: return false
+        return runCatching {
             context.startActivity(intent)
             true
         }.getOrDefault(false)

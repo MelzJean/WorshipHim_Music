@@ -27,12 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.casipong.worshiphim.music.core.domain.model.BottomNavTab
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
+import com.casipong.worshiphim.music.core.ui.theme.ScreenTransitions
 import com.casipong.worshiphim.music.core.ui.theme.trueLiquidGlassPill
 import io.github.fletchmckee.liquid.LiquidState
 import io.github.fletchmckee.liquid.rememberLiquidState
@@ -47,19 +49,24 @@ fun FloatingBottomChrome(
     onMiniPlayerClick: () -> Unit,
     onTabSelected: (BottomNavTab) -> Unit,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
     liquidState: LiquidState = rememberLiquidState()
 ) {
-    Column(
+    AnimatedVisibility(
+        visible = visible,
+        enter = ScreenTransitions.bottomChromeEnter,
+        exit = ScreenTransitions.bottomChromeExit,
         modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         AnimatedVisibility(
             visible = currentTrack != null,
             enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut()
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.padding(horizontal = 12.dp)
         ) {
             currentTrack?.let { track ->
                 FloatingCapsuleMiniPlayer(
@@ -79,6 +86,7 @@ fun FloatingBottomChrome(
             liquidState = liquidState
         )
     }
+    }
 }
 
 @Composable
@@ -96,14 +104,14 @@ private fun FloatingCapsuleBottomNav(
             .fillMaxWidth()
             .shadow(
                 elevation = 10.dp,
-                shape = CircleShape,
+                shape = RectangleShape,
                 ambientColor = Color.Black.copy(alpha = 0.22f),
                 spotColor = Color.Black.copy(alpha = 0.28f)
             )
-            .clip(CircleShape)
             .background(colorScheme.surfaceContainerHigh)
-            .seasonalNavEffect(season = season, glass = glass, colorScheme = colorScheme)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .seasonalNavEffect(season = season, glass = glass, colorScheme = colorScheme, isEdgeToEdge = true)
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -40,7 +40,8 @@ fun HomeOverlays(
     onReplaceTopRoute: (HomeRoute) -> Unit,
     onPopRoute: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onOpenExplore: () -> Unit
+    onOpenExplore: () -> Unit,
+    onBottomChromeVisibilityChange: (Boolean) -> Unit = {}
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
     AnimatedContent(
@@ -93,6 +94,7 @@ fun HomeOverlays(
                     onOpenDownloadsQueue = { onPushRoute(HomeRoute.DownloadsQueue) },
                     onOpenTeamLineUp = { onPushRoute(HomeRoute.TeamLineUp) },
                     onOpenRecap = { onPushRoute(HomeRoute.Recap) },
+                    onBottomChromeVisibilityChange = onBottomChromeVisibilityChange,
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
                 )

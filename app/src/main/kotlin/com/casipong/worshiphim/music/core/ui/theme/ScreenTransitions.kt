@@ -39,6 +39,14 @@ object ScreenTransitions {
             fadeOut(animationSpec = tween(190, easing = FastOutLinearInEasing)) +
             scaleOut(targetScale = 0.97f, animationSpec = tween(250, easing = FastOutLinearInEasing))
 
+    val bottomChromeEnter: EnterTransition =
+        slideInVertically(animationSpec = tween(320, easing = FastOutSlowInEasing)) { it } +
+            fadeIn(animationSpec = tween(240, easing = LinearOutSlowInEasing))
+
+    val bottomChromeExit: ExitTransition =
+        slideOutVertically(animationSpec = tween(260, easing = FastOutLinearInEasing)) { it } +
+            fadeOut(animationSpec = tween(200, easing = FastOutLinearInEasing))
+
     fun <S> tabTransform(): AnimatedContentTransitionScope<S>.() -> ContentTransform = {
         (fadeIn(tween(240, easing = LinearOutSlowInEasing)) +
             scaleIn(initialScale = 0.985f, animationSpec = tween(260, easing = FastOutSlowInEasing)))

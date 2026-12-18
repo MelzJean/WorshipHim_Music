@@ -13,6 +13,8 @@ import androidx.core.content.ContextCompat
 import com.casipong.worshiphim.music.MainActivity
 import com.casipong.worshiphim.music.R
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.core.network.InAppUpdateDownloader
+import java.io.File
 
 /** Posts local notifications when a new worship/praise song is discovered on YouTube. */
 internal object WorshipReleaseNotifier {
@@ -48,6 +50,38 @@ internal object WorshipReleaseNotifier {
     }
 
     fun notifyAppUpdate(context: Context, latestVersion: String, releaseTitle: String) {
+        postAppUpdateNotification(
+            context = context,
+            latestVersion = latestVersion,
+            title = "New Version Available: v$latestVersion",
+            text = "$releaseTitle • Tap to update",
+            apkFile = null
+        )
+    }
+
+    /** Notifies that the update APK is already downloaded and ready to install with one tap. */
+    fun notifyAppUpdateReady(
+        context: Context,
+        latestVersion: String,
+        releaseTitle: String,
+        apkFile: File
+    ) {
+        postAppUpdateNotification(
+            context = context,
+            latestVersion = latestVersion,
+            title = "Update Ready: v$latestVersion",
+            text = "$releaseTitle • Tap to install now",
+            apkFile = apkFile
+        )
+    }
+
+    private fun postAppUpdateNotification(
+        context: Context,
+        latestVersion: String,
+        title: String,
+        text: String,
+        apkFile: File?
+    ) {
         if (!canPostNotifications(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
@@ -60,17 +94,38 @@ internal object WorshipReleaseNotifier {
         manager.createNotificationChannel(channel)
 
         val notifId = "app-update-$latestVersion".hashCode()
-        val pendingIntent = createLaunchPendingIntent(context, notifId)
+        val pendingIntent = createAppUpdatePendingIntent(context, notifId, apkFile)
         val notification = NotificationCompat.Builder(context, APP_UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_worshiphim)
-            .setContentTitle("New Version Available: v$latestVersion")
-            .setContentText("$releaseTitle • Tap to update")
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
         manager.notify(notifId, notification)
+    }
+
+    private fun createAppUpdatePendingIntent(
+        context: Context,
+        requestCode: Int,
+        apkFile: File?
+    ): PendingIntent {
+        val installIntent = if (apkFile != null && InAppUpdateDownloader.canInstallPackages(context)) {
+            InAppUpdateDownloader.createApkInstallIntent(context, apkFile)
+        } else {
+            null
+        }
+        if (installIntent != null) {
+            return PendingIntent.getActivity(
+                context,
+                requestCode,
+                installIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+        return createLaunchPendingIntent(context, requestCode)
     }
 
     private fun canPostNotifications(context: Context): Boolean =

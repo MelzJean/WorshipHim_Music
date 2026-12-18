@@ -13,6 +13,7 @@ import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
 import com.casipong.worshiphim.music.core.network.GitHubUpdateChecker
+import com.casipong.worshiphim.music.core.network.InAppUpdateDownloader
 import com.casipong.worshiphim.music.core.network.NewPipeDownloader
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 import java.util.concurrent.TimeUnit
@@ -71,16 +72,43 @@ class NewWorshipReleaseWorker(
         if (result !is AppUpdateCheckResult.Error) {
             store?.setAppUpdateResult(result)
         }
-        if (result is AppUpdateCheckResult.UpdateAvailable) {
-            val lastNotified = prefs.getString(KEY_NOTIFIED_APP_VERSION, "").orEmpty()
-            if (result.latestVersion != lastNotified) {
-                WorshipReleaseNotifier.notifyAppUpdate(
+        if (result !is AppUpdateCheckResult.UpdateAvailable) return
+
+        val lastNotified = prefs.getString(KEY_NOTIFIED_APP_VERSION, "").orEmpty()
+        val lastReady = prefs.getString(KEY_READY_APP_VERSION, "").orEmpty()
+        val apkUrl = result.apkDownloadUrl
+
+        val preDownloadedFile = if (apkUrl != null) {
+            InAppUpdateDownloader.downloadApkForBackground(
+                context = applicationContext,
+                version = result.latestVersion,
+                downloadUrl = apkUrl,
+                expectedBytes = result.apkSizeBytes
+            )
+        } else {
+            null
+        }
+
+        if (preDownloadedFile != null) {
+            if (result.latestVersion != lastReady) {
+                WorshipReleaseNotifier.notifyAppUpdateReady(
                     context = applicationContext,
                     latestVersion = result.latestVersion,
-                    releaseTitle = result.releaseTitle
+                    releaseTitle = result.releaseTitle,
+                    apkFile = preDownloadedFile
                 )
-                prefs.edit().putString(KEY_NOTIFIED_APP_VERSION, result.latestVersion).apply()
+                prefs.edit()
+                    .putString(KEY_READY_APP_VERSION, result.latestVersion)
+                    .putString(KEY_NOTIFIED_APP_VERSION, result.latestVersion)
+                    .apply()
             }
+        } else if (result.latestVersion != lastNotified) {
+            WorshipReleaseNotifier.notifyAppUpdate(
+                context = applicationContext,
+                latestVersion = result.latestVersion,
+                releaseTitle = result.releaseTitle
+            )
+            prefs.edit().putString(KEY_NOTIFIED_APP_VERSION, result.latestVersion).apply()
         }
     }
 
@@ -89,8 +117,9 @@ class NewWorshipReleaseWorker(
         private const val PREFS_NAME = "worship_release_alerts"
         private const val KEY_SEEN_IDS = "seen_release_ids"
         private const val KEY_NOTIFIED_APP_VERSION = "notified_app_version"
+        private const val KEY_READY_APP_VERSION = "ready_app_version"
         private const val MAX_SEEN_IDS = 120
-        private const val CHECK_INTERVAL_HOURS = 6L
+        private const val CHECK_INTERVAL_MINUTES = 15L
 
         private val RELEASE_QUERIES = listOf(
             "Victory Worship new song",
@@ -105,14 +134,14 @@ class NewWorshipReleaseWorker(
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
             val request = PeriodicWorkRequestBuilder<NewWorshipReleaseWorker>(
-                CHECK_INTERVAL_HOURS,
-                TimeUnit.HOURS
+                CHECK_INTERVAL_MINUTES,
+                TimeUnit.MINUTES
             )
                 .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request
             )
         }

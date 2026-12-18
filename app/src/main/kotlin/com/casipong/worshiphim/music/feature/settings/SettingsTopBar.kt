@@ -197,11 +197,13 @@ fun SettingsOverlays(
         contentKey = { (overlay, _) -> overlay?.name ?: "none" },
         transitionSpec = {
             when {
-                targetState.first == null -> EnterTransition.None togetherWith ScreenTransitions.drillExit
+                targetState.first == null ->
+                    (EnterTransition.None togetherWith ScreenTransitions.drillExit).apply { targetContentZIndex = -1f }
                 initialState.first == null -> ScreenTransitions.drillEnter togetherWith ExitTransition.None
                 targetState.second >= initialState.second ->
                     ScreenTransitions.drillEnter togetherWith fadeOut(tween(180))
-                else -> fadeIn(tween(180)) togetherWith ScreenTransitions.drillExit
+                else ->
+                    (fadeIn(tween(180)) togetherWith ScreenTransitions.drillExit).apply { targetContentZIndex = -1f }
             }
         },
         label = "settingsOverlays"

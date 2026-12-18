@@ -6,10 +6,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
+import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.R
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.feature.onboarding.AnimatedGlassLoadingBar
@@ -134,19 +138,26 @@ fun SplashOverlay(
             )
         }
 
-        Box(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 48.dp, vertical = 48.dp)
-                .graphicsLayer { alpha = contentFadeAlpha }
+                .padding(horizontal = 48.dp, vertical = 40.dp)
+                .graphicsLayer { alpha = contentFadeAlpha },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AnimatedGlassLoadingBar(
                 progress = animatedProgress,
                 primaryColor = colorScheme.primary,
                 secondaryColor = colorScheme.secondary,
                 trackColor = colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+            )
+            Text(
+                text = "v${BuildConfig.VERSION_NAME.substringBefore("-")}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = Color.White.copy(alpha = 0.55f)
             )
         }
     }

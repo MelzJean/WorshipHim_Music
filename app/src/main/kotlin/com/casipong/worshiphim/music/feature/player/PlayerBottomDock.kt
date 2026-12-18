@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,11 +54,10 @@ fun PlayerBottomDock(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .trueLiquidGlassPill(liquidState, shape = RectangleShape)
+            .seasonalNavEffect(season = season, glass = glass, colorScheme = colorScheme, drawStandardBorder = false, isEdgeToEdge = true)
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 16.dp)
-            .trueLiquidGlassPill(liquidState)
-            .seasonalNavEffect(season = season, glass = glass, colorScheme = colorScheme, drawStandardBorder = false)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

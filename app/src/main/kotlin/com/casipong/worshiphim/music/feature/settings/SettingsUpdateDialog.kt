@@ -1,34 +1,21 @@
 package com.casipong.worshiphim.music.feature.settings
 
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.casipong.worshiphim.music.BuildConfig
 import com.casipong.worshiphim.music.core.network.AppUpdateCheckResult
 import com.casipong.worshiphim.music.core.network.GitHubUpdateChecker
-import com.casipong.worshiphim.music.core.network.InAppUpdateDownloader
-import com.casipong.worshiphim.music.core.network.InAppUpdateState
 import com.casipong.worshiphim.music.core.ui.components.LiquidGlassDialog
-import com.casipong.worshiphim.music.core.ui.components.formatApkMb
-import com.casipong.worshiphim.music.core.ui.components.rememberInAppInstallLauncher
 
 suspend fun performGitHubUpdateCheck(
     showDialog: Boolean,
@@ -78,12 +65,6 @@ fun SettingsUpdateDialog(
     onDismiss: () -> Unit
 ) {
     if (result == null) return
-    val context = LocalContext.current
-    val downloadState by InAppUpdateDownloader.state.collectAsState()
-    var permissionDeniedHint by remember { mutableStateOf(false) }
-    val installLauncher = rememberInAppInstallLauncher(
-        onPermissionDenied = { permissionDeniedHint = true }
-    )
 
     when (result) {
         is AppUpdateCheckResult.UpToDate -> {
@@ -97,119 +78,7 @@ fun SettingsUpdateDialog(
             )
         }
         is AppUpdateCheckResult.UpdateAvailable -> {
-            val activeState = downloadState
-            LaunchedEffect(activeState) {
-                if (activeState is InAppUpdateState.ReadyToInstall &&
-                    activeState.version == result.latestVersion &&
-                    InAppUpdateDownloader.canInstallPackages(context)
-                ) {
-                    InAppUpdateDownloader.launchApkInstaller(context, activeState.apkFile)
-                }
-            }
-
-            when {
-                activeState is InAppUpdateState.Downloading && activeState.version == result.latestVersion -> {
-                    val total = activeState.totalBytes?.takeIf { it > 0L }
-                    val progress = total?.let { (activeState.bytesDownloaded.toFloat() / it).coerceIn(0f, 1f) }
-                    val progressLabel = if (total != null && progress != null) {
-                        "${formatApkMb(activeState.bytesDownloaded)} / ${formatApkMb(total)} (${(progress * 100).toInt()}%)"
-                    } else {
-                        "${formatApkMb(activeState.bytesDownloaded)} downloaded"
-                    }
-                    LiquidGlassDialog(
-                        title = "Downloading v${result.latestVersion}",
-                        message = "Downloading update inside WorshipHim Music...",
-                        confirmLabel = "Hide",
-                        dismissLabel = "Cancel",
-                        onConfirm = onDismiss,
-                        onDismiss = {
-                            InAppUpdateDownloader.cancelDownload()
-                            onDismiss()
-                        },
-                        extraContent = {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                val barModifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(4.dp))
-                                if (progress != null) {
-                                    LinearProgressIndicator(progress = { progress }, modifier = barModifier)
-                                } else {
-                                    LinearProgressIndicator(modifier = barModifier)
-                                }
-                                Text(
-                                    text = progressLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    )
-                }
-                activeState is InAppUpdateState.ReadyToInstall && activeState.version == result.latestVersion -> {
-                    val hasPermission = InAppUpdateDownloader.canInstallPackages(context)
-                    LiquidGlassDialog(
-                        title = if (hasPermission) "Ready to Install • v${result.latestVersion}" else "Install Permission Needed",
-                        message = when {
-                            hasPermission -> "Update v${result.latestVersion} is downloaded and ready to install."
-                            permissionDeniedHint -> "Please enable \"Allow from this source\" in Settings so WorshipHim Music can install v${result.latestVersion}."
-                            else -> "Update v${result.latestVersion} is downloaded! Tap Allow & Install to grant install permission."
-                        },
-                        confirmLabel = if (hasPermission) "Install Now" else "Allow & Install",
-                        dismissLabel = "Later",
-                        onConfirm = {
-                            permissionDeniedHint = false
-                            installLauncher.installOrRequestPermission(activeState.apkFile)
-                        },
-                        onDismiss = onDismiss
-                    )
-                }
-                activeState is InAppUpdateState.Error && activeState.version == result.latestVersion -> {
-                    LiquidGlassDialog(
-                        title = "Download Failed",
-                        message = activeState.message,
-                        confirmLabel = if (result.apkDownloadUrl != null) "Retry" else "OK",
-                        dismissLabel = if (result.apkDownloadUrl != null) "Close" else null,
-                        onConfirm = {
-                            val url = result.apkDownloadUrl
-                            if (url != null) {
-                                InAppUpdateDownloader.startDownload(context, result.latestVersion, url, result.apkSizeBytes)
-                            } else {
-                                InAppUpdateDownloader.reset()
-                                onDismiss()
-                            }
-                        },
-                        onDismiss = {
-                            InAppUpdateDownloader.reset()
-                            onDismiss()
-                        }
-                    )
-                }
-                else -> {
-                    val sizeText = result.apkSizeBytes?.let { " (${formatApkMb(it)})" }.orEmpty()
-                    val notesPreview = result.releaseNotes.lineSequence().take(6).joinToString("\n")
-                    LiquidGlassDialog(
-                        title = "Update Available • v${result.latestVersion}",
-                        message = "${result.releaseTitle}$sizeText\n\n$notesPreview",
-                        confirmLabel = if (result.apkDownloadUrl != null) "Download Update" else "View Release",
-                        dismissLabel = "Later",
-                        onConfirm = {
-                            val apkUrl = result.apkDownloadUrl
-                            if (apkUrl != null) {
-                                InAppUpdateDownloader.startDownload(context, result.latestVersion, apkUrl, result.apkSizeBytes)
-                            } else {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.releaseUrl)))
-                                }
-                                onDismiss()
-                            }
-                        },
-                        onDismiss = onDismiss
-                    )
-                }
-            }
+            UpdateAvailableModal(result = result, onDismiss = onDismiss)
         }
         is AppUpdateCheckResult.Error -> {
             LiquidGlassDialog(
@@ -222,4 +91,40 @@ fun SettingsUpdateDialog(
             )
         }
     }
+}
+
+@Composable
+internal fun DownloadArrowGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val stroke = Stroke(width = size.minDimension * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val cx = size.width * 0.5f
+        drawLine(tint, Offset(cx, size.height * 0.15f), Offset(cx, size.height * 0.65f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+        val arrow = Path().apply {
+            moveTo(size.width * 0.28f, size.height * 0.46f)
+            lineTo(cx, size.height * 0.68f)
+            lineTo(size.width * 0.72f, size.height * 0.46f)
+        }
+        drawPath(arrow, tint, style = stroke)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(size.width * 0.18f, size.height * 0.80f),
+            size = Size(size.width * 0.64f, size.height * 0.10f),
+            cornerRadius = CornerRadius(size.minDimension * 0.05f)
+        )
+    }
+}
+
+internal fun parseUpdateHighlights(notes: String, fallbackTitle: String): List<String> {
+    val lines = notes.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotBlank() && !it.startsWith("#") }
+        .toList()
+    val bulletLines = lines
+        .filter { it.startsWith("- ") || it.startsWith("* ") || it.startsWith("• ") }
+        .map { it.removePrefix("- ").removePrefix("* ").removePrefix("• ").trim() }
+        .filter { it.isNotBlank() }
+        .take(3)
+    if (bulletLines.isNotEmpty()) return bulletLines
+    val plainLines = lines.take(3)
+    return plainLines.ifEmpty { listOf(fallbackTitle.ifBlank { "Bug fixes and performance improvements." }) }
 }

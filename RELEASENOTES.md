@@ -1,10 +1,11 @@
-WorshipHim Music v2.1.0
+WorshipHim Music v3.0.0
 
-Seamless in-app APK updates, guided install permissions, a Settings update badge, and cleaner Kotlin code.
+Background OTA update pre-downloading, a redesigned Update Available modal, edge-to-edge navigation bars, and fluid Settings transitions.
 
 Highlights:
-- In-App APK Downloader: Download new releases directly inside the app with a live progress bar, no external browser needed.
-- Guided Install Permission: Checks install permission automatically, guides you to Allow from this source when needed, and launches the system installer right after.
-- Settings Update Badge: Shows a red notification dot on the Settings gear button across screens whenever a newer release is available, even if you tap Later.
-- What's New In-App Updates: Download, track progress, and install new releases directly from the What's New screen.
-- Deprecation & Warning Fixes: Cleaned up Media3, Room, NewPipe, and Kotlin compiler deprecation and null-safety warnings.
+- Background OTA Pre-Download: Checks for new releases every 15 minutes over Wi-Fi or mobile data, pre-downloads updates in the background, and notifies you for one-tap installation.
+- Redesigned Update Available Modal: Displays version comparison, APK size, release highlights, and a live in-app download progress bar.
+- Edge-to-Edge Navigation Bar and Now Playing Dock: Full-width Liquid Glass bottom bar across Home and Now Playing with seasonal accents.
+- Fluid Settings Sub-Screens: Smoothly hides the Now Playing floating pill and bottom navigation bar when viewing Updates, Support, or About.
+- Splash Screen Version Badge: Shows the installed app version cleanly on launch.
+- Guided Install Permission and Update Badge: Checks install permission automatically and displays a red update dot on Settings whenever a release is waiting.

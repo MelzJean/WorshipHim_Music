@@ -21,12 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import com.casipong.worshiphim.music.BuildConfig
+import com.casipong.worshiphim.music.R
 import com.casipong.worshiphim.music.core.domain.model.DynamicReleaseHighlight
 import com.casipong.worshiphim.music.core.domain.model.DynamicReleaseNotes
 import com.casipong.worshiphim.music.core.domain.model.ReleaseHighlightIcon
@@ -49,10 +48,6 @@ fun UpdateReleaseHeroCard(
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val appIconBitmap = remember(context) {
-        runCatching { context.packageManager.getApplicationIcon(context.packageName).toBitmap().asImageBitmap() }.getOrNull()
-    }
     val cardBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.75f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.92f)
     val isUpToDate = remoteUpdate == null && !isChecking
     val installedVersion = BuildConfig.VERSION_NAME.substringBefore("-")
@@ -84,9 +79,9 @@ fun UpdateReleaseHeroCard(
                     .border(1.dp, colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                if (remoteUpdate == null && !isChecking && appIconBitmap != null) {
+                if (remoteUpdate == null && !isChecking) {
                     Image(
-                        bitmap = appIconBitmap,
+                        painter = painterResource(R.drawable.ic_worshiphim_icon),
                         contentDescription = "WorshipHim Music",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize()

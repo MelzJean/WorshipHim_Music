@@ -45,17 +45,27 @@ internal fun Modifier.seasonalNavEffect(
     season: HomeSeason,
     glass: LiquidGlassColors,
     colorScheme: ColorScheme,
-    drawStandardBorder: Boolean = true
+    drawStandardBorder: Boolean = true,
+    isEdgeToEdge: Boolean = false
 ): Modifier {
     if (season == HomeSeason.NONE) {
         return if (!drawStandardBorder) this else drawWithContent {
             drawContent()
-            val r = size.height / 2f
-            drawRoundRect(
-                color = colorScheme.outlineVariant.copy(alpha = 0.55f),
-                cornerRadius = CornerRadius(r, r),
-                style = Stroke(width = 1.dp.toPx())
-            )
+            if (isEdgeToEdge) {
+                drawLine(
+                    color = colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = 1.dp.toPx()
+                )
+            } else {
+                val r = size.height / 2f
+                drawRoundRect(
+                    color = colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    cornerRadius = CornerRadius(r, r),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
         }
     }
 
@@ -94,7 +104,7 @@ internal fun Modifier.seasonalNavEffect(
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@drawWithContent
-        val r = h / 2f
+        val r = if (isEdgeToEdge) 0f else h / 2f
 
         when (season) {
             HomeSeason.HOLIDAY_SNOW -> {

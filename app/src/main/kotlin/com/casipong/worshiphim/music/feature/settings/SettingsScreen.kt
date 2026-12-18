@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +37,14 @@ import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private val HIDDEN_BOTTOM_CHROME_OVERLAYS = setOf(
+    SettingsOverlay.WHATS_NEW,
+    SettingsOverlay.RELEASE_HISTORY,
+    SettingsOverlay.COFFEE,
+    SettingsOverlay.SHARE_APP,
+    SettingsOverlay.ABOUT
+)
+
 @Composable
 fun SettingsScreen(
     themeMode: ThemeModeOption,
@@ -44,6 +53,7 @@ fun SettingsScreen(
     onOpenDownloadsQueue: () -> Unit = {},
     onOpenTeamLineUp: () -> Unit = {},
     onOpenRecap: () -> Unit = {},
+    onBottomChromeVisibilityChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
     backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
@@ -64,6 +74,9 @@ fun SettingsScreen(
     var historyExpanded by rememberSaveable { mutableStateOf(false) }
     var coffeeSupported by rememberSaveable { mutableStateOf(false) }
     var overlayStack by rememberSaveable(stateSaver = SettingsOverlayStackSaver) { mutableStateOf(emptyList()) }
+    val hideBottomChrome = overlayStack.lastOrNull() in HIDDEN_BOTTOM_CHROME_OVERLAYS
+    LaunchedEffect(hideBottomChrome) { onBottomChromeVisibilityChange(!hideBottomChrome) }
+    DisposableEffect(Unit) { onDispose { onBottomChromeVisibilityChange(true) } }
     val pushOverlay: (SettingsOverlay) -> Unit = { overlay ->
         if (overlayStack.lastOrNull() != overlay) overlayStack = overlayStack + overlay
     }
@@ -130,7 +143,6 @@ fun SettingsScreen(
                         onPaletteChange = { scope.launch { settingsRepo.setAccentPalette(it) } }
                     )
                 }
-
                 item(key = "sec-streaming") {
                     StreamingQualitySection(
                         wifiIndex = settings.wifiQualityIndex,
@@ -141,7 +153,6 @@ fun SettingsScreen(
                         onAutoAdjustChange = { scope.launch { settingsRepo.setAutoAdjustWeakSignal(it) } }
                     )
                 }
-
                 item(key = "sec-downloads") {
                     DownloadsStorageSection(
                         dlQualityIndex = settings.downloadQualityIndex,

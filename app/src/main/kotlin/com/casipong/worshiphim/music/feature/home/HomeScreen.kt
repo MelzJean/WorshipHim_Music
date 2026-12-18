@@ -65,6 +65,8 @@ fun HomeScreen(
     val replaceTopRoute: (HomeRoute) -> Unit = { backStack = backStack.replaceTopRoute(it) }
     val topRoute = backStack.lastOrNull()
     val activeChromeRoute = backStack.lastOrNull { !it.isFullScreenSheet }
+    var hideBottomChromeInSettings by rememberSaveable { mutableStateOf(false) }
+    val showBottomChrome = !(activeChromeRoute is HomeRoute.Settings && hideBottomChromeInSettings)
     val playback = rememberHomePlaybackBridge(selectedGenre = selectedGenre)
     val listState = rememberLazyListState(0, 0)
     var anchoredTop by rememberSaveable { mutableStateOf(false) }
@@ -175,7 +177,8 @@ fun HomeScreen(
             onReplaceTopRoute = replaceTopRoute,
             onPopRoute = popRoute,
             onOpenLibrary = { backStack = emptyList(); selectedTab = BottomNavTab.LIBRARY },
-            onOpenExplore = { backStack = emptyList(); selectedTab = BottomNavTab.EXPLORE }
+            onOpenExplore = { backStack = emptyList(); selectedTab = BottomNavTab.EXPLORE },
+            onBottomChromeVisibilityChange = { visible -> hideBottomChromeInSettings = !visible }
         )
         }
 
@@ -191,6 +194,7 @@ fun HomeScreen(
             onMiniPlayerClick = { pushRoute(HomeRoute.NowPlaying) },
             onTabSelected = { backStack = emptyList(); selectedTab = it },
             modifier = Modifier.align(Alignment.BottomCenter),
+            visible = showBottomChrome,
             liquidState = liquidState
         )
 
