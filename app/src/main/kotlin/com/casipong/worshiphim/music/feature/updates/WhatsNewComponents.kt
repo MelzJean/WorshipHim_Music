@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.BuildConfig
@@ -48,6 +49,7 @@ fun UpdateReleaseHeroCard(
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val cardBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.75f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.92f)
     val isUpToDate = remoteUpdate == null && !isChecking
     val installedVersion = BuildConfig.VERSION_NAME.substringBefore("-")
@@ -191,6 +193,7 @@ fun ReleaseHighlightCard(
 ) {
     val glass = LocalLiquidGlassColors.current
     val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val cardBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.70f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
     val accent = if (item.useSecondaryAccent) colorScheme.secondary else colorScheme.primary
     val accentContainer = if (item.useSecondaryAccent) colorScheme.secondaryContainer else colorScheme.primaryContainer
