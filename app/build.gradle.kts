@@ -30,6 +30,10 @@ android {
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"$jamendoClientId\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     signingConfigs {
@@ -67,6 +71,12 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
     }
 
     compileOptions {
@@ -122,4 +132,5 @@ dependencies {
 
     implementation(libs.newpipe.extractor)
     implementation(libs.okhttp)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
 }

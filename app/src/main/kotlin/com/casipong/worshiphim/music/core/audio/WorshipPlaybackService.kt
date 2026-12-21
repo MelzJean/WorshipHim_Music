@@ -216,11 +216,21 @@ class WorshipPlaybackService : MediaSessionService() {
         lockscreenWallpaperManager?.let { m -> CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { m.restoreOriginalWallpaper() } }
         lockscreenWallpaperManager = null
         wiredAudioGainHelper?.unregister(); wiredAudioGainHelper = null
-        (application as? WorshipHimApplication)?.container?.equalizerController?.release()
+        (application as? WorshipHimApplication)?.container?.let { c ->
+            c.equalizerController.release()
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { c.onnxVocalSeparator.release() }
+        }
         mediaSession?.run { player.release(); release() }
         mediaSession = null
         player = null
         super.onDestroy()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        (application as? WorshipHimApplication)?.container?.let { c ->
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { c.onnxVocalSeparator.release() }
+        }
     }
 
     private fun persistCleanExit() {

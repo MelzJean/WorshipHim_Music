@@ -10,7 +10,12 @@ import coil3.memory.MemoryCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.crossfade
 import okio.Path.Companion.toOkioPath
+import com.casipong.worshiphim.music.core.audio.AudioPcmDecoder
+import com.casipong.worshiphim.music.core.audio.AudioStemCache
+import com.casipong.worshiphim.music.core.audio.MinusOneModelManager
+import com.casipong.worshiphim.music.core.audio.MinusOneProcessor
 import com.casipong.worshiphim.music.core.audio.NetworkQualityResolver
+import com.casipong.worshiphim.music.core.audio.OnnxVocalSeparator
 import com.casipong.worshiphim.music.core.audio.WorshipAudioController
 import com.casipong.worshiphim.music.core.audio.WorshipEqualizerController
 import com.casipong.worshiphim.music.core.data.LocalAudioScanner
@@ -94,6 +99,20 @@ class AppContainer(context: Context) {
     }
 
     val equalizerController by lazy { WorshipEqualizerController() }
+    val minusOneModelManager by lazy { MinusOneModelManager(appContext) }
+    val audioStemCache by lazy { AudioStemCache(appContext) }
+    val onnxVocalSeparator by lazy { OnnxVocalSeparator(minusOneModelManager) }
+    val audioPcmDecoder by lazy { AudioPcmDecoder(appContext) }
+    val minusOneProcessor by lazy {
+        MinusOneProcessor(
+            context = appContext,
+            pcmDecoder = audioPcmDecoder,
+            separator = onnxVocalSeparator,
+            stemCache = audioStemCache,
+            savedTrackDao = database.savedTrackDao(),
+            streamDataSource = worshipStreamDataSource
+        )
+    }
 
     val downloadManager by lazy {
         WorshipDownloadManager(

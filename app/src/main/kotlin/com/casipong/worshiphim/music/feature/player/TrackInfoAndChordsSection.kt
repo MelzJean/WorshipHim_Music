@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.core.audio.MinusOneJobState
+import com.casipong.worshiphim.music.core.audio.MinusOneModelState
 import com.casipong.worshiphim.music.core.data.download.DownloadStatus
 import com.casipong.worshiphim.music.core.domain.model.ExploreCategoryIcon
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
@@ -35,8 +37,12 @@ fun TrackInfoAndChordsSection(
     isLiked: Boolean,
     isDownloaded: Boolean = false,
     downloadStatus: DownloadStatus? = null,
+    isMinusOneEnabled: Boolean = false,
+    minusOneState: MinusOneModelState = MinusOneModelState.NotDownloaded,
+    minusOneJobState: MinusOneJobState = MinusOneJobState.Idle,
     onToggleLike: () -> Unit,
     onDownloadClick: () -> Unit = {},
+    onMinusOneClick: () -> Unit = {},
     onArtistClick: () -> Unit,
     onOutputClick: () -> Unit,
     onSoakingClick: () -> Unit,
@@ -83,6 +89,35 @@ fun TrackInfoAndChordsSection(
             item(key = "sleep-timer") {
                 QuickActionPill(label = "Sleep Timer", bg = pillBg, border = pillBorder, onClick = onSoakingClick) {
                     SleepMoonIcon(tint = colorScheme.secondary, size = 14.dp)
+                }
+            }
+            item(key = "minus-one") {
+                val jobForTrack = minusOneJobState.takeIf {
+                    (it is MinusOneJobState.Preparing && it.trackId == track.id) ||
+                        (it is MinusOneJobState.Error && it.trackId == track.id)
+                }
+                val minusLabel = when {
+                    minusOneState is MinusOneModelState.Downloading -> "Minus-One ${(minusOneState.progress * 100).toInt()}%"
+                    minusOneState is MinusOneModelState.Verifying -> "Verifying..."
+                    jobForTrack is MinusOneJobState.Preparing -> {
+                        val pct = (jobForTrack.progress * 100).toInt()
+                        if (pct > 0) "Preparing $pct%" else "Preparing Minus-One..."
+                    }
+                    jobForTrack is MinusOneJobState.Error -> "Minus-One Failed"
+                    isMinusOneEnabled -> "Minus-One ON"
+                    else -> "Minus-One"
+                }
+                val minusTint = if (isMinusOneEnabled) colorScheme.secondary else colorScheme.primary
+                val minusBg = if (isMinusOneEnabled) colorScheme.secondary.copy(alpha = 0.18f) else pillBg
+                val minusBorder = if (isMinusOneEnabled) colorScheme.secondary.copy(alpha = 0.65f) else pillBorder
+                QuickActionPill(
+                    label = minusLabel,
+                    bg = minusBg,
+                    border = minusBorder,
+                    textColor = if (isMinusOneEnabled) colorScheme.secondary else colorScheme.onSurface,
+                    onClick = onMinusOneClick
+                ) {
+                    ExploreCategoryGlyph(icon = ExploreCategoryIcon.MUSIC_NOTE, tint = minusTint, size = 14.dp)
                 }
             }
             item(key = "chords-lyrics") {

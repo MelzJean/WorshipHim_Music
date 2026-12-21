@@ -1,0 +1,22 @@
+[
+{
+  "directory": "C:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/.cxx/Debug/5k6b526g/arm64-v8a",
+  "command": "C:\\Users\\Admin\\AppData\\Local\\Android\\Sdk\\ndk\\27.0.12077973\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe --target=aarch64-none-linux-android26 --sysroot=C:/Users/Admin/AppData/Local/Android/Sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Dworshiphim_dsp_EXPORTS -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp/kissfft -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -fno-limit-debug-info  -fPIC -O3 -ffast-math -o CMakeFiles\\worshiphim_dsp.dir\\kissfft\\kiss_fft.c.o -c C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\kissfft\\kiss_fft.c",
+  "file": "C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\kissfft\\kiss_fft.c"
+},
+{
+  "directory": "C:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/.cxx/Debug/5k6b526g/arm64-v8a",
+  "command": "C:\\Users\\Admin\\AppData\\Local\\Android\\Sdk\\ndk\\27.0.12077973\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe --target=aarch64-none-linux-android26 --sysroot=C:/Users/Admin/AppData/Local/Android/Sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Dworshiphim_dsp_EXPORTS -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp/kissfft -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -fno-limit-debug-info  -fPIC -O3 -ffast-math -o CMakeFiles\\worshiphim_dsp.dir\\kissfft\\kiss_fftr.c.o -c C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\kissfft\\kiss_fftr.c",
+  "file": "C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\kissfft\\kiss_fftr.c"
+},
+{
+  "directory": "C:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/.cxx/Debug/5k6b526g/arm64-v8a",
+  "command": "C:\\Users\\Admin\\AppData\\Local\\Android\\Sdk\\ndk\\27.0.12077973\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang++.exe --target=aarch64-none-linux-android26 --sysroot=C:/Users/Admin/AppData/Local/Android/Sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Dworshiphim_dsp_EXPORTS -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp/kissfft -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -fPIC -O3 -ffast-math -std=gnu++17 -o CMakeFiles\\worshiphim_dsp.dir\\StftProcessor.cpp.o -c C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\StftProcessor.cpp",
+  "file": "C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\StftProcessor.cpp"
+},
+{
+  "directory": "C:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/.cxx/Debug/5k6b526g/arm64-v8a",
+  "command": "C:\\Users\\Admin\\AppData\\Local\\Android\\Sdk\\ndk\\27.0.12077973\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang++.exe --target=aarch64-none-linux-android26 --sysroot=C:/Users/Admin/AppData/Local/Android/Sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Dworshiphim_dsp_EXPORTS -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp -IC:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/src/main/cpp/kissfft -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security   -fno-limit-debug-info  -fPIC -O3 -ffast-math -std=gnu++17 -o CMakeFiles\\worshiphim_dsp.dir\\native-lib.cpp.o -c C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\native-lib.cpp",
+  "file": "C:\\Users\\Admin\\AndroidStudioProjects\\WorshipHim_Music\\app\\src\\main\\cpp\\native-lib.cpp"
+}
+]

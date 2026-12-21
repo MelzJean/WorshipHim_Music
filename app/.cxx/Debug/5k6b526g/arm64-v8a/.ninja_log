@@ -1,0 +1,7 @@
+# ninja log v5
+133	1879	8195598502174518	CMakeFiles/worshiphim_dsp.dir/kissfft/kiss_fftr.c.o	70c41a736655dda7
+4	1917	8195598502584401	CMakeFiles/worshiphim_dsp.dir/kissfft/kiss_fft.c.o	4e7fcad87d85ea9c
+5939	6766	8195598550276722	C:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/build/intermediates/cxx/Debug/5k6b526g/obj/arm64-v8a/libworshiphim_dsp.so	aaee10055439a225
+49	5696	8195598540428348	CMakeFiles/worshiphim_dsp.dir/native-lib.cpp.o	4a9c78bb626db76
+106	5938	8195598542930374	CMakeFiles/worshiphim_dsp.dir/StftProcessor.cpp.o	255fce81aef55ac8
+31	1341	8195601984632549	C:/Users/Admin/AndroidStudioProjects/WorshipHim_Music/app/build/intermediates/cxx/Debug/5k6b526g/obj/arm64-v8a/libworshiphim_dsp.so	a822066f7b142da1

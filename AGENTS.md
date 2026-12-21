@@ -6,8 +6,9 @@ All AI coding agents working in this repository must follow these rules without 
 - **Keep every Kotlin file strictly within 200–250 lines of code max.**
 - Before a composable, ViewModel, repository, or utility file exceeds 250 lines (aiming to keep files around 200–250 lines at most), split it into focused, single-responsibility files within the appropriate `core/` or `feature/` package.
 
-## 2. Pure Kotlin & Modern Android UI
-- **Never introduce C++, NDK, JNI, XML layouts, or Fragments.**
+## 2. Kotlin, Native Audio DSP & Modern Android UI
+- **Never introduce XML layouts or Fragments.**
+- **Native C++ / NDK / JNI is permitted only for low-latency audio DSP** (such as KissFFT STFT/iSTFT and ONNX Minus-One processing); keep all app logic in Kotlin.
 - Build all UI exclusively with **Jetpack Compose** and **Material 3** using the Liquid Glass theme tokens in `core/ui/theme`.
 - Keep `core/domain` free of Android framework dependencies.
 

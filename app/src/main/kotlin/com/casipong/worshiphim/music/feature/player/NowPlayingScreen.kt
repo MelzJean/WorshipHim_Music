@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.audio.MinusOneJobState
+import com.casipong.worshiphim.music.core.audio.MinusOneModelState
 import com.casipong.worshiphim.music.core.data.download.DownloadStatus
 import kotlinx.coroutines.launch
 import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
@@ -75,6 +77,11 @@ fun NowPlayingScreen(
     val isShuffle = appContainer?.audioController?.shuffleEnabled?.collectAsState()?.value ?: false
     val repeatMode = appContainer?.audioController?.repeatMode?.collectAsState()?.value ?: Player.REPEAT_MODE_OFF
     val queue = appContainer?.audioController?.queue?.collectAsState()?.value.orEmpty()
+    val minusOneManager = appContainer?.minusOneModelManager
+    val minusOneState = minusOneManager?.modelState?.collectAsState()?.value ?: MinusOneModelState.NotDownloaded
+    val isMinusOneEnabled = minusOneManager?.isMinusOneEnabled?.collectAsState()?.value ?: false
+    val minusOneJobState = appContainer?.minusOneProcessor?.jobState?.collectAsState()?.value ?: MinusOneJobState.Idle
+    var showMinusOneDialog by rememberSaveable { mutableStateOf(false) }
     var overlayStack by rememberSaveable(stateSaver = NowPlayingOverlayStackSaver) { mutableStateOf(emptyList()) }
     val pushOverlay: (NowPlayingOverlay) -> Unit = { if (overlayStack.lastOrNull() != it) overlayStack = overlayStack + it }
     val popOverlay: () -> Unit = { if (overlayStack.isNotEmpty()) overlayStack = overlayStack.dropLast(1) }
@@ -119,11 +126,9 @@ fun NowPlayingScreen(
                     onDragStart = { verticalDragAccum = 0f },
                     onVerticalDrag = { _, dragAmount -> verticalDragAccum += dragAmount },
                     onDragEnd = {
-                        val upThresholdPx = 56.dp.toPx()
-                        val downThresholdPx = 96.dp.toPx()
                         when {
-                            verticalDragAccum < -upThresholdPx -> pushOverlay(NowPlayingOverlay.QUEUE)
-                            verticalDragAccum > downThresholdPx -> onDismiss()
+                            verticalDragAccum < -56.dp.toPx() -> pushOverlay(NowPlayingOverlay.QUEUE)
+                            verticalDragAccum > 96.dp.toPx() -> onDismiss()
                         }
                     }
                 )
@@ -173,6 +178,9 @@ fun NowPlayingScreen(
                     isLiked = isLiked,
                     isDownloaded = isDownloaded,
                     downloadStatus = downloadStatus,
+                    isMinusOneEnabled = isMinusOneEnabled,
+                    minusOneState = minusOneState,
+                    minusOneJobState = minusOneJobState,
                     onToggleLike = tap { appContainer?.audioController?.toggleLike(track) },
                     onDownloadClick = tap {
                         val dm = appContainer?.downloadManager ?: return@tap
@@ -182,16 +190,12 @@ fun NowPlayingScreen(
                             else -> dm.enqueueDownload(track)
                         }
                     },
+                    onMinusOneClick = tap {
+                        val ready = minusOneManager?.toggleMinusOne() ?: false
+                        if (!ready) showMinusOneDialog = true
+                    },
                     onArtistClick = tap {
-                        onOpenArtist(
-                            WorshipMinistry(
-                                id = "artist-${track.artist.lowercase().replace(" ", "-")}",
-                                name = track.artist,
-                                avatarUrl = track.artworkUrl,
-                                useSecondaryRing = false,
-                                accentHue = track.accentHue
-                            )
-                        )
+                        onOpenArtist(WorshipMinistry("artist-${track.artist.lowercase().replace(" ", "-")}", track.artist, track.artworkUrl, false, track.accentHue))
                     },
                     onOutputClick = tap { pushOverlay(NowPlayingOverlay.AUDIO_OUTPUT) },
                     onSoakingClick = tap { pushOverlay(NowPlayingOverlay.SOAKING) },
@@ -234,5 +238,8 @@ fun NowPlayingScreen(
             onOpenTeamSync = onOpenTeamSync, onOpenAlbum = onOpenAlbum, onOpenSettings = onOpenSettings,
             onPushOverlay = pushOverlay, onPopOverlay = popOverlay, onClearOverlays = { overlayStack = emptyList() }
         )
+
+        MinusOnePlaybackEffect(track, isMinusOneEnabled, minusOneState, minusOneJobState, appContainer?.minusOneProcessor, appContainer?.audioController)
+        if (showMinusOneDialog) MinusOneDownloadDialog(minusOneState, { minusOneManager?.startDownload() }, { minusOneManager?.cancelDownload(); showMinusOneDialog = false }, { showMinusOneDialog = false })
     }
 }
