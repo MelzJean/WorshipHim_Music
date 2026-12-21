@@ -37,6 +37,9 @@ class WorshipMusicRepository(
 
     private val _localTracks = MutableStateFlow<List<WorshipTrack>>(emptyList())
     val localTracks: StateFlow<List<WorshipTrack>> = _localTracks.asStateFlow()
+    @Volatile private var lastScannedSignature: String? = null
+
+    val totalDownloadedBytes: Flow<Long> = savedTrackDao.observeTotalDownloadedBytes()
 
     val favoriteTracks: Flow<List<WorshipTrack>> = savedTrackDao.observeFavorites()
         .map { list -> list.map { it.toDomain() } }
@@ -56,14 +59,32 @@ class WorshipMusicRepository(
         if (jamendoList.isNotEmpty()) _jamendoTracks.value = jamendoList
     }
 
+    fun hasScannedConfig(folderPath: String, folderUri: String?, hideShortUnder60s: Boolean): Boolean =
+        lastScannedSignature == "${folderPath.trim()}|${folderUri.orEmpty()}|$hideShortUnder60s"
+
     suspend fun scanLocalAudio(
         folderPath: String = LocalAudioScanner.DEFAULT_FOLDER_PATH,
-        hideShortUnder60s: Boolean = true
+        hideShortUnder60s: Boolean = true,
+        folderUri: String? = null
     ): List<WorshipTrack> {
-        val scanned = localScanner.scanDeviceAudio(folderPath, hideShortUnder60s)
+        val scanned = localScanner.scanDeviceAudio(folderPath, hideShortUnder60s, folderUri)
         _localTracks.value = scanned
+        lastScannedSignature = "${folderPath.trim()}|${folderUri.orEmpty()}|$hideShortUnder60s"
         if (scanned.isNotEmpty()) {
-            savedTrackDao.upsertAll(scanned.map { SavedTrackEntity.fromDomain(it, localUri = it.streamUrl) })
+            val entities = scanned.map { track ->
+                val prev = savedTrackDao.getById(track.id)
+                SavedTrackEntity.fromDomain(
+                    track = track,
+                    isFavorite = prev?.isFavorite ?: false,
+                    localUri = track.streamUrl,
+                    downloadedAt = prev?.downloadedAt ?: 0L,
+                    fileSizeBytes = prev?.fileSizeBytes ?: 0L,
+                    lastPlayedAt = prev?.lastPlayedAt ?: 0L,
+                    lyricsLrc = prev?.lyricsLrc.orEmpty(),
+                    lyricsPlain = prev?.lyricsPlain.orEmpty()
+                )
+            }
+            savedTrackDao.upsertAll(entities)
         }
         return scanned
     }

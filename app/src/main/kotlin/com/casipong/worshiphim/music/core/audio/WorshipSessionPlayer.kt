@@ -1,6 +1,7 @@
 package com.casipong.worshiphim.music.core.audio
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -71,7 +72,23 @@ internal fun createWorshipSessionPlayer(
     }
 
     override fun seekToNext() {
-        audioControllerProvider()?.skipNext()
+        val controller = audioControllerProvider()
+        val nextIdx = exoPlayer.nextMediaItemIndex
+        if (nextIdx != C.INDEX_UNSET && controller?.shuffleEnabled?.value != true) {
+            val queue = controller?.queue?.value.orEmpty()
+            if (queue.isNotEmpty()) {
+                val curIdx = queue.indexOfFirst { it.id == controller?.currentTrack?.value?.id }.coerceAtLeast(0)
+                val expected = queue[(curIdx + 1) % queue.size]
+                val nextItem = exoPlayer.getMediaItemAt(nextIdx)
+                val nextUri = nextItem.localConfiguration?.uri?.toString().orEmpty()
+                if (nextItem.mediaId == expected.id && nextUri.isNotBlank() && !WorshipStreamDataSource.isStreamPageUrl(nextUri)) {
+                    super.seekTo(nextIdx, 0L)
+                    if (!exoPlayer.playWhenReady) super.play()
+                    return
+                }
+            }
+        }
+        controller?.skipNext()
     }
 
     override fun seekToNextMediaItem() {

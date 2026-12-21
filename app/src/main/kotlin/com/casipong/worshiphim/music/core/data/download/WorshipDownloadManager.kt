@@ -6,20 +6,17 @@ import android.os.Environment
 import androidx.documentfile.provider.DocumentFile
 import com.casipong.worshiphim.music.core.audio.ActiveNetworkType
 import com.casipong.worshiphim.music.core.audio.NetworkQualityResolver
+import com.casipong.worshiphim.music.core.audio.isLocalPlayableUri
 import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
 import com.casipong.worshiphim.music.core.data.local.SavedTrackEntity
 import com.casipong.worshiphim.music.core.datastore.SettingsRepository
+import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.network.LrcLibDataSource
-import com.casipong.worshiphim.music.core.network.NewPipeDownloader
+import com.casipong.worshiphim.music.core.network.StreamUrlCache
+import com.casipong.worshiphim.music.core.network.WorshipLyricsRepository
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 import io.ktor.client.HttpClient
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.contentLength
-import io.ktor.http.isSuccess
-import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,9 +27,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 sealed interface DownloadStatus {
@@ -45,26 +43,32 @@ sealed interface DownloadStatus {
 
 class WorshipDownloadManager(
     private val context: Context,
-    private val httpClient: HttpClient,
+    @Suppress("UNUSED_PARAMETER") httpClient: HttpClient,
     private val savedTrackDao: SavedTrackDao,
     private val settingsRepository: SettingsRepository,
     private val qualityResolver: NetworkQualityResolver,
-    private val lyricsDataSource: LrcLibDataSource,
-    private val streamDataSource: com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
+    private val lyricsRepository: WorshipLyricsRepository,
+    private val streamDataSource: WorshipStreamDataSource
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val trackConcurrency = Semaphore(3)
     private val _downloadStates = MutableStateFlow<Map<String, DownloadStatus>>(emptyMap())
     val downloadStates: StateFlow<Map<String, DownloadStatus>> = _downloadStates.asStateFlow()
     private val _queuedTracks = MutableStateFlow<Map<String, WorshipTrack>>(emptyMap())
     val queuedTracks: StateFlow<Map<String, WorshipTrack>> = _queuedTracks.asStateFlow()
     private val activeJobs = ConcurrentHashMap<String, Job>()
 
+    init {
+        scope.launch { runCatching { resolveAppDownloadDir().listFiles()?.forEach { f -> if (f.isFile && f.name.startsWith(".part_") && f.name.endsWith(".tmp")) f.delete() } } }
+    }
+
     fun enqueueDownload(track: WorshipTrack) {
         _queuedTracks.update { it + (track.id to track) }
         if (track.isLiveRadio) { setStatus(track.id, DownloadStatus.Failed("Live radio cannot be downloaded")); return }
+        if (track.isLocal && isLocalPlayableUri(track.streamUrl)) { setStatus(track.id, DownloadStatus.Completed(track.streamUrl, 0L)); return }
         activeJobs.remove(track.id)?.cancel()
         setStatus(track.id, DownloadStatus.Queued)
-        val job = scope.launch { performDownload(track) }
+        val job = scope.launch { trackConcurrency.withPermit { performDownload(track) } }
         activeJobs[track.id] = job
         job.invokeOnCompletion { activeJobs.remove(track.id, job) }
     }
@@ -77,173 +81,159 @@ class WorshipDownloadManager(
 
     fun resumeDownload(trackId: String) { _queuedTracks.value[trackId]?.let(::enqueueDownload) }
 
-    fun cancelDownload(trackId: String) {
-        activeJobs.remove(trackId)?.cancel()
-        _downloadStates.update { it - trackId }
-        _queuedTracks.update { it - trackId }
-    }
+    fun cancelDownload(trackId: String) { activeJobs.remove(trackId)?.cancel(); _downloadStates.update { it - trackId }; _queuedTracks.update { it - trackId } }
 
-    fun pauseAll() {
-        _downloadStates.value.forEach { (id, st) ->
-            if (st is DownloadStatus.Queued || st is DownloadStatus.Downloading) pauseDownload(id)
-        }
-    }
+    fun pauseAll() = _downloadStates.value.forEach { (id, st) -> if (st is DownloadStatus.Queued || st is DownloadStatus.Downloading) pauseDownload(id) }
 
-    fun resumeAll() {
-        _downloadStates.value.forEach { (id, st) ->
-            if (st is DownloadStatus.Paused || st is DownloadStatus.Failed) resumeDownload(id)
-        }
-    }
+    fun resumeAll() = _downloadStates.value.forEach { (id, st) -> if (st is DownloadStatus.Paused || st is DownloadStatus.Failed) resumeDownload(id) }
 
     fun clearCompletedStates() {
         val doneIds = _downloadStates.value.filterValues { it is DownloadStatus.Completed }.keys
-        if (doneIds.isNotEmpty()) {
-            _downloadStates.update { it - doneIds }
-            _queuedTracks.update { it - doneIds }
-        }
+        if (doneIds.isNotEmpty()) { _downloadStates.update { it - doneIds }; _queuedTracks.update { it - doneIds } }
     }
 
     private suspend fun performDownload(track: WorshipTrack) {
-        val settings = settingsRepository.settingsFlow.first()
-        if (settings.downloadWifiOnly && qualityResolver.networkType.value != ActiveNetworkType.WIFI) {
-            setStatus(track.id, DownloadStatus.Failed("Wi-Fi required for downloads"))
-            return
-        }
-        val rawUrl = track.streamUrl.trim()
-        val isPageUrl = WorshipStreamDataSource.isStreamPageUrl(rawUrl)
-        val candidates = if (isPageUrl) {
-            streamDataSource.resolvePlayableAudioUrls(rawUrl).ifEmpty {
-                streamDataSource.resolvePlayableAudioUrls(rawUrl, forceRefresh = true)
+        try {
+            val settings = settingsRepository.settingsFlow.first()
+            val net = qualityResolver.networkType.value
+            if (net == ActiveNetworkType.OFFLINE) { setStatus(track.id, DownloadStatus.Failed("No internet connection")); return }
+            if (settings.downloadWifiOnly && net != ActiveNetworkType.WIFI) {
+                setStatus(track.id, DownloadStatus.Failed("Wi-Fi required (Settings → Downloads)")); return
             }
-        } else {
-            listOfNotNull(rawUrl.takeIf { it.isNotBlank() })
-        }
-        if (candidates.isEmpty()) {
-            setStatus(track.id, DownloadStatus.Failed("No downloadable stream available"))
-            return
-        }
-        val firstUrl = candidates.first()
-        val ext = if (settings.downloadQualityIndex == 0 && firstUrl.contains("flac", ignoreCase = true)) "flac" else "mp3"
-        val safeName = track.title.replace(Regex("[^A-Za-z0-9._-]"), "_").take(48).ifBlank { track.id }
-        val fileName = "${safeName}_${track.id.takeLast(6)}.$ext"
+            setStatus(track.id, DownloadStatus.Downloading(0.01f))
+            val rawUrl = resolveSourcePageOrDirectUrl(track)
+            val isPageUrl = WorshipStreamDataSource.isStreamPageUrl(rawUrl)
+            val hadCached = isPageUrl && streamDataSource.getCachedAudioUrls(rawUrl) != null
+            val initialUrls = resolveCandidateUrls(rawUrl, isPageUrl, forceRefresh = false)
+            if (initialUrls.isEmpty()) { setStatus(track.id, DownloadStatus.Failed("No downloadable stream available")); return }
 
-        runCatching {
-            var totalBytes = 0L
-            var savedUri = ""
-            var lastError: Throwable? = null
-            for (candidateUrl in candidates.take(4)) {
-                totalBytes = 0L
-                val attempt = runCatching {
-                    httpClient.prepareGet(candidateUrl) {
-                        header("User-Agent", NewPipeDownloader.BROWSER_USER_AGENT)
-                    }.execute { response ->
-                        if (!response.status.isSuccess()) error("HTTP ${response.status.value}")
-                        val target = openTargetOutput(settings.downloadDirectoryUri, fileName, if (ext == "flac") "audio/flac" else "audio/mpeg")
-                            ?: error("Unable to create download file")
-                        savedUri = target.first
-                        val contentLength = response.contentLength() ?: 0L
-                        val channel = response.bodyAsChannel()
-                        val buffer = ByteArray(16 * 1024)
-                        target.second.use { out ->
-                            while (!channel.isClosedForRead) {
-                                val read = channel.readAvailable(buffer, 0, buffer.size)
-                                if (read <= 0) break
-                                out.write(buffer, 0, read)
-                                totalBytes += read
-                                val progress = if (contentLength > 0L) (totalBytes.toFloat() / contentLength).coerceIn(0f, 1f) else 0.5f
-                                setStatus(track.id, DownloadStatus.Downloading(progress))
-                            }
-                            out.flush()
-                        }
-                    }
-                    if (totalBytes <= 0L) error("Empty audio stream")
-                }
-                if (attempt.isSuccess) {
-                    lastError = null
-                    break
-                } else {
-                    lastError = attempt.exceptionOrNull()
-                }
+            val firstAttempt = tryDownloadFromCandidates(track, rawUrl, initialUrls, settings)
+            val result = if (firstAttempt.isSuccess || !isPageUrl || !hadCached) {
+                firstAttempt
+            } else {
+                streamDataSource.evictStreamCache(rawUrl)
+                val freshUrls = resolveCandidateUrls(rawUrl, isPageUrl = true, forceRefresh = true)
+                if (freshUrls.isEmpty()) firstAttempt else tryDownloadFromCandidates(track, rawUrl, freshUrls, settings)
             }
-            if (lastError != null) throw lastError
+            val (savedUri, totalBytes) = result.getOrThrow()
 
-            if (savedTrackDao.getById(track.id) == null) {
-                savedTrackDao.upsert(SavedTrackEntity.fromDomain(track))
-            }
-            savedTrackDao.updateDownload(
-                id = track.id,
-                localUri = savedUri,
-                downloadedAt = System.currentTimeMillis(),
-                fileSizeBytes = totalBytes
-            )
-            cacheLyricsIfNeeded(track, settings.autoDownloadLyrics)
+            if (savedTrackDao.getById(track.id) == null) savedTrackDao.upsert(SavedTrackEntity.fromDomain(track))
+            savedTrackDao.updateDownload(track.id, savedUri, System.currentTimeMillis(), totalBytes)
             setStatus(track.id, DownloadStatus.Completed(savedUri, totalBytes))
-        }.onFailure { err ->
+            if (settings.autoDownloadLyrics) {
+                scope.launch { runCatching { cacheLyricsIfNeeded(track) } }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (err: Throwable) {
             setStatus(track.id, DownloadStatus.Failed(err.message ?: "Download failed"))
         }
     }
 
-    private fun openTargetOutput(treeUriString: String, fileName: String, mimeType: String): Pair<String, OutputStream>? {
-        if (treeUriString.isNotBlank()) {
-            val treeUri = Uri.parse(treeUriString)
-            val dir = DocumentFile.fromTreeUri(context, treeUri)
-            if (dir != null && dir.canWrite()) {
-                dir.findFile(fileName)?.delete()
-                val doc = dir.createFile(mimeType, fileName)
-                if (doc != null) {
-                    val stream = context.contentResolver.openOutputStream(doc.uri)
-                    if (stream != null) return doc.uri.toString() to stream
-                }
+    private suspend fun resolveSourcePageOrDirectUrl(track: WorshipTrack): String {
+        val direct = track.streamUrl.trim().takeIf { it.isNotBlank() && !isLocalPlayableUri(it) }
+        if (direct != null) return direct
+        val saved = savedTrackDao.getById(track.id)?.streamUrl?.trim()?.takeIf { it.isNotBlank() && !isLocalPlayableUri(it) }
+        return saved ?: StreamUrlCache.watchUrlFromTrackId(track.id)
+    }
+
+    private suspend fun resolveCandidateUrls(rawUrl: String, isPageUrl: Boolean, forceRefresh: Boolean): List<String> {
+        if (rawUrl.isBlank()) return emptyList()
+        return if (isPageUrl) {
+            streamDataSource.resolvePlayableAudioUrls(rawUrl, forceRefresh = forceRefresh).ifEmpty {
+                if (!forceRefresh) streamDataSource.resolvePlayableAudioUrls(rawUrl, forceRefresh = true) else emptyList()
             }
+        } else listOf(rawUrl)
+    }
+
+    private suspend fun tryDownloadFromCandidates(
+        track: WorshipTrack,
+        rawUrl: String,
+        candidates: List<String>,
+        settings: UserSettings
+    ): Result<Pair<String, Long>> {
+        val storageDir = resolveAppDownloadDir()
+        var lastError: Throwable? = null
+        for (candidateUrl in candidates.take(4)) {
+            val tempFile = File(storageDir, ".part_${track.id.hashCode()}_${System.nanoTime()}.tmp")
+            val attempt = runCatching {
+                val cachedMime = streamDataSource.getCachedMimeType(rawUrl, candidateUrl)
+                val spec = FastStreamDownloader.resolveContainerSpec(candidateUrl, cachedMime, settings.downloadQualityIndex == 0)
+                val safeName = track.title.replace(Regex("[^A-Za-z0-9._-]"), "_").take(48).ifBlank { track.id }
+                val fileName = "${safeName}_${track.id.takeLast(6)}.${spec.extension}"
+                val bytes = FastStreamDownloader.downloadToTempFile(candidateUrl, tempFile) { p ->
+                    setStatus(track.id, DownloadStatus.Downloading(p))
+                }
+                val finalUri = commitTempFile(tempFile, settings.downloadDirectoryUri, storageDir, fileName, spec.mimeType)
+                finalUri to bytes
+            }.onFailure { err ->
+                tempFile.delete()
+                if (err is CancellationException) throw err
+            }
+            if (attempt.isSuccess) return attempt
+            lastError = attempt.exceptionOrNull()
         }
-        val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "WorshipHim").apply { mkdirs() }
-        val file = File(fallbackDir, fileName)
-        return Uri.fromFile(file).toString() to file.outputStream()
+        return Result.failure(lastError ?: IllegalStateException("Download failed"))
+    }
+
+    private fun resolveAppDownloadDir(): File {
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: File(context.filesDir, "Music")
+        return File(base, "WorshipHim").apply { mkdirs() }
+    }
+
+    private fun commitTempFile(tempFile: File, treeUriString: String, storageDir: File, fileName: String, mimeType: String): String {
+        if (treeUriString.isNotBlank()) {
+            val safUri = runCatching {
+                val dir = DocumentFile.fromTreeUri(context, Uri.parse(treeUriString))?.takeIf { it.canWrite() } ?: return@runCatching null
+                dir.findFile(fileName)?.delete()
+                val doc = dir.createFile(mimeType, fileName) ?: return@runCatching null
+                context.contentResolver.openOutputStream(doc.uri)?.use { out ->
+                    tempFile.inputStream().use { ins -> ins.copyTo(out, bufferSize = 128 * 1024) }
+                    out.flush()
+                } ?: return@runCatching null
+                tempFile.delete()
+                doc.uri.toString()
+            }.getOrNull()
+            if (safUri != null) return safUri
+        }
+        val dest = File(storageDir, fileName)
+        if (dest.exists()) dest.delete()
+        if (!tempFile.renameTo(dest)) {
+            tempFile.copyTo(dest, overwrite = true)
+            tempFile.delete()
+        }
+        return Uri.fromFile(dest).toString()
     }
 
     suspend fun deleteDownload(trackId: String) = withContext(Dispatchers.IO) {
         val existing = savedTrackDao.getById(trackId)
-        if (existing != null && !existing.isLocal) {
-            deleteLocalUri(existing.localUri)
-        }
+        if (existing != null && !existing.isLocal) deleteLocalUri(existing.localUri)
         savedTrackDao.clearDownload(trackId)
         _downloadStates.update { it - trackId }
     }
 
-    suspend fun clearAllDownloads() = withContext(Dispatchers.IO) {
-        savedTrackDao.getAllDownloaded().forEach { deleteLocalUri(it.localUri) }
-        savedTrackDao.clearAllDownloads()
-        _downloadStates.value = emptyMap()
-    }
+    suspend fun clearAllDownloads() = withContext(Dispatchers.IO) { savedTrackDao.getAllDownloaded().forEach { deleteLocalUri(it.localUri) }; savedTrackDao.clearAllDownloads(); _downloadStates.value = emptyMap() }
 
-    suspend fun getTotalDownloadedBytes(): Long = withContext(Dispatchers.IO) {
-        savedTrackDao.getAllDownloaded().sumOf { it.fileSizeBytes }
-    }
+    suspend fun getTotalDownloadedBytes(): Long = withContext(Dispatchers.IO) { savedTrackDao.getAllDownloaded().sumOf { it.fileSizeBytes } }
 
     private fun deleteLocalUri(uriString: String) {
         if (uriString.isBlank()) return
         val uri = Uri.parse(uriString)
-        runCatching {
-            if (uri.scheme == "file") {
-                uri.path?.let { File(it).delete() }
-            } else {
-                DocumentFile.fromSingleUri(context, uri)?.delete()
-            }
-        }
+        runCatching { if (uri.scheme == "file") uri.path?.let { File(it).delete() } else DocumentFile.fromSingleUri(context, uri)?.delete() }
     }
 
-    private suspend fun cacheLyricsIfNeeded(track: WorshipTrack, autoDownloadLyrics: Boolean) {
-        if (!autoDownloadLyrics) return
+    private suspend fun cacheLyricsIfNeeded(track: WorshipTrack) {
         val existing = savedTrackDao.getById(track.id)
-        if (!existing?.lyricsLrc.isNullOrBlank()) return
-        val result = lyricsDataSource.fetchLyrics(track.artist, track.title) ?: return
-        if (savedTrackDao.getById(track.id) == null) {
-            savedTrackDao.upsert(SavedTrackEntity.fromDomain(track))
-        }
-        savedTrackDao.updateLyrics(track.id, result.syncedLyrics.orEmpty(), result.plainLyrics.orEmpty())
+        if (!existing?.lyricsLrc.isNullOrBlank() || !existing?.lyricsPlain.isNullOrBlank()) return
+        val result = lyricsRepository.fetchLyrics(track)
+        if (!result.hasLyrics) return
+        if (savedTrackDao.getById(track.id) == null) savedTrackDao.upsert(SavedTrackEntity.fromDomain(track))
+        savedTrackDao.updateLyrics(track.id, if (result.isSynced) result.rawLyrics else "", if (result.isSynced) "" else result.rawLyrics)
     }
 
-    private fun setStatus(trackId: String, status: DownloadStatus) {
-        _downloadStates.update { it + (trackId to status) }
+    fun enqueueMissingFavorites() {
+        scope.launch { savedTrackDao.getAllFavorites().filter { !it.isLocal && !it.isLiveRadio && it.localUri.isBlank() }.forEach { enqueueDownload(it.toDomain()) } }
     }
+
+    private fun setStatus(trackId: String, status: DownloadStatus) = _downloadStates.update { it + (trackId to status) }
 }

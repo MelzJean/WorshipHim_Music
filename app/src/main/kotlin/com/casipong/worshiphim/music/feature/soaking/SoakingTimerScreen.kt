@@ -12,21 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.casipong.worshiphim.music.core.domain.model.SoakingTimerPreset
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.home.FloatingCapsuleMiniPlayer
 import com.casipong.worshiphim.music.feature.player.DynamicMeshBackdrop
-import kotlinx.coroutines.delay
 
 @Composable
 fun SoakingTimerScreen(
@@ -34,32 +28,19 @@ fun SoakingTimerScreen(
     isPlaying: Boolean,
     progress: Float,
     onTogglePlay: () -> Unit,
-    onTimerComplete: () -> Unit,
+    onTimerComplete: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
     backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    var selectedPreset by rememberSaveable { mutableStateOf(SoakingTimerPreset.THIRTY_MIN) }
-    var remainingSeconds by rememberSaveable { mutableIntStateOf(SoakingTimerPreset.THIRTY_MIN.initialSeconds) }
-    var isRunning by rememberSaveable { mutableStateOf(false) }
-    var hasStarted by rememberSaveable { mutableStateOf(false) }
-    var worshipPadLevel by rememberSaveable { mutableFloatStateOf(45f) }
-    var eveningRainLevel by rememberSaveable { mutableFloatStateOf(25f) }
-    var fadeOutEnabled by rememberSaveable { mutableStateOf(true) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val timer = remember(context) {
+        (context.applicationContext as com.casipong.worshiphim.music.WorshipHimApplication).container.soakingTimerController
+    }
+    val timerState by timer.state.collectAsState()
 
     BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
-
-    LaunchedEffect(isRunning, remainingSeconds) {
-        if (!isRunning) return@LaunchedEffect
-        if (remainingSeconds <= 0) {
-            isRunning = false
-            onTimerComplete()
-            return@LaunchedEffect
-        }
-        delay(1_000L)
-        remainingSeconds = (remainingSeconds - 1).coerceAtLeast(0)
-    }
 
     Box(
         modifier = modifier
@@ -89,34 +70,23 @@ fun SoakingTimerScreen(
             ) {
                 item(key = "countdown-ring") {
                     CountdownRingCard(
-                        selectedPreset = selectedPreset,
-                        remainingSeconds = remainingSeconds,
-                        isRunning = isRunning,
-                        hasStarted = hasStarted,
-                        onSelectPreset = { preset ->
-                            selectedPreset = preset
-                            remainingSeconds = preset.initialSeconds
-                            isRunning = false
-                            hasStarted = false
-                        },
-                        onToggleTimer = {
-                            if (remainingSeconds <= 0) {
-                                remainingSeconds = selectedPreset.initialSeconds
-                            }
-                            hasStarted = true
-                            isRunning = !isRunning
-                        }
+                        selectedPreset = timerState.preset,
+                        remainingSeconds = timerState.remainingSeconds,
+                        isRunning = timerState.isRunning,
+                        hasStarted = timerState.hasStarted,
+                        onSelectPreset = timer::selectPreset,
+                        onToggleTimer = timer::toggleTimer
                     )
                 }
 
                 item(key = "ambient-pads") {
                     AmbientSanctuaryPadsSection(
-                        worshipPadLevel = worshipPadLevel,
-                        eveningRainLevel = eveningRainLevel,
-                        fadeOutEnabled = fadeOutEnabled,
-                        onWorshipPadChange = { worshipPadLevel = it },
-                        onEveningRainChange = { eveningRainLevel = it },
-                        onFadeOutChange = { fadeOutEnabled = it }
+                        worshipPadLevel = timerState.worshipPadLevel,
+                        eveningRainLevel = timerState.eveningRainLevel,
+                        fadeOutEnabled = timerState.fadeOutEnabled,
+                        onWorshipPadChange = timer::setWorshipPadLevel,
+                        onEveningRainChange = timer::setEveningRainLevel,
+                        onFadeOutChange = timer::setFadeOutEnabled
                     )
                 }
             }

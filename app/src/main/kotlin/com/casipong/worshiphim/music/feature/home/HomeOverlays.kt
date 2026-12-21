@@ -129,6 +129,7 @@ fun HomeOverlays(
                 )
                 HomeRoute.TeamLineUp -> TeamLineUpScreen(
                     onSelectTrack = { onSelectTrack(it); onPushRoute(HomeRoute.NowPlaying) },
+                    onOpenNowPlaying = { onPushRoute(HomeRoute.NowPlaying) },
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
                 )

@@ -203,7 +203,10 @@ internal fun shareWorshipTrack(context: Context, track: WorshipTrack, summaryLin
         putExtra(Intent.EXTRA_SUBJECT, track.title)
         putExtra(Intent.EXTRA_TEXT, shareText)
     }
-    context.startActivity(Intent.createChooser(intent, "Share ${track.title}"))
+    val chooser = Intent.createChooser(intent, "Share ${track.title}").apply {
+        if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(chooser) }
 }
 
 internal fun copySpecsToClipboard(context: Context, clipboardText: String) {

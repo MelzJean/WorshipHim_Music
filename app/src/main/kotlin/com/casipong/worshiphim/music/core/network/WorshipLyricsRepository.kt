@@ -1,5 +1,6 @@
 package com.casipong.worshiphim.music.core.network
 
+import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
 import com.casipong.worshiphim.music.core.database.CachedLyricsDao
 import com.casipong.worshiphim.music.core.database.CachedLyricsEntity
 import com.casipong.worshiphim.music.core.domain.LrcParser
@@ -34,17 +35,26 @@ class WorshipLyricsRepository(
     private val lrcLibDataSource: LrcLibDataSource,
     private val streamDataSource: WorshipStreamDataSource,
     private val cachedLyricsDao: CachedLyricsDao,
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val savedTrackDao: SavedTrackDao? = null
 ) {
     suspend fun fetchLyrics(track: WorshipTrack): WorshipLyricsResult = withContext(Dispatchers.IO) {
         val videoKey = videoIdKey(track)
         val normalizedKey = buildTrackKey(track)
 
-        // 1. Local Room Cache
+        // 1. Local Room Cache (cached_lyrics + offline saved_tracks)
         val cached = cachedLyricsDao.getLyrics(videoKey) ?: cachedLyricsDao.getLyrics(normalizedKey)
         if (cached != null && cached.rawLyrics.isNotBlank()) {
             val parsed = parseStoredLyrics(cached.rawLyrics, cached.isSynced, cached.sourceLabel)
             if (parsed.hasLyrics) return@withContext parsed
+        }
+        val saved = savedTrackDao?.getById(track.id)
+        if (saved != null) {
+            val offlineRaw = saved.lyricsLrc.ifBlank { saved.lyricsPlain }
+            if (offlineRaw.isNotBlank()) {
+                val parsed = parseStoredLyrics(offlineRaw, saved.lyricsLrc.isNotBlank(), "Offline")
+                if (parsed.hasLyrics) return@withContext parsed
+            }
         }
 
         val cleanTitle = cleanTitleForLyrics(track.title)
@@ -52,7 +62,7 @@ class WorshipLyricsRepository(
 
         // 2. LRCLIB Exact Match
         lrcLibDataSource.fetchExact(cleanArtist, cleanTitle)?.let { exact ->
-            return@withContext cacheAndReturn(normalizedKey, exact, "LRCLIB")
+            return@withContext cacheAndReturn(track.id, normalizedKey, exact, "LRCLIB")
         }
 
         // 3. LRCLIB Multi-Query Search (title + artist, then title alone)
@@ -60,11 +70,11 @@ class WorshipLyricsRepository(
             lrcLibDataSource.searchCandidates("$cleanTitle $cleanArtist")
         } else emptyList()
         pickBestCandidate(combinedCandidates, cleanTitle)?.let { match ->
-            return@withContext cacheAndReturn(normalizedKey, match, "LRCLIB")
+            return@withContext cacheAndReturn(track.id, normalizedKey, match, "LRCLIB")
         }
         val titleOnlyCandidates = lrcLibDataSource.searchCandidates(cleanTitle)
         pickBestCandidate(titleOnlyCandidates, cleanTitle)?.let { match ->
-            return@withContext cacheAndReturn(normalizedKey, match, "LRCLIB")
+            return@withContext cacheAndReturn(track.id, normalizedKey, match, "LRCLIB")
         }
 
         // 4. YouTube Creator Closed Captions (non-auto-generated .vtt / .ttml)
@@ -72,6 +82,7 @@ class WorshipLyricsRepository(
         if (ytLines.isNotEmpty()) {
             val rawLrc = encodeAsLrc(ytLines)
             cachedLyricsDao.upsertLyrics(CachedLyricsEntity(normalizedKey, rawLrc, true, "YouTube Captions"))
+            syncSavedTrackLyrics(track.id, rawLrc, "")
             return@withContext WorshipLyricsResult(syncedLines = ytLines, isSynced = true, rawLyrics = rawLrc, sourceLabel = "YouTube Captions")
         }
 
@@ -90,10 +101,11 @@ class WorshipLyricsRepository(
         val isSynced = synced.isNotEmpty()
         val entity = CachedLyricsEntity(videoKey, trimmed, isSynced, "Custom")
         cachedLyricsDao.upsertLyrics(entity)
+        syncSavedTrackLyrics(track.id, if (isSynced) trimmed else "", if (isSynced) "" else trimmed)
         parseStoredLyrics(trimmed, isSynced, "Custom")
     }
 
-    private suspend fun cacheAndReturn(trackKey: String, dto: LrcLibTrackDto, source: String): WorshipLyricsResult {
+    private suspend fun cacheAndReturn(trackId: String, trackKey: String, dto: LrcLibTrackDto, source: String): WorshipLyricsResult {
         val syncedRaw = dto.syncedLyrics?.takeIf { it.isNotBlank() }
         val plainRaw = dto.plainLyrics?.takeIf { it.isNotBlank() }
         val isSynced = syncedRaw != null && LrcParser.parse(syncedRaw).isNotEmpty()
@@ -101,8 +113,14 @@ class WorshipLyricsRepository(
         val result = parseStoredLyrics(raw, isSynced, source)
         if (result.hasLyrics) {
             cachedLyricsDao.upsertLyrics(CachedLyricsEntity(trackKey, raw, isSynced, source))
+            syncSavedTrackLyrics(trackId, if (isSynced) raw else "", plainRaw.orEmpty())
         }
         return result
+    }
+
+    private suspend fun syncSavedTrackLyrics(trackId: String, lrc: String, plain: String) {
+        val dao = savedTrackDao ?: return
+        if (dao.getById(trackId) != null) dao.updateLyrics(trackId, lrc, plain)
     }
 
     private fun parseStoredLyrics(raw: String, isSynced: Boolean, source: String): WorshipLyricsResult {

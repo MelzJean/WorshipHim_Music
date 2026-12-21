@@ -63,8 +63,8 @@ fun AudioOutputScreen(
         onDispose { audioManager?.unregisterAudioDeviceCallback(callback) }
     }
 
-    val activeDevice = devices.firstOrNull() ?: fallbackPhoneSpeaker()
-    val otherDevices = devices.drop(1)
+    val activeDevice = remember(devices, isPlaying) { pickActiveOutput(devices, isPlaying) } ?: fallbackPhoneSpeaker()
+    val otherDevices = devices.filterNot { it.id == activeDevice.id }
 
     BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
@@ -194,9 +194,9 @@ private fun AudioDeviceInfo.toOutputDevice(): AudioOutputDevice? {
     val maxRate = sampleRates.maxOrNull()
     val spec = if (maxRate != null && maxRate > 0) {
         val khz = if (maxRate % 1000 == 0) "${maxRate / 1000}" else "%.1f".format(maxRate / 1000.0)
-        "$typeLabel • ${khz}kHz"
+        "$typeLabel • up to ${khz}kHz"
     } else {
-        "$typeLabel • Ready"
+        "$typeLabel • Output available"
     }
 
     return AudioOutputDevice(
@@ -214,6 +214,14 @@ private fun outputPriority(kind: OutputDeviceKind): Int = when (kind) {
     OutputDeviceKind.CAST_SPEAKER -> 2
     OutputDeviceKind.SANCTUARY_SOUNDBOARD -> 3
     OutputDeviceKind.PHONE_SPEAKER -> 4
+}
+
+private fun pickActiveOutput(devices: List<AudioOutputDevice>, isPlaying: Boolean): AudioOutputDevice? {
+    if (devices.isEmpty()) return null
+    val external = devices.firstOrNull { it.kind != OutputDeviceKind.PHONE_SPEAKER }
+    // AudioManager.getDevices() reports connected outputs, not the exact active route.
+    // When playing, prefer an external route when present; otherwise use the top-priority device.
+    return if (isPlaying && external != null) external else devices.first()
 }
 
 private fun fallbackPhoneSpeaker(): AudioOutputDevice = AudioOutputDevice(

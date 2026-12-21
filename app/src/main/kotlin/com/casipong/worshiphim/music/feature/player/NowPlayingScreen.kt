@@ -55,7 +55,6 @@ fun NowPlayingScreen(
     onPreviousTrack: () -> Unit,
     onNextTrack: () -> Unit,
     onDismiss: () -> Unit,
-    onOpenLyrics: () -> Unit,
     onOpenArtist: (WorshipMinistry) -> Unit,
     onOpenTeamSync: () -> Unit = {},
     onOpenAlbum: (PlaylistDetailData) -> Unit = {},
@@ -64,9 +63,7 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val appContainer = remember(context) {
-        (context.applicationContext as? WorshipHimApplication)?.container
-    }
+    val appContainer = remember(context) { (context.applicationContext as? WorshipHimApplication)?.container }
     val scope = rememberCoroutineScope()
     val savedRecord = appContainer?.database?.savedTrackDao()?.observeById(track.id)?.collectAsState(initial = null)?.value
     val downloadMap = appContainer?.downloadManager?.downloadStates?.collectAsState()?.value.orEmpty()
@@ -79,17 +76,10 @@ fun NowPlayingScreen(
     val repeatMode = appContainer?.audioController?.repeatMode?.collectAsState()?.value ?: Player.REPEAT_MODE_OFF
     val queue = appContainer?.audioController?.queue?.collectAsState()?.value.orEmpty()
     var overlayStack by rememberSaveable(stateSaver = NowPlayingOverlayStackSaver) { mutableStateOf(emptyList()) }
-    val pushOverlay: (NowPlayingOverlay) -> Unit = { overlay ->
-        if (overlayStack.lastOrNull() != overlay) overlayStack = overlayStack + overlay
-    }
-    val popOverlay: () -> Unit = {
-        if (overlayStack.isNotEmpty()) overlayStack = overlayStack.dropLast(1)
-    }
-
-    BackHandler(
-        enabled = backHandlerEnabled && overlayStack.isEmpty(),
-        onBack = onDismiss
-    )
+    val pushOverlay: (NowPlayingOverlay) -> Unit = { if (overlayStack.lastOrNull() != it) overlayStack = overlayStack + it }
+    val popOverlay: () -> Unit = { if (overlayStack.isNotEmpty()) overlayStack = overlayStack.dropLast(1) }
+    val selectInQueue: (WorshipTrack) -> Unit = { sel -> val ac = appContainer?.audioController; if (ac != null && queue.isNotEmpty()) ac.loadQueue(queue, sel, true) else onSelectTrack(sel) }
+    BackHandler(enabled = backHandlerEnabled && overlayStack.isEmpty(), onBack = onDismiss)
     val colorScheme = MaterialTheme.colorScheme
     val hasSubOverlay = overlayStack.isNotEmpty()
     var verticalDragAccum by remember { mutableFloatStateOf(0f) }
@@ -146,7 +136,7 @@ fun NowPlayingScreen(
             liquidState = liquidState,
             onPreviousTrack = { WorshipHaptics.tap(context); onPreviousTrack() },
             onNextTrack = { WorshipHaptics.tap(context); onNextTrack() },
-            onSelectTrack = onSelectTrack
+            onSelectTrack = selectInQueue
         )
         DoubleTapHeartBurst(
             trigger = heartBurstTick,
@@ -186,7 +176,11 @@ fun NowPlayingScreen(
                     onToggleLike = tap { appContainer?.audioController?.toggleLike(track) },
                     onDownloadClick = tap {
                         val dm = appContainer?.downloadManager ?: return@tap
-                        if (isDownloaded) scope.launch { dm.deleteDownload(track.id) } else dm.enqueueDownload(track)
+                        when {
+                            isDownloaded -> scope.launch { dm.deleteDownload(track.id) }
+                            downloadStatus is DownloadStatus.Downloading || downloadStatus is DownloadStatus.Queued -> Unit
+                            else -> dm.enqueueDownload(track)
+                        }
                     },
                     onArtistClick = tap {
                         onOpenArtist(
@@ -236,9 +230,9 @@ fun NowPlayingScreen(
         NowPlayingOverlays(
             track = track, isPlaying = isPlaying, progress = progress, activeOverlay = overlayStack.lastOrNull(),
             stackDepth = overlayStack.size, parentBackEnabled = backHandlerEnabled, onProgressChange = onProgressChange,
-            onSelectTrack = onSelectTrack, onTogglePlay = onTogglePlay, onOpenArtist = onOpenArtist,
+            onSelectTrack = selectInQueue, onTogglePlay = onTogglePlay, onOpenArtist = onOpenArtist,
             onOpenTeamSync = onOpenTeamSync, onOpenAlbum = onOpenAlbum, onOpenSettings = onOpenSettings,
-            onPushOverlay = pushOverlay, onPopOverlay = popOverlay
+            onPushOverlay = pushOverlay, onPopOverlay = popOverlay, onClearOverlays = { overlayStack = emptyList() }
         )
     }
 }

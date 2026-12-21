@@ -35,6 +35,11 @@ class SettingsViewModel(
                 _storageState.update { it.copy(settings = prefs) }
             }
         }
+        viewModelScope.launch {
+            musicRepository.totalDownloadedBytes.collectLatest { bytes ->
+                _storageState.update { it.copy(downloadedBytes = bytes) }
+            }
+        }
         refreshStorageMetrics()
     }
 

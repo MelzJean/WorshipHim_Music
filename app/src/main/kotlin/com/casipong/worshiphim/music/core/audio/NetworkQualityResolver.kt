@@ -74,11 +74,29 @@ class NetworkQualityResolver(
         val network = cm.activeNetwork ?: return ActiveNetworkType.OFFLINE
         val caps = cm.getNetworkCapabilities(network) ?: return ActiveNetworkType.OFFLINE
         if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return ActiveNetworkType.OFFLINE
-        return when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> ActiveNetworkType.WIFI
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> ActiveNetworkType.CELLULAR
-            else -> ActiveNetworkType.OFFLINE
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        ) return ActiveNetworkType.WIFI
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return ActiveNetworkType.CELLULAR
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+            val underlyingCaps = runCatching {
+                cm.allNetworks.asSequence()
+                    .filter { it != network }
+                    .mapNotNull { cm.getNetworkCapabilities(it) }
+                    .filter { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
+                    .toList()
+            }.getOrDefault(emptyList())
+            if (underlyingCaps.any { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) }) {
+                return ActiveNetworkType.WIFI
+            }
+            if (underlyingCaps.any { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) }) {
+                return ActiveNetworkType.CELLULAR
+            }
+        }
+        return if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) {
+            ActiveNetworkType.WIFI
+        } else {
+            ActiveNetworkType.CELLULAR
         }
     }
 

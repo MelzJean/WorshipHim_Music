@@ -1,5 +1,6 @@
 package com.casipong.worshiphim.music.feature.recap
 
+import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,12 +55,14 @@ fun StartupRecapHost(
                 model = startupRecap.model,
                 onPlayTopTrack = { onDismiss(); onPlayTrack(it) },
                 onContinueSet = { onDismiss(); onContinueSet(it) },
+                onOpenFullRecap = onOpenFullRecap,
                 onDismiss = onDismiss
             )
             is StartupRecapResult.Weekly -> WeeklyRecapPopup(
                 model = startupRecap.model,
                 onOpenMinistry = { onDismiss(); onOpenMinistry(it) },
                 onPlayTopTrack = { onDismiss(); onPlayTrack(it) },
+                onOpenFullRecap = { onDismiss(); onOpenFullRecap() },
                 onDismiss = onDismiss
             )
             is StartupRecapResult.Monthly -> MonthlyRecapPopup(
@@ -70,6 +75,7 @@ fun StartupRecapHost(
             is StartupRecapResult.Yearly -> YearlyRecapPopup(
                 model = startupRecap.model,
                 onPlayTrack = { onDismiss(); onPlayTrack(it) },
+                onOpenMinistry = { onDismiss(); onOpenMinistry(it) },
                 onOpenLibrary = { onDismiss(); onOpenLibrary() },
                 onDismiss = onDismiss
             )
@@ -83,109 +89,75 @@ fun WeeklyRecapPopup(
     model: WeeklyRecapUiModel,
     onOpenMinistry: (WorshipMinistry) -> Unit,
     onPlayTopTrack: (WorshipTrack) -> Unit,
+    onOpenFullRecap: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDismiss)
     val context = LocalContext.current
-    val colorScheme = MaterialTheme.colorScheme
+    val c = MaterialTheme.colorScheme
     val glass = LocalLiquidGlassColors.current
     val cardBrush = Brush.verticalGradient(
-        if (glass.isDark) {
-            listOf(
-                colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-                colorScheme.surfaceContainer.copy(alpha = 0.96f),
-                colorScheme.surfaceContainerLow.copy(alpha = 0.96f)
-            )
-        } else {
-            listOf(colorScheme.surfaceContainerLowest.copy(alpha = 0.98f), colorScheme.surfaceContainerLow.copy(alpha = 0.96f))
-        }
+        if (glass.isDark) listOf(c.surfaceContainerHigh.copy(alpha = 0.96f), c.surfaceContainer.copy(alpha = 0.96f), c.surfaceContainerLow.copy(alpha = 0.96f))
+        else listOf(c.surfaceContainerLowest.copy(alpha = 0.98f), c.surfaceContainerLow.copy(alpha = 0.96f))
     )
-    val border = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.55f else 0.70f)
+    val border = c.outlineVariant.copy(alpha = if (glass.isDark) 0.55f else 0.70f)
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
+        modifier = modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.65f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(cardBrush)
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cardBrush)
                 .border(1.dp, border, RoundedCornerShape(28.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
-                .padding(20.dp),
+                .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colorScheme.primaryContainer.copy(alpha = 0.30f))
-                        .border(1.dp, colorScheme.primary.copy(alpha = 0.40f), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.clip(CircleShape).background(c.primaryContainer.copy(alpha = 0.30f))
+                        .border(1.dp, c.primary.copy(alpha = 0.40f), CircleShape).padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    RecapCalendarWeekIcon(tint = colorScheme.primary)
-                    Text(text = model.milestoneLabel.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = colorScheme.primary)
+                    RecapCalendarWeekIcon(tint = c.primary)
+                    Text(model.milestoneLabel.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = c.primary)
                 }
                 Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.65f))
-                        .border(1.dp, border, CircleShape)
-                        .clickable(onClick = onDismiss),
+                    modifier = Modifier.size(32.dp).clip(CircleShape).background(c.surfaceContainerHighest.copy(alpha = 0.65f))
+                        .border(1.dp, border, CircleShape).clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
-                ) { RecapCloseIcon(tint = colorScheme.onSurfaceVariant, size = 16.dp) }
+                ) { RecapCloseIcon(tint = c.onSurfaceVariant, size = 16.dp) }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(text = "Your Week in Worship", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold), color = colorScheme.onSurface)
-                Text(text = model.summarySubtitle, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Your Week in Worship", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface)
+                Text(model.summarySubtitle, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             }
 
             WeeklyBarChartCard(model = model, border = border)
-            WeeklyBentoRow(model = model, border = border, onOpenMinistry = onOpenMinistry)
-            WeeklyTopTrackCard(model = model, border = border, onPlayTopTrack = onPlayTopTrack)
+            WeeklyHighlightsGrid(model = model, border = border, onOpenMinistry = onOpenMinistry)
+            WeeklyTopSongsCard(model = model, border = border, onPlayTopTrack = onPlayTopTrack)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(colorScheme.primary)
-                        .clickable {
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, model.shareSummary)
-                            }
-                            context.startActivity(Intent.createChooser(intent, "Share Weekly Recap"))
-                        }
-                        .padding(vertical = 13.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape).background(c.primary).clickable {
+                        val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, model.shareSummary) }
+                        val chooser = Intent.createChooser(intent, "Share Weekly Recap").apply { if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        runCatching { context.startActivity(chooser) }
+                    }.padding(vertical = 13.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ShareGlyphIcon(tint = colorScheme.onPrimary, size = 17.dp)
-                    Text(text = "Share Weekly Recap", style = MaterialTheme.typography.labelLarge, color = colorScheme.onPrimary, modifier = Modifier.padding(start = 8.dp))
+                    ShareGlyphIcon(tint = c.onPrimary, size = 17.dp)
+                    Text("Share Weekly Recap", style = MaterialTheme.typography.labelLarge, color = c.onPrimary, modifier = Modifier.padding(start = 8.dp))
                 }
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.50f))
-                        .border(1.dp, border, CircleShape)
-                        .clickable(onClick = onDismiss)
-                        .padding(vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape).background(c.surfaceContainerHighest.copy(alpha = 0.50f))
+                        .border(1.dp, border, CircleShape).clickable(onClick = onOpenFullRecap).padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
-                ) {
-                    Text(text = "Continue Listening", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
-                }
+                ) { Text("View Monthly Recap", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant) }
             }
         }
     }

@@ -11,7 +11,7 @@ data class UserSettings(
     val downloadQualityIndex: Int = 0,
     val downloadDirectoryUri: String = "",
     val downloadDirectoryLabel: String = "/storage/emulated/0/Music/WorshipHim",
-    val downloadWifiOnly: Boolean = true,
+    val downloadWifiOnly: Boolean = false,
     val autoDownloadLiked: Boolean = false,
     val autoDownloadLyrics: Boolean = true,
     val crossfadeSeconds: Float = 4.5f,

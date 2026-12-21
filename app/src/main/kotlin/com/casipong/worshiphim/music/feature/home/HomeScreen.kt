@@ -202,29 +202,16 @@ fun HomeScreen(
             backStack.dropLast(1).lastOrNull() is HomeRoute.NowPlaying
         val showNowPlaying = (topRoute is HomeRoute.NowPlaying || inspectorUnderNowPlaying) &&
             playback.displayTrack != null
-        AnimatedVisibility(
-            visible = showNowPlaying,
-            enter = ScreenTransitions.sheetEnter,
-            exit = ScreenTransitions.sheetExit
-        ) {
+        AnimatedVisibility(visible = showNowPlaying, enter = ScreenTransitions.sheetEnter, exit = ScreenTransitions.sheetExit) {
             val track = playback.displayTrack ?: return@AnimatedVisibility
             sheetStateHolder.SaveableStateProvider(HomeRoute.NowPlaying.saveKey) {
                 NowPlayingScreen(
-                    track = track,
-                    isPlaying = playback.displayPlaying,
-                    progress = playback.displayProgress,
-                    onProgressChange = playback.onSeekFraction,
-                    onSelectTrack = playback.onSelectTrack,
-                    onTogglePlay = playback.onTogglePlay,
-                    onPreviousTrack = { playback.onStepTrack(-1) },
-                    onNextTrack = { playback.onStepTrack(1) },
-                    onDismiss = popRoute,
-                    onOpenLyrics = { backStack = emptyList(); selectedTab = BottomNavTab.LIBRARY },
+                    track = track, isPlaying = playback.displayPlaying, progress = playback.displayProgress,
+                    onProgressChange = playback.onSeekFraction, onSelectTrack = playback.onSelectTrack, onTogglePlay = playback.onTogglePlay,
+                    onPreviousTrack = { playback.onStepTrack(-1) }, onNextTrack = { playback.onStepTrack(1) }, onDismiss = popRoute,
                     onOpenArtist = { pushRoute(HomeRoute.Artist(it)) },
-                    onOpenTeamSync = { pushRoute(HomeRoute.TeamLineUp) },
-                    onOpenAlbum = { pushRoute(HomeRoute.Playlist(it)) },
-                    onOpenSettings = { pushRoute(HomeRoute.Settings) },
-                    backHandlerEnabled = topRoute is HomeRoute.NowPlaying
+                    onOpenTeamSync = { pushRoute(HomeRoute.TeamLineUp) }, onOpenAlbum = { pushRoute(HomeRoute.Playlist(it)) },
+                    onOpenSettings = { pushRoute(HomeRoute.Settings) }, backHandlerEnabled = topRoute is HomeRoute.NowPlaying
                 )
             }
         }
@@ -239,13 +226,16 @@ fun HomeScreen(
             onOpenDetails = { replaceTopRoute(HomeRoute.SongInspector(it)) }, onOpenMinistry = { replaceTopRoute(HomeRoute.Artist(it)) }, onDismiss = popRoute
         )
         StartupRecapHost(
-            startupRecap = startupRecap,
-            onPlayTrack = { playback.onSelectTrack(it); pushRoute(HomeRoute.NowPlaying) },
-            onContinueSet = { tracks -> tracks.firstOrNull()?.let { appContainer?.audioController?.loadQueue(tracks, it, autoPlay = true); pushRoute(HomeRoute.NowPlaying) } },
-            onOpenMinistry = { pushRoute(HomeRoute.Artist(it)) },
-            onOpenFullRecap = { pushRoute(HomeRoute.Recap) },
-            onOpenLibrary = { backStack = emptyList(); selectedTab = BottomNavTab.LIBRARY },
-            onDismiss = { startupRecap = null }
+            startupRecap = startupRecap, onPlayTrack = { playback.onSelectTrack(it); pushRoute(HomeRoute.NowPlaying) },
+            onContinueSet = { tracks ->
+                if (tracks.isNotEmpty()) {
+                    val f = playback.feed
+                    val pool = (listOfNotNull(f.spotlight) + f.quickPicks + f.trending + f.devotionalHymns + f.extraShelves.flatMap { it.tracks }).distinctBy { it.id }
+                    appContainer?.audioController?.continueTrackSet(tracks, pool); pushRoute(HomeRoute.NowPlaying)
+                }
+            },
+            onOpenMinistry = { pushRoute(HomeRoute.Artist(it)) }, onOpenFullRecap = { pushRoute(HomeRoute.Recap) },
+            onOpenLibrary = { backStack = emptyList(); selectedTab = BottomNavTab.LIBRARY }, onDismiss = { startupRecap = null }
         )
     }
     }

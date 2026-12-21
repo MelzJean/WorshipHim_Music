@@ -4,7 +4,7 @@ import android.content.Context
 import com.casipong.worshiphim.music.core.data.local.SavedTrackDao
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
-import com.casipong.worshiphim.music.core.network.WorshipSearchFilter
+import com.casipong.worshiphim.music.core.network.StreamUrlCache
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,8 +50,9 @@ internal fun CoroutineScope.replenishQueueAction(
 ): Job = launch(Dispatchers.IO) {
     val existingIds = currentQueue.map { it.id }.toSet()
     val existingTitles = currentQueue.map { SmartQueueBuilder.cleanBaseTitleKey(it.title) }.filter { it.isNotBlank() }.toSet()
-    val related = runCatching {
-        streamDataSource.getRelatedWorshipTracks(currentTrack.streamUrl, currentTrack.genre)
+    val lookupUrl = currentTrack.streamUrl.ifBlank { StreamUrlCache.watchUrlFromTrackId(currentTrack.id) }
+    val related = if (lookupUrl.isBlank()) emptyList() else runCatching {
+        streamDataSource.getRelatedWorshipTracks(lookupUrl, currentTrack.genre)
     }.getOrDefault(emptyList())
     val artistMore = if (related.size < 15 && currentTrack.artist.isNotBlank()) {
         runCatching {

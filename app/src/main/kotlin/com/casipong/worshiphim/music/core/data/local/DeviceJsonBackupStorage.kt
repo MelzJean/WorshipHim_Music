@@ -75,13 +75,13 @@ internal object DeviceJsonBackupStorage {
         true
     }.getOrDefault(false)
 
-    private fun findMediaStoreUri(context: Context, fileName: String): Uri? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    private fun findMediaStoreUri(context: Context, fileName: String): Uri? = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@runCatching null
         val base = fileName.substringBeforeLast('.')
         val projection = arrayOf(MediaStore.MediaColumns._ID)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
         val args = arrayOf("$base%.json")
-        return context.contentResolver.query(
+        context.contentResolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
             projection,
             selection,
@@ -90,5 +90,5 @@ internal object DeviceJsonBackupStorage {
         )?.use { cursor ->
             if (cursor.moveToFirst()) ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cursor.getLong(0)) else null
         }
-    }
+    }.getOrNull()
 }

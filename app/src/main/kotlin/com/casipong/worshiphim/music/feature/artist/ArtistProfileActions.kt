@@ -104,8 +104,11 @@ internal fun shareMinistryProfile(context: Context, ministryName: String) {
         putExtra(Intent.EXTRA_SUBJECT, clean)
         putExtra(Intent.EXTRA_TEXT, "Listen to $clean on WorshipHim Music\n$shareUrl")
     }
+    val chooser = Intent.createChooser(intent, "Share $clean").apply {
+        if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
     runCatching {
-        context.startActivity(Intent.createChooser(intent, "Share $clean"))
+        context.startActivity(chooser)
     }.onFailure {
         Toast.makeText(context, "Unable to open share sheet", Toast.LENGTH_SHORT).show()
     }

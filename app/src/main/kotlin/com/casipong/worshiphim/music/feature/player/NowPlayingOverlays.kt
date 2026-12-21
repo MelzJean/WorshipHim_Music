@@ -54,7 +54,8 @@ fun NowPlayingOverlays(
     onOpenAlbum: (PlaylistDetailData) -> Unit = {},
     onOpenSettings: () -> Unit,
     onPushOverlay: (NowPlayingOverlay) -> Unit,
-    onPopOverlay: () -> Unit
+    onPopOverlay: () -> Unit,
+    onClearOverlays: () -> Unit = onPopOverlay
 ) {
     AnimatedContent(
         targetState = activeOverlay to stackDepth,
@@ -106,7 +107,7 @@ fun NowPlayingOverlays(
                 progress = progress,
                 onTogglePlay = onTogglePlay,
                 onTimerComplete = { if (isPlaying) onTogglePlay() },
-                onOpenSettings = onOpenSettings,
+                onOpenSettings = { onClearOverlays(); onOpenSettings() },
                 onDismiss = onPopOverlay,
                 backHandlerEnabled = backEnabled
             )
@@ -114,6 +115,7 @@ fun NowPlayingOverlays(
                 track = track,
                 onOpenLyrics = { onPushOverlay(NowPlayingOverlay.LYRICS) },
                 onArtistClick = {
+                    onClearOverlays()
                     onOpenArtist(
                         WorshipMinistry(
                             id = "artist-${track.artist.lowercase().replace(" ", "-")}",
@@ -139,13 +141,14 @@ fun NowPlayingOverlays(
                     track = track,
                     onDismiss = onPopOverlay,
                     onOpenCredits = { onPushOverlay(NowPlayingOverlay.CREDITS) },
-                    onOpenTeamSync = onOpenTeamSync,
+                    onOpenTeamSync = { onClearOverlays(); onOpenTeamSync() },
                     onOpenSleepTimer = { onPushOverlay(NowPlayingOverlay.SOAKING) },
-                    onOpenArtist = { onOpenArtist(artistMinistry) },
+                    onOpenArtist = { onClearOverlays(); onOpenArtist(artistMinistry) },
                     onOpenAlbum = {
                         val albumTitle = SongInspectorCatalog.albumLabelFor(track)
                         val sec = (track.durationMs / 1000L).coerceAtLeast(0L)
                         val durLabel = if (sec > 0L) "%d:%02d".format(sec / 60L, sec % 60L) else "Worship"
+                        onClearOverlays()
                         onOpenAlbum(
                             PlaylistCatalogData.forShelf(
                                 title = albumTitle,
@@ -161,7 +164,7 @@ fun NowPlayingOverlays(
             }
             NowPlayingOverlay.AUDIO_OUTPUT -> AudioOutputScreen(
                 isPlaying = isPlaying,
-                onOpenSettings = onOpenSettings,
+                onOpenSettings = { onClearOverlays(); onOpenSettings() },
                 onDismiss = onPopOverlay,
                 track = track,
                 backHandlerEnabled = backEnabled

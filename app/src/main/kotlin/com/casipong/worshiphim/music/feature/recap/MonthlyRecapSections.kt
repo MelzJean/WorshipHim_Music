@@ -33,178 +33,148 @@ import com.casipong.worshiphim.music.feature.home.WorshipArtwork
 
 @Composable
 internal fun MonthlyHeroCard(model: MonthlyRecapUiModel, border: Color) {
-    val colorScheme = MaterialTheme.colorScheme
+    val c = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        colorScheme.primaryContainer.copy(alpha = 0.30f),
-                        colorScheme.surfaceContainer.copy(alpha = 0.85f),
-                        colorScheme.secondaryContainer.copy(alpha = 0.25f)
-                    )
-                )
-            )
-            .border(1.dp, border, RoundedCornerShape(24.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(c.primaryContainer.copy(alpha = 0.30f), c.surfaceContainer.copy(alpha = 0.85f), c.secondaryContainer.copy(alpha = 0.25f))))
+            .border(1.dp, border, RoundedCornerShape(24.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = model.badgeLabel.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                color = colorScheme.secondary,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(colorScheme.secondaryContainer.copy(alpha = 0.40f))
-                    .border(1.dp, colorScheme.secondary.copy(alpha = 0.40f), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-            Text(text = model.countsLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = colorScheme.primary)
+            Text("LAST MONTH", style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = c.secondary,
+                modifier = Modifier.clip(CircleShape).background(c.secondaryContainer.copy(alpha = 0.40f)).border(1.dp, c.secondary.copy(alpha = 0.40f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp))
+            Text(model.deltaLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = c.primary)
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = model.totalDurationLabel, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = colorScheme.onSurface)
-            Text(text = "in worship", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(model.totalDurationLabel, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = c.onSurface)
+                Text("in worship", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+            }
+            Text(model.totalSongsLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = c.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        Row(modifier = Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            model.weekBars.forEach { bar ->
+                Column(modifier = Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Text(bar.hoursLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.9f), color = if (bar.isPeak) c.secondary else c.onSurfaceVariant)
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp), contentAlignment = Alignment.BottomCenter) {
+                        val brush = if (bar.isPeak) Brush.verticalGradient(listOf(c.secondary, c.primary)) else Brush.verticalGradient(listOf(c.primary.copy(alpha = 0.80f), c.primary.copy(alpha = 0.45f)))
+                        Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(bar.fraction).clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)).background(brush))
+                    }
+                    Text(bar.label, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = if (bar.isPeak) c.secondary else c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MonthlyChip(text = model.leftChipLabel, modifier = Modifier.weight(1f)) { RecapMoodIcon(tint = colorScheme.primary, size = 16.dp) }
-            MonthlyChip(text = model.rightChipLabel, modifier = Modifier.weight(1f)) { RecapFlameIcon(tint = colorScheme.secondary, size = 16.dp) }
+            MonthlyChip(model.leftChipLabel, Modifier.weight(1f)) { RecapMoodIcon(tint = c.primary, size = 16.dp) }
+            MonthlyChip(model.rightChipLabel, Modifier.weight(1f)) { RecapFlameIcon(tint = c.secondary, size = 16.dp) }
         }
     }
 }
 
 @Composable
 private fun MonthlyChip(text: String, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(colorScheme.surfaceContainerLowest.copy(alpha = 0.55f))
-            .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        icon()
-        Text(text = text, style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val c = MaterialTheme.colorScheme
+    Row(modifier = modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceContainerLowest.copy(alpha = 0.55f)).border(1.dp, c.outlineVariant.copy(alpha = 0.40f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        icon(); Text(text, style = MaterialTheme.typography.labelSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-internal fun MonthlyTopSongsSection(
-    songs: List<MonthlySongRankItem>,
-    border: Color,
-    onPlayTrack: (WorshipTrack) -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
+internal fun MonthlyTopSongsSection(songs: List<MonthlySongRankItem>, ministriesCountLabel: String = "", border: Color, onPlayTrack: (WorshipTrack) -> Unit) {
+    val c = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = "Top Songs", style = MaterialTheme.typography.titleMedium, color = colorScheme.onSurface)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Top Songs", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            if (ministriesCountLabel.isNotBlank()) Text(ministriesCountLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = c.secondary)
+        }
         songs.forEach { item ->
+            val highlight = item.rank == 1
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(colorScheme.surfaceContainer.copy(alpha = 0.75f))
-                    .border(1.dp, border, RoundedCornerShape(16.dp))
-                    .clickable { onPlayTrack(item.track) }
-                    .padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainer.copy(alpha = 0.75f))
+                    .border(1.dp, if (highlight) c.primary.copy(alpha = 0.40f) else border, RoundedCornerShape(16.dp)).clickable { onPlayTrack(item.track) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = item.rank.toString(),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = if (item.rank == 1) colorScheme.secondary else colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.size(width = 20.dp, height = 18.dp)
-                )
-                WorshipArtwork(
-                    artworkUrl = item.track.artworkUrl,
-                    contentDescription = item.track.title,
-                    accentColor = Color(item.track.accentHue),
-                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(10.dp))
-                )
+                Text(item.rank.toString(), style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), color = if (highlight) c.secondary else c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.size(width = 20.dp, height = 18.dp))
+                WorshipArtwork(artworkUrl = item.track.artworkUrl, contentDescription = item.track.title, accentColor = Color(item.track.accentHue), modifier = Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = item.track.title, style = MaterialTheme.typography.titleSmall, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(text = item.subtitle, style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.track.title, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                Text(item.badge, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = if (highlight) c.primary else c.onSurfaceVariant,
+                    modifier = Modifier.clip(CircleShape).background(if (highlight) c.primaryContainer.copy(alpha = 0.30f) else c.surfaceContainerHighest.copy(alpha = 0.60f)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
         }
     }
 }
 
 @Composable
-internal fun MonthlyMinistriesSection(
-    ministries: List<MonthlyMinistryRankItem>,
-    border: Color,
-    onOpenMinistry: (WorshipMinistry) -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
+internal fun MonthlyMinistriesSection(ministries: List<MonthlyMinistryRankItem>, border: Color, onOpenMinistry: (WorshipMinistry) -> Unit) {
+    val c = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = "Most Visited Ministries", style = MaterialTheme.typography.titleMedium, color = colorScheme.onSurface)
+        Text("Most Visited Ministries", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ministries.forEachIndexed { idx, item ->
-                val accent = if (idx == 0) colorScheme.primary else colorScheme.secondary
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colorScheme.surfaceContainer.copy(alpha = 0.70f))
-                        .border(1.dp, border, RoundedCornerShape(16.dp))
-                        .clickable { onOpenMinistry(item.ministry) }
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                val accent = if (idx == 0) c.primary else c.secondary
+                Column(modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.surfaceContainer.copy(alpha = 0.70f)).border(1.dp, border, RoundedCornerShape(16.dp)).clickable { onOpenMinistry(item.ministry) }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        WorshipArtwork(
-                            artworkUrl = item.ministry.avatarUrl,
-                            contentDescription = item.ministry.name,
-                            accentColor = Color(item.ministry.accentHue),
-                            modifier = Modifier.size(42.dp).clip(CircleShape).border(2.dp, accent, CircleShape)
-                        )
-                        Text(text = item.hoursLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = accent)
+                        WorshipArtwork(artworkUrl = item.ministry.avatarUrl, contentDescription = item.ministry.name, accentColor = Color(item.ministry.accentHue), modifier = Modifier.size(42.dp).clip(CircleShape).border(2.dp, accent, CircleShape))
+                        Text(item.hoursLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = accent)
                     }
-                    Column {
-                        Text(text = item.rankLabel, style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
-                        Text(text = item.ministry.name, style = MaterialTheme.typography.titleSmall, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Column { Text(item.rankLabel, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant); Text(item.ministry.name, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun MonthlyInsightsGrid(model: MonthlyRecapUiModel, border: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MonthlyInsight("Best Streak", model.bestStreakLabel, Modifier.weight(1f), border) { RecapFlameIcon(tint = MaterialTheme.colorScheme.secondary) }
+            MonthlyInsight("Peak Hour", model.peakHourLabel, Modifier.weight(1f), border) { RecapTwilightIcon(tint = MaterialTheme.colorScheme.primary) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MonthlyInsight("Active Days", model.activeDaysLabel, Modifier.weight(1f), border) { RecapCalendarWeekIcon(tint = MaterialTheme.colorScheme.primary) }
+            MonthlyInsight("Total Plays", model.totalPlaysLabel, Modifier.weight(1f), border) { RecapPlayIcon(tint = MaterialTheme.colorScheme.secondary) }
+        }
+    }
+}
+
+@Composable
+private fun MonthlyInsight(label: String, value: String, modifier: Modifier, border: Color, icon: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(modifier = modifier.clip(RoundedCornerShape(16.dp)).background(c.surfaceContainer.copy(alpha = 0.70f)).border(1.dp, border, RoundedCornerShape(16.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        icon(); Column { Text(label, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant); Text(value, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
 @Composable
 internal fun MonthlyLanguageCard(shares: List<MonthlyLanguageShare>, border: Color) {
-    val colorScheme = MaterialTheme.colorScheme
-    val colors = listOf(colorScheme.primary, colorScheme.secondary, colorScheme.tertiary)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colorScheme.surfaceContainer.copy(alpha = 0.70f))
-            .border(1.dp, border, RoundedCornerShape(16.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(text = "Worship Languages", style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurface)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(CircleShape)
-                .background(colorScheme.surfaceContainerHighest)
-        ) {
-            shares.forEachIndexed { idx, share ->
-                Box(modifier = Modifier.weight(share.percent.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(colors.getOrElse(idx) { colorScheme.primary }))
-            }
+    val c = MaterialTheme.colorScheme
+    val colors = listOf(c.primary, c.secondary, c.tertiary)
+    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainer.copy(alpha = 0.70f)).border(1.dp, border, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Worship Languages", style = MaterialTheme.typography.labelMedium, color = c.onSurface)
+        Row(modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(c.surfaceContainerHighest)) {
+            shares.forEachIndexed { idx, share -> Box(modifier = Modifier.weight(share.percent.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(colors.getOrElse(idx) { c.primary })) }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            shares.forEach { share ->
-                Text(text = "${share.code} ${share.percent}%", style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = colorScheme.onSurfaceVariant)
-            }
+            shares.forEach { share -> Text("${share.code} ${share.percent}%", style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = c.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+internal fun MonthlyLyricCard(quote: String, attribution: String, border: Color) {
+    val c = MaterialTheme.colorScheme
+    Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainerLowest.copy(alpha = 0.70f)).border(1.dp, c.secondary.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        RecapQuoteIcon(tint = c.secondary, size = 18.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("MOST REPLAYED LYRIC", style = MaterialTheme.typography.labelSmall, color = c.secondary)
+            Text(quote, style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
+            Text(attribution, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = c.onSurfaceVariant)
         }
     }
 }

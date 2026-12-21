@@ -14,6 +14,7 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.network.MultiSourceSearchSession
 import com.casipong.worshiphim.music.core.network.WorshipSearchFilter
 import com.casipong.worshiphim.music.core.network.WorshipStreamDataSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,15 +101,17 @@ class SearchViewModel(
             preferenceStore.recordSearchQuery(q)
             _uiState.update { it.copy(recentSearches = preferenceStore.recentSearchQueries()) }
 
-            val paged = streamDataSource.searchTracksPaged(q)
-            val combined = MultiSourceSearchSession.deduplicateUserSearch(paged.tracks + instantMatches)
+            val paged = runCatching { streamDataSource.searchTracksPaged(q) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
+            val combined = MultiSourceSearchSession.deduplicateUserSearch(paged?.tracks.orEmpty() + instantMatches)
                 .filter { it.hasCoverPhoto }
             streamDataSource.prefetchTracks(combined.take(3))
             _uiState.update {
                 it.copy(
                     matchedSongs = combined.map(::toSongMatch),
                     isSearching = false,
-                    hasMoreResults = paged.hasMore
+                    hasMoreResults = paged?.hasMore == true
                 )
             }
         }
@@ -171,9 +174,12 @@ class SearchViewModel(
         loadMoreJob?.cancel()
         loadMoreJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMore = true) }
-            val nextPage = streamDataSource.loadMoreSearchTracks(q)
+            val nextPage = runCatching { streamDataSource.loadMoreSearchTracks(q) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
             _uiState.update { current ->
                 if (current.query.trim() != q) return@update current
+                if (nextPage == null) return@update current.copy(isLoadingMore = false, hasMoreResults = false)
                 val existingTracks = current.matchedSongs.map { it.track }
                 val merged = MultiSourceSearchSession.deduplicateUserSearch(existingTracks + nextPage.tracks)
                     .filter { it.hasCoverPhoto }

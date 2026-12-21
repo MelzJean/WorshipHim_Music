@@ -44,6 +44,9 @@ internal fun CoroutineScope.toggleLikeAction(
         }
         if (nextFavorite) {
             preferenceStore?.recordInteraction(track, weight = 2)
+            if (settings.autoDownloadLiked && !track.isLocal && !track.isLiveRadio && existing?.localUri.isNullOrBlank()) {
+                downloadManager.enqueueDownload(track)
+            }
         }
     }
 }

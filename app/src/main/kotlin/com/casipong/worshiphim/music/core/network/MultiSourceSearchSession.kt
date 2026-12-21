@@ -2,9 +2,11 @@ package com.casipong.worshiphim.music.core.network
 
 import com.casipong.worshiphim.music.core.domain.model.HomeGenre
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -33,11 +35,11 @@ class MultiSourceSearchSession {
     private val sessions = ConcurrentHashMap<String, List<SourceCursor>>()
 
     suspend fun searchInitial(cleanQuery: String): PagedSearchResult = coroutineScope {
-        NewPipeDownloader.ensureInitialized()
-        val ytMusicDef = async { fetchInitialSource(ServiceList.YouTube.getSearchExtractor(cleanQuery, listOf("music_songs"), ""), "YouTube", cleanQuery, null) }
-        val ytStdDef = async { fetchInitialSource(ServiceList.YouTube.getSearchExtractor(cleanQuery), "YouTube", cleanQuery, null) }
-        val scDef = async { fetchInitialSource(ServiceList.SoundCloud.getSearchExtractor(cleanQuery), "SoundCloud", cleanQuery, MULTI_SOURCE_TIMEOUT_MS) }
-        val bcDef = async { fetchInitialSource(ServiceList.Bandcamp.getSearchExtractor(cleanQuery), "Bandcamp", cleanQuery, MULTI_SOURCE_TIMEOUT_MS) }
+        runCatching { NewPipeDownloader.ensureInitialized() }
+        val ytMusicDef = async { fetchInitialSource({ ServiceList.YouTube.getSearchExtractor(cleanQuery, listOf("music_songs"), "") }, "YouTube", cleanQuery, null) }
+        val ytStdDef = async { fetchInitialSource({ ServiceList.YouTube.getSearchExtractor(cleanQuery) }, "YouTube", cleanQuery, null) }
+        val scDef = async { fetchInitialSource({ ServiceList.SoundCloud.getSearchExtractor(cleanQuery) }, "SoundCloud", cleanQuery, MULTI_SOURCE_TIMEOUT_MS) }
+        val bcDef = async { fetchInitialSource({ ServiceList.Bandcamp.getSearchExtractor(cleanQuery) }, "Bandcamp", cleanQuery, MULTI_SOURCE_TIMEOUT_MS) }
 
         val ytMusicRes = ytMusicDef.await()
         val ytStdRes = ytStdDef.await()
@@ -79,13 +81,14 @@ class MultiSourceSearchSession {
     }
 
     private suspend fun fetchInitialSource(
-        extractor: SearchExtractor,
+        extractorProvider: () -> SearchExtractor,
         sourceBadge: String,
         cleanQuery: String,
         timeoutMs: Long?
     ): SourceFetchResult {
         val block: () -> SourceFetchResult = {
             runCatching {
+                val extractor = extractorProvider()
                 extractor.fetchPage()
                 val page = extractor.initialPage
                 val tracks = mapFilteredItems(page.items, sourceBadge, cleanQuery)
@@ -94,20 +97,23 @@ class MultiSourceSearchSession {
             }.getOrElse { SourceFetchResult(emptyList(), null) }
         }
         return if (timeoutMs != null) {
-            withTimeoutOrNull(timeoutMs) { block() } ?: SourceFetchResult(emptyList(), null)
+            withTimeoutOrNull(timeoutMs) { runInterruptible(Dispatchers.IO) { block() } }
+                ?: SourceFetchResult(emptyList(), null)
         } else {
-            block()
+            runInterruptible(Dispatchers.IO) { block() }
         }
     }
 
     private suspend fun fetchNextPage(cursor: SourceCursor?, cleanQuery: String): List<WorshipTrack> {
         val token = cursor?.nextPage ?: return emptyList()
         return withTimeoutOrNull(MULTI_SOURCE_TIMEOUT_MS) {
-            runCatching {
-                val page = cursor.extractor.getPage(token)
-                cursor.nextPage = page.nextPage?.takeIf { page.hasNextPage() }
-                mapFilteredItems(page.items, cursor.sourceBadge, cleanQuery)
-            }.getOrDefault(emptyList())
+            runInterruptible(Dispatchers.IO) {
+                runCatching {
+                    val page = cursor.extractor.getPage(token)
+                    cursor.nextPage = page.nextPage?.takeIf { page.hasNextPage() }
+                    mapFilteredItems(page.items, cursor.sourceBadge, cleanQuery)
+                }.getOrDefault(emptyList())
+            }
         }.orEmpty()
     }
 

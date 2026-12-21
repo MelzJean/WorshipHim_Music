@@ -38,6 +38,7 @@ import com.casipong.worshiphim.music.core.domain.model.LocalAudioTrackItem
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
@@ -61,28 +62,34 @@ fun LocalAudioScreen(
     }
 
     var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, requiredPermission) ==
-                PackageManager.PERMISSION_GRANTED
-        )
+        mutableStateOf(ContextCompat.checkSelfPermission(context, requiredPermission) == PackageManager.PERMISSION_GRANTED)
     }
     var selectedFilter by rememberSaveable { mutableStateOf(LocalAudioFilter.ALL) }
     var isScanning by remember { mutableStateOf(false) }
+    var scanJob by remember { mutableStateOf<Job?>(null) }
 
-    val settings by appContainer?.settingsRepository?.settingsFlow?.collectAsState(initial = UserSettings())
-        ?: remember { mutableStateOf(UserSettings()) }
+    val loadedSettings by appContainer?.settingsRepository?.settingsFlow?.collectAsState(initial = null)
+        ?: remember { mutableStateOf<UserSettings?>(UserSettings()) }
+    val settings = loadedSettings ?: UserSettings()
     val scannedTracks by appContainer?.musicRepository?.localTracks?.collectAsState()
+        ?: remember { mutableStateOf(emptyList()) }
+    val offlineEntities by appContainer?.database?.savedTrackDao()?.observeOfflineDownloads()?.collectAsState(initial = emptyList())
         ?: remember { mutableStateOf(emptyList()) }
 
     fun triggerScan(
         folderPath: String = settings.activeLocalFolderPath,
+        folderUri: String? = settings.activeLocalFolderUri,
         hideShort: Boolean = settings.hideShortAudioUnder60s
     ) {
-        if (appContainer == null || isScanning) return
-        scope.launch {
+        if (appContainer == null) return
+        scanJob?.cancel()
+        scanJob = scope.launch {
             isScanning = true
-            runCatching { appContainer.musicRepository.scanLocalAudio(folderPath, hideShort) }
-            isScanning = false
+            try {
+                runCatching { appContainer.musicRepository.scanLocalAudio(folderPath, hideShort, folderUri) }
+            } finally {
+                isScanning = false
+            }
         }
     }
 
@@ -90,9 +97,7 @@ fun LocalAudioScreen(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val displayPath = LocalAudioScanner.resolveTreeDisplayPath(uri)
             scope.launch {
                 appContainer?.settingsRepository?.setActiveLocalFolder(displayPath, uri.toString())
@@ -104,35 +109,47 @@ fun LocalAudioScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasPermission = granted
-        if (granted) triggerScan()
+        val s = loadedSettings
+        if (granted && s != null) triggerScan(s.activeLocalFolderPath, s.activeLocalFolderUri, s.hideShortAudioUnder60s)
     }
 
     BackHandler(enabled = backHandlerEnabled, onBack = onDismiss)
 
-    LaunchedEffect(hasPermission, settings.activeLocalFolderPath, settings.hideShortAudioUnder60s) {
+    LaunchedEffect(hasPermission, loadedSettings?.activeLocalFolderPath, loadedSettings?.activeLocalFolderUri, loadedSettings?.hideShortAudioUnder60s) {
+        val s = loadedSettings ?: return@LaunchedEffect
         if (hasPermission) {
-            triggerScan(settings.activeLocalFolderPath, settings.hideShortAudioUnder60s)
+            val alreadyScanned = appContainer?.musicRepository?.hasScannedConfig(
+                s.activeLocalFolderPath,
+                s.activeLocalFolderUri,
+                s.hideShortAudioUnder60s
+            ) == true
+            if (!alreadyScanned) {
+                triggerScan(s.activeLocalFolderPath, s.activeLocalFolderUri, s.hideShortAudioUnder60s)
+            }
         } else {
             permissionLauncher.launch(requiredPermission)
         }
     }
 
-    val allItems = remember(scannedTracks, hasPermission) {
-        if (scannedTracks.isEmpty() && !hasPermission) {
-            LocalAudioCatalogData.tracks
-        } else {
-            scannedTracks.map { track ->
-                LocalAudioTrackItem(
-                    id = track.id,
-                    title = track.title,
-                    subtitle = track.subtitle,
-                    formatBadge = if (track.bitrateKbps >= 500) "FLAC" else "LOCAL",
-                    isLossless = track.bitrateKbps >= 500,
-                    hasSyncedLyrics = false,
-                    track = track
-                )
+    val allItems = remember(scannedTracks, offlineEntities, hasPermission) {
+        val lyricsById = offlineEntities.associate { it.id to it.lyricsLrc.isNotBlank() }
+        val savedOfflineItems = offlineEntities
+            .filter { !it.isLocal && it.localUri.isNotBlank() }
+            .map { entity ->
+                val track = entity.toDomain()
+                val lowerUri = entity.localUri.lowercase()
+                val lossless = track.bitrateKbps >= 500 || lowerUri.endsWith(".flac") || lowerUri.endsWith(".wav")
+                LocalAudioTrackItem(track.id, track.title, track.subtitle, if (lossless) "FLAC" else "OFFLINE", lossless, entity.lyricsLrc.isNotBlank(), track)
             }
+        val activeLocalTracks = scannedTracks.ifEmpty {
+            offlineEntities.filter { it.isLocal && it.localUri.isNotBlank() }.map { it.toDomain() }
         }
+        val deviceItems = activeLocalTracks.map { track ->
+            val lossless = track.bitrateKbps >= 500
+            LocalAudioTrackItem(track.id, track.title, track.subtitle, if (lossless) "FLAC" else "LOCAL", lossless, lyricsById[track.id] == true, track)
+        }
+        val combined = (savedOfflineItems + deviceItems).distinctBy { it.id }
+        if (combined.isEmpty() && !hasPermission) LocalAudioCatalogData.tracks else combined
     }
 
     val filteredTracks = remember(selectedFilter, allItems) {
@@ -147,32 +164,20 @@ fun LocalAudioScreen(
     val bannerStatus = when {
         isScanning -> "Scanning device audio..."
         !hasPermission -> "Permission required to scan"
-        scannedTracks.isNotEmpty() -> "${scannedTracks.size} device tracks found"
+        allItems.isNotEmpty() -> "${allItems.size} offline & device tracks ready"
         else -> "No local files found • Tap rescan"
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         AmbientRefractionBackdrop(modifier = Modifier.fillMaxSize())
-
         Column(modifier = Modifier.fillMaxSize()) {
             LocalAudioHeader(
                 selectedFilter = selectedFilter,
                 hideShortUnder60s = settings.hideShortAudioUnder60s,
                 onFilterSelected = { selectedFilter = it },
-                onToggleHideShort = {
-                    scope.launch {
-                        appContainer?.settingsRepository?.setHideShortAudioUnder60s(!settings.hideShortAudioUnder60s)
-                    }
-                },
+                onToggleHideShort = { scope.launch { appContainer?.settingsRepository?.setHideShortAudioUnder60s(!settings.hideShortAudioUnder60s) } },
                 onBackClick = onDismiss,
-                onRescanClick = {
-                    if (hasPermission) triggerScan()
-                    else permissionLauncher.launch(requiredPermission)
-                }
+                onRescanClick = { if (hasPermission) triggerScan() else permissionLauncher.launch(requiredPermission) }
             )
 
             LazyColumn(
@@ -188,24 +193,16 @@ fun LocalAudioScreen(
                         modifier = Modifier.padding(bottom = 10.dp)
                     )
                 }
-
                 item(key = "files-heading") {
                     Text(
-                        text = if (scannedTracks.isNotEmpty()) "Device Audio Library" else "Cached & Device Tracks",
+                        text = if (scannedTracks.isNotEmpty()) "Device & Saved Offline Library" else "Cached & Device Tracks",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                     )
                 }
-
-                items(
-                    items = filteredTracks,
-                    key = { it.id }
-                ) { item ->
-                    LocalAudioTrackRow(
-                        item = item,
-                        onClick = { onSelectTrack(item.track) }
-                    )
+                items(items = filteredTracks, key = { it.id }) { item ->
+                    LocalAudioTrackRow(item = item, onClick = { onSelectTrack(item.track) })
                 }
             }
         }

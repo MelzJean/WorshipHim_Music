@@ -50,10 +50,10 @@ class LibraryViewModel(
         settingsRepository?.let { repo ->
             viewModelScope.launch {
                 repo.settingsFlow
-                    .map { it.activeLocalFolderPath to it.hideShortAudioUnder60s }
+                    .map { Triple(it.activeLocalFolderPath, it.activeLocalFolderUri, it.hideShortAudioUnder60s) }
                     .distinctUntilChanged()
-                    .collectLatest { (folderPath, hideShort) ->
-                        musicRepository.scanLocalAudio(folderPath, hideShort)
+                    .collectLatest { (folderPath, folderUri, hideShort) ->
+                        musicRepository.scanLocalAudio(folderPath, hideShort, folderUri)
                     }
             }
         }

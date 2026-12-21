@@ -165,12 +165,10 @@ fun TrackActionMenuSheet(
                 onPlaylist = { showAddToPlaylist = true },
                 onDownload = {
                     val dm = container?.downloadManager ?: return@TrackActionQuickGrid
-                    if (isDownloaded) {
-                        scope.launch { dm.deleteDownload(track.id) }
-                        Toast.makeText(context, "Removed offline download", Toast.LENGTH_SHORT).show()
-                    } else {
-                        dm.enqueueDownload(track)
-                        Toast.makeText(context, "Saving for offline worship", Toast.LENGTH_SHORT).show()
+                    when {
+                        isDownloaded -> { scope.launch { dm.deleteDownload(track.id) }; Toast.makeText(context, "Removed offline download", Toast.LENGTH_SHORT).show() }
+                        downloadStatus is DownloadStatus.Downloading || downloadStatus is DownloadStatus.Queued -> Toast.makeText(context, "Already saving offline...", Toast.LENGTH_SHORT).show()
+                        else -> { dm.enqueueDownload(track); Toast.makeText(context, "Saving for offline worship", Toast.LENGTH_SHORT).show() }
                     }
                     onDismiss()
                 }

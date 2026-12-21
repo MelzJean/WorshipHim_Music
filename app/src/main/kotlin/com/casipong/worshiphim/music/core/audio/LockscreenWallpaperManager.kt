@@ -58,9 +58,16 @@ class LockscreenWallpaperManager(
             if (!hasAppliedWallpaper && !backupFile.exists()) {
                 snapshotFlag(WallpaperManager.FLAG_LOCK, backupFile)
             }
-            wallpaperManager.setBitmap(styled, null, true, WallpaperManager.FLAG_LOCK)
-            hasAppliedWallpaper = true
-            lastAppliedArtworkKey = cacheKey
+            val applied = runCatching {
+                if (!styled.isRecycled) {
+                    wallpaperManager.setBitmap(styled, null, true, WallpaperManager.FLAG_LOCK)
+                    true
+                } else false
+            }.getOrDefault(false)
+            if (applied) {
+                hasAppliedWallpaper = true
+                lastAppliedArtworkKey = cacheKey
+            }
         }
     }
 
@@ -71,7 +78,7 @@ class LockscreenWallpaperManager(
             preferMaxRes = true
         ) ?: return null
         if (albumArt.width <= 0 || albumArt.height <= 0) return null
-        val styled = composeFullBleedBitmap(albumArt, targetW, targetH)
+        val styled = composeFullBleedBitmap(albumArt, targetW, targetH) ?: return null
         bitmapCache.put(cacheKey, styled)
         return styled
     }
@@ -94,7 +101,7 @@ class LockscreenWallpaperManager(
             val restored = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
             if (restored != null) {
                 try {
-                    wallpaperManager.setBitmap(restored, null, true, flag)
+                    runCatching { wallpaperManager.setBitmap(restored, null, true, flag) }
                 } finally {
                     restored.recycle()
                 }
@@ -151,8 +158,12 @@ class LockscreenWallpaperManager(
         return fallback.widthPixels.coerceAtLeast(1080) to fallback.heightPixels.coerceAtLeast(2400)
     }
 
-    private fun composeFullBleedBitmap(albumArt: Bitmap, targetWidth: Int, targetHeight: Int): Bitmap {
-        val output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+    private fun composeFullBleedBitmap(albumArt: Bitmap, targetWidth: Int, targetHeight: Int): Bitmap? {
+        val output = try {
+            Bitmap.createBitmap(targetWidth.coerceAtLeast(1), targetHeight.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        } catch (_: Throwable) {
+            return null
+        }
         val canvas = Canvas(output)
         val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
         val srcRect = centerCropRect(albumArt.width, albumArt.height, targetWidth.toFloat() / targetHeight)

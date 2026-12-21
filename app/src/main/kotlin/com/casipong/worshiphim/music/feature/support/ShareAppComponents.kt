@@ -213,38 +213,22 @@ internal fun InviteMessageCard(
     }
 }
 
-internal fun launchShareChannel(
-    context: Context,
-    channel: ShareChannel,
-    shareText: String
-) {
+internal fun launchShareChannel(context: Context, channel: ShareChannel, shareText: String) {
     when (channel) {
         ShareChannel.MESSAGES -> {
-            val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply {
-                putExtra("sms_body", shareText)
-            }
-            val launched = runCatching { context.startActivity(smsIntent) }.isSuccess
-            if (!launched) launchSystemChooser(context, shareText)
+            val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply { putExtra("sms_body", shareText); if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            if (runCatching { context.startActivity(sms) }.isFailure) launchSystemChooser(context, shareText)
         }
         ShareChannel.EMAIL -> {
-            val emailIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
-                putExtra(Intent.EXTRA_SUBJECT, "WorshipHim Music — Download & Worship Together")
-                putExtra(Intent.EXTRA_TEXT, shareText)
-            }
-            val launched = runCatching { context.startActivity(emailIntent) }.isSuccess
-            if (!launched) launchSystemChooser(context, shareText)
+            val email = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply { putExtra(Intent.EXTRA_SUBJECT, "WorshipHim Music — Download & Worship Together"); putExtra(Intent.EXTRA_TEXT, shareText); if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            if (runCatching { context.startActivity(email) }.isFailure) launchSystemChooser(context, shareText)
         }
         ShareChannel.CHAT, ShareChannel.MORE -> launchSystemChooser(context, shareText)
     }
 }
 
 private fun launchSystemChooser(context: Context, shareText: String) {
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "WorshipHim Music")
-        putExtra(Intent.EXTRA_TEXT, shareText)
-    }
-    runCatching {
-        context.startActivity(Intent.createChooser(sendIntent, "Share WorshipHim Music"))
-    }
+    val sendIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "WorshipHim Music"); putExtra(Intent.EXTRA_TEXT, shareText) }
+    val chooser = Intent.createChooser(sendIntent, "Share WorshipHim Music").apply { if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    runCatching { context.startActivity(chooser) }
 }

@@ -169,7 +169,10 @@ fun SettingsScreen(
                         onRemoveAllDownloads = { settingsViewModel.removeAllDownloads() },
                         onOpenDownloadsQueue = onOpenDownloadsQueue,
                         onWifiOnlyChange = { scope.launch { settingsRepo.setDownloadWifiOnly(it) } },
-                        onAutoDlLikedChange = { scope.launch { settingsRepo.setAutoDownloadLiked(it) } },
+                        onAutoDlLikedChange = { enabled ->
+                            scope.launch { settingsRepo.setAutoDownloadLiked(enabled) }
+                            if (enabled) appContainer.downloadManager.enqueueMissingFavorites()
+                        },
                         onAutoDlLyricsChange = { scope.launch { settingsRepo.setAutoDownloadLyrics(it) } },
                         onHideShortAudioChange = { scope.launch { settingsRepo.setHideShortAudioUnder60s(it) } }
                     )
@@ -177,14 +180,10 @@ fun SettingsScreen(
 
                 item(key = "sec-playback") {
                     PlaybackDspSection(
-                        crossfadeSeconds = settings.crossfadeSeconds,
-                        gaplessEnabled = settings.gaplessEnabled,
-                        loudnessNorm = settings.loudnessNormalization,
-                        uniformVolume = settings.uniformVolumeEnabled,
-                        usbDacBitPerfect = settings.bitPerfectUsbDac,
-                        keepScreenOnLyrics = settings.keepScreenOnLyrics,
-                        dynamicLockscreenWallpaper = settings.dynamicLockscreenWallpaper,
-                        sleepTimerIndex = settings.sleepTimerIndex,
+                        crossfadeSeconds = settings.crossfadeSeconds, gaplessEnabled = settings.gaplessEnabled,
+                        loudnessNorm = settings.loudnessNormalization, uniformVolume = settings.uniformVolumeEnabled,
+                        usbDacBitPerfect = settings.bitPerfectUsbDac, keepScreenOnLyrics = settings.keepScreenOnLyrics,
+                        dynamicLockscreenWallpaper = settings.dynamicLockscreenWallpaper, sleepTimerIndex = settings.sleepTimerIndex,
                         equalizerPresetLabel = settings.equalizerPreset,
                         onCrossfadeChange = { scope.launch { settingsRepo.setCrossfadeSeconds(it) } },
                         onGaplessChange = { scope.launch { settingsRepo.setGaplessEnabled(it) } },
@@ -192,9 +191,7 @@ fun SettingsScreen(
                         onUniformVolumeChange = { scope.launch { settingsRepo.setUniformVolumeEnabled(it) } },
                         onUsbDacChange = { scope.launch { settingsRepo.setBitPerfectUsbDac(it) } },
                         onKeepScreenChange = { scope.launch { settingsRepo.setKeepScreenOnLyrics(it) } },
-                        onDynamicLockscreenWallpaperChange = {
-                            scope.launch { settingsRepo.setDynamicLockscreenWallpaper(it) }
-                        },
+                        onDynamicLockscreenWallpaperChange = { scope.launch { settingsRepo.setDynamicLockscreenWallpaper(it) } },
                         onSleepTimerSelect = { scope.launch { settingsRepo.setSleepTimerIndex(it) } },
                         onOpenEqualizer = { pushOverlay(SettingsOverlay.EQ) }
                     )
@@ -202,15 +199,12 @@ fun SettingsScreen(
 
                 item(key = "sec-ecosystem-about") {
                     EcosystemAndAboutSections(
-                        syncChordsEnabled = settings.syncChordsWithWorshipHim,
-                        exportConfirmed = exportConfirmed,
-                        importConfirmed = importConfirmed,
-                        updateState = updateState,
-                        historyExpanded = historyExpanded,
-                        coffeeSupported = coffeeSupported,
+                        syncChordsEnabled = settings.syncChordsWithWorshipHim, exportConfirmed = exportConfirmed,
+                        importConfirmed = importConfirmed, updateState = updateState,
+                        historyExpanded = historyExpanded, coffeeSupported = coffeeSupported,
                         onSyncChordsChange = { scope.launch { settingsRepo.setSyncChordsWithWorshipHim(it) } },
                         onOpenLocalAudio = {
-                            scope.launch { musicRepo.refreshOnlineCatalog(); musicRepo.scanLocalAudio() }
+                            scope.launch { musicRepo.refreshOnlineCatalog(); musicRepo.scanLocalAudio(settings.activeLocalFolderPath, settings.hideShortAudioUnder60s, settings.activeLocalFolderUri) }
                             onOpenLocalAudio()
                         },
                         onExportBackup = { scope.launch { if (WorshipRecapDeviceBackup.syncAllBackups(context, appContainer.database, settings.downloadDirectoryUri)) exportConfirmed = true } },

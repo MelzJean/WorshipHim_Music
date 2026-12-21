@@ -95,7 +95,7 @@ class WorshipPlaybackService : MediaSessionService() {
                     val currentId = audioController.currentTrack.value?.id ?: return
                     val nextTrack = queue.getOrNull(queue.indexOfFirst { it.id == currentId } + 1) ?: return
                     serviceScope.launch(Dispatchers.IO) {
-                        lockscreenWallpaperManager?.prefetchForTrack(nextTrack)
+                        runCatching { lockscreenWallpaperManager?.prefetchForTrack(nextTrack) }
                     }
                 }
             }

@@ -67,3 +67,19 @@ internal fun CoroutineScope.launchPostStartBackgroundWork(
     val expandJob = launchSmartQueueExpansion(track, poolQueue, streamDataSource, currentTrackProvider, currentQueueProvider, onQueueUpdated)
     return splitJob to expandJob
 }
+
+internal fun CoroutineScope.launchSetContinuationExpansion(
+    seedTrack: WorshipTrack,
+    preservedSetIds: Set<String>,
+    poolQueue: List<WorshipTrack>,
+    streamDataSource: WorshipStreamDataSource,
+    currentQueueProvider: () -> List<WorshipTrack>,
+    onExpanded: (List<WorshipTrack>) -> Unit
+): Job = launch {
+    val refined = expandSmartQueueAction(seedTrack, poolQueue, streamDataSource)
+    val existing = currentQueueProvider()
+    if (existing.any { it.id in preservedSetIds } && refined.size > 1) {
+        val merged = (existing + refined.drop(1)).distinctBy { it.id }
+        if (merged.size > existing.size) onExpanded(merged)
+    }
+}

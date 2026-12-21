@@ -86,45 +86,6 @@ fun ConnectionStatusTopBar(
     }
 }
 
-@Composable
-fun ConnectionModeSwitcher(
-    isOfflineMode: Boolean,
-    onSelectMode: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val glass = LocalLiquidGlassColors.current
-    val colorScheme = MaterialTheme.colorScheme
-    val trackBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.75f) else colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(trackBg)
-            .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        listOf(true to "Offline Mode", false to "Empty Search").forEach { (offline, label) ->
-            val selected = isOfflineMode == offline
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(if (selected) colorScheme.primary else colorScheme.surface.copy(alpha = 0f))
-                    .clickable { onSelectMode(offline) }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) colorScheme.onPrimary else colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
 
 @Composable
 fun ConnectionStateCard(

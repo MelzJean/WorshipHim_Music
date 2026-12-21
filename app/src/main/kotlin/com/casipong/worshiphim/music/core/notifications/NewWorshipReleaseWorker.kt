@@ -1,6 +1,8 @@
 package com.casipong.worshiphim.music.core.notifications
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -76,9 +78,10 @@ class NewWorshipReleaseWorker(
 
         val lastNotified = prefs.getString(KEY_NOTIFIED_APP_VERSION, "").orEmpty()
         val lastReady = prefs.getString(KEY_READY_APP_VERSION, "").orEmpty()
+        if (result.latestVersion == lastReady) return
         val apkUrl = result.apkDownloadUrl
 
-        val preDownloadedFile = if (apkUrl != null) {
+        val preDownloadedFile = if (apkUrl != null && isUnmeteredConnection(applicationContext)) {
             InAppUpdateDownloader.downloadApkForBackground(
                 context = applicationContext,
                 version = result.latestVersion,
@@ -128,6 +131,13 @@ class NewWorshipReleaseWorker(
             "Elevation Worship new song",
             "Maverick City Music new song"
         )
+
+        private fun isUnmeteredConnection(context: Context): Boolean = runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        }.getOrDefault(false)
 
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()

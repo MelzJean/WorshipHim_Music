@@ -105,33 +105,9 @@ fun DownloadsStorageSection(
 
         SettingsSwitchRow("Hide Audio Under 60 Seconds", hideShortAudioUnder60s, onHideShortAudioChange)
         HorizontalDivider(color = dividerColor)
-        Row(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDownloadsQueue).padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Downloads Queue", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                Text("View active, paused & completed offline tracks", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
-            }
-            Text("Open", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
-        }
-        HorizontalDivider(color = dividerColor)
         SettingsSwitchRow("Download over Wi-Fi Only", wifiOnlyDl, onWifiOnlyChange)
         HorizontalDivider(color = dividerColor)
-        Row(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDownloadsQueue).padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Downloads Queue", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                Text("View active, paused & completed offline tracks", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
-            }
-            Text("Open", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
-        }
-        HorizontalDivider(color = dividerColor)
         SettingsSwitchRow("Auto-Download Liked Worship Songs", autoDlLiked, onAutoDlLikedChange)
-        HorizontalDivider(color = dividerColor)
-        Row(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDownloadsQueue).padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Downloads Queue", style = MaterialTheme.typography.labelLarge, color = colorScheme.onSurface)
-                Text("View active, paused & completed offline tracks", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
-            }
-            Text("Open", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
-        }
         HorizontalDivider(color = dividerColor)
         SettingsSwitchRow("Download Synced Lyrics (.lrc) Auto", autoDlLyrics, onAutoDlLyricsChange)
         HorizontalDivider(color = dividerColor)

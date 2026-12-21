@@ -40,12 +40,12 @@ data class SavedTrackEntity(
         artworkUrl = artworkUrl,
         genre = runCatching { HomeGenre.valueOf(genreName) }.getOrDefault(HomeGenre.FOR_YOU),
         accentHue = accentHue,
-        streamUrl = localUri.ifBlank { streamUrl },
-        lowBitrateUrl = lowBitrateUrl,
+        streamUrl = streamUrl.ifBlank { localUri },
+        lowBitrateUrl = lowBitrateUrl.ifBlank { streamUrl.ifBlank { localUri } },
         bitrateKbps = bitrateKbps,
         durationMs = durationMs,
         isLiveRadio = isLiveRadio,
-        isLocal = isLocal || localUri.isNotBlank()
+        isLocal = isLocal
     )
 
     companion object {

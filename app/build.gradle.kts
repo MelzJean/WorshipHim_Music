@@ -24,8 +24,8 @@ android {
         applicationId = "com.casipong.worshiphim.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "3.0.1"
+        versionCode = 6
+        versionName = "3.0.2"
 
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"$jamendoClientId\"")
 

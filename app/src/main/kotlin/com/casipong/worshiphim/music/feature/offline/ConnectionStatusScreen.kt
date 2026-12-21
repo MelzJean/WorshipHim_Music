@@ -11,12 +11,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.audio.ActiveNetworkType
 import com.casipong.worshiphim.music.feature.home.AmbientRefractionBackdrop
 import kotlinx.coroutines.delay
 
@@ -30,7 +35,13 @@ fun ConnectionStatusScreen(
     backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    var isOfflineMode by rememberSaveable { mutableStateOf(true) }
+    val context = LocalContext.current
+    val resolver = remember(context) {
+        (context.applicationContext as? WorshipHimApplication)?.container?.networkQualityResolver
+    }
+    val networkType by (resolver?.networkType?.collectAsState()
+        ?: remember { mutableStateOf(ActiveNetworkType.OFFLINE) })
+    val isOffline = networkType == ActiveNetworkType.OFFLINE
     var isRetrying by rememberSaveable { mutableStateOf(false) }
     var retryLabel by rememberSaveable { mutableStateOf("Retry Connection") }
 
@@ -38,8 +49,12 @@ fun ConnectionStatusScreen(
         if (isRetrying) {
             retryLabel = "Checking network..."
             delay(900L)
-            retryLabel = "Still offline • Retry Connection"
             isRetrying = false
+        }
+    }
+    LaunchedEffect(networkType, isRetrying) {
+        if (!isRetrying) {
+            retryLabel = if (isOffline) "Retry Connection" else "Connection detected"
         }
     }
 
@@ -63,18 +78,11 @@ fun ConnectionStatusScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                item(key = "mode-switcher") {
-                    ConnectionModeSwitcher(
-                        isOfflineMode = isOfflineMode,
-                        onSelectMode = { isOfflineMode = it }
-                    )
-                }
-
                 item(key = "state-panel") {
-                    if (isOfflineMode) {
+                    if (isOffline) {
                         ConnectionStateCard(
                             title = "You're Offline",
-                            description = "No internet connection detected. Your downloaded worship sets and local FLAC files are ready to play.",
+                            description = "No internet connection detected. Your downloaded worship sets and local audio files are ready to play.",
                             primaryLabel = "Open Downloaded Worship",
                             secondaryLabel = retryLabel,
                             useSecondaryIconAccent = true,
@@ -82,9 +90,14 @@ fun ConnectionStatusScreen(
                             onSecondaryClick = { if (!isRetrying) isRetrying = true }
                         )
                     } else {
+                        val networkLabel = when (networkType) {
+                            ActiveNetworkType.WIFI -> "Wi-Fi"
+                            ActiveNetworkType.CELLULAR -> "Mobile data"
+                            ActiveNetworkType.OFFLINE -> "Offline"
+                        }
                         ConnectionStateCard(
-                            title = "No Matching Tracks",
-                            description = "Try searching another ministry name, hymn title, or explore curated Sunday worship collections.",
+                            title = "You're Online",
+                            description = "$networkLabel is connected. You can explore worship music, create playlists, or browse local files.",
                             primaryLabel = "Explore Worship Catalog",
                             secondaryLabel = "Create New Playlist",
                             useSecondaryIconAccent = false,

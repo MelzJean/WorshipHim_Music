@@ -89,7 +89,10 @@ fun PlaylistDetailScreen(
                         detail.tracks.forEachIndexed { idx, item -> appendLine("${idx + 1}. ${item.track.title} — ${item.track.artist}") }
                     }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text.trim()) }
-                    context.startActivity(Intent.createChooser(shareIntent, "Share ${detail.title}"))
+                    val chooser = Intent.createChooser(shareIntent, "Share ${detail.title}").apply {
+                        if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { context.startActivity(chooser) }
                 }
             )
 

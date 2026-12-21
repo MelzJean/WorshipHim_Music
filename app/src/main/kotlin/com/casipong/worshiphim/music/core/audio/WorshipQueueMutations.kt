@@ -58,4 +58,48 @@ internal object WorshipQueueMutations {
         val upcoming = if (active == null) reorderedUpcoming else reorderedUpcoming.filter { it.id != active.id }
         return listOfNotNull(active) + upcoming
     }
+
+    fun buildContinuedSetQueue(
+        setTracks: List<WorshipTrack>,
+        fallbackPool: List<WorshipTrack>,
+        offlineTracks: List<WorshipTrack>,
+        isOffline: Boolean,
+        isOfflinePlayable: (WorshipTrack) -> Boolean
+    ): List<WorshipTrack> {
+        if (setTracks.isEmpty()) return emptyList()
+        val setIds = setTracks.map { it.id }.toSet()
+        val rawPool = if (isOffline) (fallbackPool + offlineTracks).filter(isOfflinePlayable) else fallbackPool
+        val pool = rawPool.filter { it.id !in setIds }
+        val initialTail = if (pool.isEmpty()) emptyList() else {
+            SmartQueueBuilder.buildUpNextQueue(setTracks.last(), pool, emptyList(), setIds)
+        }
+        return (setTracks + initialTail).distinctBy { it.id }
+    }
+
+    fun resolveSteppedTrack(
+        list: List<WorshipTrack>,
+        currentIndex: Int,
+        delta: Int,
+        shuffleEnabled: Boolean,
+        playedIds: Set<String>,
+        isOffline: Boolean,
+        isOfflinePlayable: (WorshipTrack) -> Boolean
+    ): WorshipTrack {
+        val currentId = list.getOrNull(currentIndex)?.id
+        if (delta > 0 && shuffleEnabled && list.size > 1) {
+            val basePool = if (isOffline) list.filter(isOfflinePlayable).ifEmpty { list } else list
+            val candidates = basePool.filter { it.id != currentId }
+            val unplayed = candidates.filter { it.id !in playedIds }
+            val picked = (unplayed.ifEmpty { candidates }).randomOrNull()
+            if (picked != null) return picked
+        }
+        return if (isOffline) {
+            (1..list.size)
+                .map { step -> list[(currentIndex + delta * step + list.size * 2) % list.size] }
+                .firstOrNull(isOfflinePlayable)
+                ?: list[(currentIndex + delta + list.size) % list.size]
+        } else {
+            list[(currentIndex + delta + list.size) % list.size]
+        }
+    }
 }

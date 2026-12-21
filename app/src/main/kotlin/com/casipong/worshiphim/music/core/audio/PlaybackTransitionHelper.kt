@@ -86,16 +86,17 @@ internal class PlaybackTransitionHelper(
             settings.crossfadeSeconds <= 0f &&
             currentTrack != null &&
             !currentTrack.isLiveRadio
+        val currentIdx = controller.currentMediaItemIndex.coerceAtLeast(0)
         if (!shouldQueueGapless) {
-            val currentIdx = controller.currentMediaItemIndex
             while (controller.mediaItemCount > currentIdx + 1) {
                 controller.removeMediaItem(controller.mediaItemCount - 1)
             }
             return
         }
-        if (controller.mediaItemCount > controller.currentMediaItemIndex + 1) return
-        val nextTrack = resolveNextAutoTrack(queue, currentTrack.id, repeatMode, shuffleEnabled, playedIds) ?: return
-        if (nextTrack.id == currentTrack.id || nextTrack.isLiveRadio) return
+        if (controller.mediaItemCount > currentIdx + 1) return
+        val currentId = currentTrack?.id ?: return
+        val nextTrack = resolveNextAutoTrack(queue, currentId, repeatMode, shuffleEnabled, playedIds) ?: return
+        if (nextTrack.id == currentId || nextTrack.isLiveRadio) return
 
         scope.launch {
             val resolved = qualityResolver.resolveStream(nextTrack, settings)
@@ -108,11 +109,12 @@ internal class PlaybackTransitionHelper(
                 }
             }
             val primary = urls.firstOrNull() ?: return@launch
-            if (controller.mediaItemCount <= controller.currentMediaItemIndex + 1) {
-                controller.addMediaItem(
-                    buildExoMediaItem(nextTrack, primary, streamDataSource.getCachedMimeType(nextTrack.streamUrl, primary))
-                )
-            }
+            val activeItem = controller.currentMediaItem ?: return@launch
+            if (activeItem.mediaId != currentId) return@launch
+            if (controller.mediaItemCount > controller.currentMediaItemIndex.coerceAtLeast(0) + 1) return@launch
+            controller.addMediaItem(
+                buildExoMediaItem(nextTrack, primary, streamDataSource.getCachedMimeType(nextTrack.streamUrl, primary))
+            )
         }
     }
 
@@ -120,6 +122,14 @@ internal class PlaybackTransitionHelper(
         sleepTimerJob?.cancel()
         val mins = when (index) { 1 -> 15L; 2 -> 30L; else -> return }
         sleepTimerJob = scope.launch { delay(mins * 60_000L); controller?.pause(); onReset() }
+    }
+
+    fun fadeOutAndPause(controller: MediaController, fadeDurationMs: Long = 1_500L) {
+        crossfadeJob?.cancel()
+        crossfadeJob = launchFadeOut(controller, fadeDurationMs) {
+            controller.pause()
+            controller.volume = 1.0f
+        }
     }
 
     private fun launchFadeOut(controller: MediaController, fadeDurationMs: Long, onFadeComplete: () -> Unit): Job =

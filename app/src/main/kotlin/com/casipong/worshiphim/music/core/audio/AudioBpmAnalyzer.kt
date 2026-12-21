@@ -8,8 +8,10 @@ import android.media.MediaFormat
 import com.casipong.worshiphim.music.AppContainer
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.sqrt
@@ -100,7 +102,7 @@ object AudioBpmAnalyzer {
             val uri = uris.firstOrNull { it.isNotBlank() } ?: return@withContext null
 
             val detected = withTimeoutOrNull(ANALYSIS_TIMEOUT_MS) {
-                runCatching { analyzeUri(context, uri) }.getOrNull()
+                runInterruptible(Dispatchers.IO) { runCatching { analyzeUri(context, uri) }.getOrNull() }
             }
             if (detected != null && (detected.bpm != null || detected.sampleRateHz != null)) {
                 analysisCache[track.id] = detected
@@ -142,15 +144,13 @@ object AudioBpmAnalyzer {
             }
 
             var hopSamples = (sampleRate / 86).coerceAtLeast(128)
+            var pcmEncoding = format.getIntOrNull(MediaFormat.KEY_PCM_ENCODING) ?: AudioFormat.ENCODING_PCM_16BIT
             val energies = ArrayList<Float>(2_200)
             var chromaAccum = AudioKeyDetector.ChromaAccumulator(sampleRate)
-            var sumSq = 0.0
-            var sampleAccum = 0
-            var inputDone = false
-            var outputDone = false
+            var sumSq = 0.0; var sampleAccum = 0; var inputDone = false; var outputDone = false
             val info = MediaCodec.BufferInfo()
 
-            while (!outputDone) {
+            while (!outputDone && !Thread.currentThread().isInterrupted) {
                 if (!inputDone) {
                     val inIdx = codec.dequeueInputBuffer(10_000L)
                     if (inIdx >= 0) {
@@ -158,11 +158,9 @@ object AudioBpmAnalyzer {
                         val read = if (inBuf != null) extractor.readSampleData(inBuf, 0) else -1
                         val pts = extractor.sampleTime
                         if (read < 0 || (pts > 0L && pts - startUs > MAX_ANALYZE_US)) {
-                            codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
+                            codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true
                         } else {
-                            codec.queueInputBuffer(inIdx, 0, read, pts, 0)
-                            extractor.advance()
+                            codec.queueInputBuffer(inIdx, 0, read, pts, 0); extractor.advance()
                         }
                     }
                 }
@@ -174,36 +172,20 @@ object AudioBpmAnalyzer {
                         sampleRate = outFmt.getIntOrNull(MediaFormat.KEY_SAMPLE_RATE) ?: sampleRate
                         channelCount = (outFmt.getIntOrNull(MediaFormat.KEY_CHANNEL_COUNT) ?: channelCount).coerceAtLeast(1)
                         outFmt.getIntOrNull(MediaFormat.KEY_PCM_ENCODING)?.let { enc ->
-                            bitDepthBits = when (enc) {
-                                AudioFormat.ENCODING_PCM_FLOAT -> 32
-                                AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
-                                else -> bitDepthBits
-                            }
+                            pcmEncoding = enc
+                            bitDepthBits = when (enc) { AudioFormat.ENCODING_PCM_FLOAT -> 32; AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24; else -> bitDepthBits }
                         }
                         hopSamples = (sampleRate / 86).coerceAtLeast(128)
                         chromaAccum = AudioKeyDetector.ChromaAccumulator(sampleRate)
                     }
                     outIdx >= 0 -> {
                         val outBuf = codec.getOutputBuffer(outIdx)
-                        if (outBuf != null && info.size > 0) {
-                            outBuf.position(info.offset)
-                            outBuf.limit(info.offset + info.size)
-                            val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                            val totalShorts = shortBuf.remaining()
-                            var idx = 0
-                            while (idx + channelCount <= totalShorts) {
-                                var mono = 0f
-                                for (c in 0 until channelCount) mono += shortBuf.get(idx + c) / 32768f
-                                mono /= channelCount
-                                chromaAccum.feed(mono)
-                                sumSq += mono * mono
-                                sampleAccum++
-                                if (sampleAccum >= hopSamples) {
-                                    energies.add(sqrt(sumSq / sampleAccum).toFloat())
-                                    sumSq = 0.0
-                                    sampleAccum = 0
-                                }
-                                idx += channelCount
+                        val safeLimit = if (outBuf != null) (info.offset + info.size).coerceAtMost(outBuf.capacity()) else 0
+                        if (outBuf != null && info.size > 0 && info.offset in 0 until safeLimit) {
+                            outBuf.clear(); outBuf.position(info.offset); outBuf.limit(safeLimit)
+                            consumePcmBuffer(outBuf, pcmEncoding, channelCount) { mono ->
+                                chromaAccum.feed(mono); sumSq += mono * mono; sampleAccum++
+                                if (sampleAccum >= hopSamples) { energies.add(sqrt(sumSq / sampleAccum).toFloat()); sumSq = 0.0; sampleAccum = 0 }
                             }
                         }
                         codec.releaseOutputBuffer(outIdx, false)
@@ -211,6 +193,7 @@ object AudioBpmAnalyzer {
                     }
                 }
             }
+            if (Thread.currentThread().isInterrupted) return null
 
             val bpm = if (energies.size >= 256) {
                 LivePcmTempoTracker.estimateBpmFromEnvelope(energies.toFloatArray(), sampleRate.toFloat() / hopSamples.toFloat())
@@ -221,6 +204,31 @@ object AudioBpmAnalyzer {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             runCatching { extractor.release() }
+        }
+    }
+
+    private inline fun consumePcmBuffer(buf: ByteBuffer, encoding: Int, ch: Int, onMono: (Float) -> Unit) {
+        val le = buf.order(ByteOrder.LITTLE_ENDIAN)
+        when (encoding) {
+            AudioFormat.ENCODING_PCM_FLOAT -> {
+                val fb = le.asFloatBuffer(); val n = fb.remaining(); var i = 0
+                while (i + ch <= n) { var m = 0f; for (c in 0 until ch) m += fb.get(i + c); onMono((m / ch).coerceIn(-1f, 1f)); i += ch }
+            }
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> {
+                val frameBytes = ch * 3
+                while (le.remaining() >= frameBytes) {
+                    var m = 0f
+                    for (c in 0 until ch) {
+                        val b0 = le.get().toInt() and 0xFF; val b1 = le.get().toInt() and 0xFF; val b2 = le.get().toInt()
+                        m += ((b2 shl 16) or (b1 shl 8) or b0) / 8_388_608f
+                    }
+                    onMono(m / ch)
+                }
+            }
+            else -> {
+                val sb = le.asShortBuffer(); val n = sb.remaining(); var i = 0
+                while (i + ch <= n) { var m = 0f; for (c in 0 until ch) m += sb.get(i + c) / 32768f; onMono(m / ch); i += ch }
+            }
         }
     }
 

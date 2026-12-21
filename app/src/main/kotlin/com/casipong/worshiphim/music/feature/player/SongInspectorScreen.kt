@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.casipong.worshiphim.music.WorshipHimApplication
 import com.casipong.worshiphim.music.core.data.download.DownloadStatus
-import com.casipong.worshiphim.music.core.data.local.SavedTrackEntity
 import com.casipong.worshiphim.music.core.domain.model.UserSettings
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
@@ -139,12 +138,8 @@ fun SongInspectorScreen(
                     onAlbumClick = onOpenAlbum,
                     isLiked = isLiked,
                     onToggleLike = {
-                        val dao = container?.database?.savedTrackDao() ?: return@SongInspectorIdentityHeader
                         val nextLiked = !isLiked
-                        scope.launch {
-                            if (dao.getById(track.id) == null) dao.upsert(SavedTrackEntity.fromDomain(track, isFavorite = nextLiked))
-                            else dao.setFavorite(track.id, nextLiked)
-                        }
+                        container?.audioController?.toggleLike(track)
                         Toast.makeText(context, if (nextLiked) "Added to Liked Worship Songs" else "Removed from Liked Songs", Toast.LENGTH_SHORT).show()
                     }
                 )
@@ -176,12 +171,10 @@ fun SongInspectorScreen(
                     },
                     onToggleDownload = {
                         val dm = container?.downloadManager ?: return@SongInspectorActionsSection
-                        if (isDownloaded) {
-                            scope.launch { dm.deleteDownload(track.id) }
-                            Toast.makeText(context, "Removed offline download", Toast.LENGTH_SHORT).show()
-                        } else {
-                            dm.enqueueDownload(track)
-                            Toast.makeText(context, "Saving for offline worship", Toast.LENGTH_SHORT).show()
+                        when {
+                            isDownloaded -> { scope.launch { dm.deleteDownload(track.id) }; Toast.makeText(context, "Removed offline download", Toast.LENGTH_SHORT).show() }
+                            downloadStatus is DownloadStatus.Downloading || downloadStatus is DownloadStatus.Queued -> Toast.makeText(context, "Already saving offline...", Toast.LENGTH_SHORT).show()
+                            else -> { dm.enqueueDownload(track); Toast.makeText(context, "Saving for offline worship", Toast.LENGTH_SHORT).show() }
                         }
                         onDismiss()
                     },
@@ -230,20 +223,9 @@ fun SongInspectorScreen(
 
     if (showAddToPlaylist) {
         AddToPlaylistDialog(
-            trackTitle = track.title,
-            playlists = playlists,
-            onSelectPlaylist = { item ->
-                scope.launch { addTrackToExistingPlaylist(container, item.playlist.id, track) }
-                showAddToPlaylist = false
-                Toast.makeText(context, "Added to ${item.playlist.name}", Toast.LENGTH_SHORT).show()
-                onDismiss()
-            },
-            onCreateAndAdd = { name ->
-                scope.launch { container?.musicRepository?.createPlaylist(name, "Worship playlist", listOf(track)) }
-                showAddToPlaylist = false
-                Toast.makeText(context, "Created \"$name\" with ${track.title}", Toast.LENGTH_SHORT).show()
-                onDismiss()
-            },
+            trackTitle = track.title, playlists = playlists,
+            onSelectPlaylist = { item -> scope.launch { addTrackToExistingPlaylist(container, item.playlist.id, track) }; showAddToPlaylist = false; Toast.makeText(context, "Added to ${item.playlist.name}", Toast.LENGTH_SHORT).show(); onDismiss() },
+            onCreateAndAdd = { name -> scope.launch { container?.musicRepository?.createPlaylist(name, "Worship playlist", listOf(track)) }; showAddToPlaylist = false; Toast.makeText(context, "Created \"$name\" with ${track.title}", Toast.LENGTH_SHORT).show(); onDismiss() },
             onDismiss = { showAddToPlaylist = false }
         )
     }

@@ -60,7 +60,13 @@ class AppContainer(context: Context) {
     val exploreRemoteDataSource by lazy { ExploreRemoteDataSource() }
     val lrcLibDataSource by lazy { LrcLibDataSource(httpClient) }
     val lyricsRepository by lazy {
-        WorshipLyricsRepository(lrcLibDataSource, worshipStreamDataSource, database.cachedLyricsDao(), httpClient)
+        WorshipLyricsRepository(
+            lrcLibDataSource,
+            worshipStreamDataSource,
+            database.cachedLyricsDao(),
+            httpClient,
+            database.savedTrackDao()
+        )
     }
     val localAudioScanner by lazy { LocalAudioScanner(appContext) }
     val preferenceStore by lazy { WorshipPreferenceStore(appContext) }
@@ -96,10 +102,12 @@ class AppContainer(context: Context) {
             savedTrackDao = database.savedTrackDao(),
             settingsRepository = settingsRepository,
             qualityResolver = networkQualityResolver,
-            lyricsDataSource = lrcLibDataSource,
+            lyricsRepository = lyricsRepository,
             streamDataSource = worshipStreamDataSource
         )
     }
+
+    val soakingTimerController by lazy { com.casipong.worshiphim.music.core.audio.SoakingTimerController() }
 
     val audioController by lazy {
         WorshipAudioController(
@@ -113,7 +121,11 @@ class AppContainer(context: Context) {
             streamDataSource = worshipStreamDataSource,
             preferenceStore = preferenceStore,
             sessionStore = playbackSessionStore
-        )
+        ).also { controller ->
+            soakingTimerController.setOnComplete {
+                controller.pauseForSleep(fadeOut = soakingTimerController.state.value.fadeOutEnabled)
+            }
+        }
     }
 }
 

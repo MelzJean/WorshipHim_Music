@@ -88,7 +88,7 @@ class SettingsRepository(private val context: Context) {
                 downloadDirectoryUri = prefs[Keys.DOWNLOAD_DIR_URI] ?: "",
                 downloadDirectoryLabel = prefs[Keys.DOWNLOAD_DIR_LABEL]
                     ?: "/storage/emulated/0/Music/WorshipHim",
-                downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: true,
+                downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: false,
                 autoDownloadLiked = prefs[Keys.AUTO_DOWNLOAD_LIKED] ?: false,
                 autoDownloadLyrics = prefs[Keys.AUTO_DOWNLOAD_LYRICS] ?: true,
                 crossfadeSeconds = prefs[Keys.CROSSFADE_SECONDS] ?: 4.5f,

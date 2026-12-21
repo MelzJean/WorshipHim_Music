@@ -89,7 +89,12 @@ class StreamUrlCache(
             if (!trimmed.startsWith("http://", ignoreCase = true) &&
                 !trimmed.startsWith("https://", ignoreCase = true)
             ) {
-                return trimmed.takeIf { VIDEO_ID_REGEX.matches(it) }
+                if (VIDEO_ID_REGEX.matches(trimmed)) return trimmed
+                if (trimmed.startsWith("yt-")) {
+                    val stripped = trimmed.removePrefix("yt-")
+                    if (VIDEO_ID_REGEX.matches(stripped)) return stripped
+                }
+                return null
             }
             val candidate = when {
                 trimmed.contains("v=") -> trimmed.substringAfter("v=").substringBefore("&").substringBefore("#")
@@ -116,5 +121,8 @@ class StreamUrlCache(
                 trimmed
             }
         }
+
+        fun watchUrlFromTrackId(trackId: String): String =
+            extractVideoId(trackId)?.let { "https://www.youtube.com/watch?v=$it" }.orEmpty()
     }
 }
