@@ -1,8 +1,8 @@
-WorshipHim Music v3.0.3
+WorshipHim Music v4.0.0
 
 Highlights:
-- 📅 Weekly Worship Recap: Fixed 7-day milestone tracking so your Weekly Recap reliably appears every 7 days without resetting after app updates or backup restores.
-- 🗓️ Monthly & New Year Recaps: Monthly Recaps now appear on the 1st of the next month (or your first open that month), while January opens with your Annual Year in Worship Recap.
-- 📊 Full Worship Recap Navigation: Tapping “Full Recap” from Yesterday, Weekly, or Monthly popups now opens directly to that matching recap period with synced Annual year labels.
-- 🌅 Recap Polish & Insights: Time-of-day greetings on Yesterday’s recap, Bisaya language labels and ministry artwork on Weekly Recaps, and accurate play-count and duration summaries.
-- 💾 Smarter Backup Import: Importing individual JSON backups in Settings now routes each backup safely without marking Recently Played songs as Liked.
+- 🎤 Studio-Grade AI Minus-One & Karaoke Mode: Remove lead vocals cleanly with lossless FLAC instrumental stems powered by cloud GPU separation, complete with a live Karaoke toggle right inside the Synced Lyrics screen.
+- 🎶 Minus-One Ready Library: Browse and search all vocal-removed worship songs (both On Device and Shared Cloud) from the Library tab for instant karaoke playback with zero server wait.
+- 🎛️ Smart Per-Song Karaoke Control: Minus-One stays scoped to the song you enable it on—automatically resetting on the next queued track—and stays disabled until the song actually begins playing.
+- 📜 Verified Worship Lyrics: Strict artist, title, and duration matching ensures accurate lyrics every time, cleanly showing "No lyrics available for this song" instead of mismatched lyrics.
+- ☕ Clear Quota & Developer Support Notice: Helpful 24-hour reset countdown if daily free AI server capacity is reached, plus a quick Support Developer option.
