@@ -51,7 +51,7 @@ internal object MonthlyRecapLoader {
         val ministryGroups = monthEntries.groupBy { it.artist.trim() }.filterKeys { it.isNotBlank() }
         val totalSongsLabel = "$songCount ${if (songCount == 1) "song" else "songs"}"
 
-        val prevMonth = (monthCal.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
+        val prevMonth = (monthCal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, -1) }
         val prevPrefix = SimpleDateFormat("yyyy-MM", Locale.US).format(prevMonth.time)
         val prevMinutes = (allEntries.filter { it.dayKey.startsWith(prevPrefix) }.sumOf { it.totalListenedMs } / 60_000L)
         val deltaLabel = if (prevMinutes > 0L) {
@@ -137,7 +137,7 @@ internal object MonthlyRecapLoader {
     private fun bestStreakDays(dayKeys: List<String>): Int {
         if (dayKeys.isEmpty()) return 0
         val sorted = dayKeys.sorted()
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         var best = 1; var cur = 1
         for (i in 1 until sorted.size) {
             val prev = runCatching { fmt.parse(sorted[i - 1])?.time ?: 0L }.getOrDefault(0L)

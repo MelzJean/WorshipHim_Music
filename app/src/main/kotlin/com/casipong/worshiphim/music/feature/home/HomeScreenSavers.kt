@@ -6,6 +6,7 @@ import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
 import com.casipong.worshiphim.music.core.domain.model.PlaylistTrackItem
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.feature.recap.WorshipRecapPeriod
 
 internal val WorshipMinistrySaver: Saver<WorshipMinistry?, Any> = Saver(
     save = { value ->
@@ -113,7 +114,7 @@ internal val HomeBackStackSaver: Saver<List<HomeRoute>, Any> = Saver(
                     HomeRoute.DownloadsQueue -> arrayListOf("downloads_queue")
                     HomeRoute.RecentlyPlayed -> arrayListOf("recently_played")
                     HomeRoute.CreatePlaylist -> arrayListOf("create_playlist")
-                    HomeRoute.Recap -> arrayListOf("recap")
+                    is HomeRoute.Recap -> arrayListOf("recap", route.initialPeriod.name)
                     HomeRoute.TeamLineUp -> arrayListOf("team_lineup")
                     HomeRoute.Updates -> arrayListOf("updates")
                     HomeRoute.ConnectionStatus -> arrayListOf("connection_status")
@@ -138,7 +139,12 @@ internal val HomeBackStackSaver: Saver<List<HomeRoute>, Any> = Saver(
                 "downloads_queue" -> HomeRoute.DownloadsQueue
                 "recently_played" -> HomeRoute.RecentlyPlayed
                 "create_playlist" -> HomeRoute.CreatePlaylist
-                "recap" -> HomeRoute.Recap
+                "recap" -> {
+                    val period = (entry.getOrNull(1) as? String)
+                        ?.let { runCatching { WorshipRecapPeriod.valueOf(it) }.getOrNull() }
+                        ?: WorshipRecapPeriod.THIS_MONTH
+                    HomeRoute.Recap(period)
+                }
                 "team_lineup" -> HomeRoute.TeamLineUp
                 "updates" -> HomeRoute.Updates
                 "connection_status" -> HomeRoute.ConnectionStatus

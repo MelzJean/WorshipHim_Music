@@ -2,6 +2,7 @@ package com.casipong.worshiphim.music.core.data.local
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -101,10 +102,33 @@ object WorshipRecapDeviceBackup {
         return a || b || c || d || e
     }
 
-    suspend fun importAllBackups(context: Context, uri: Uri, db: WorshipDatabase): Int =
-        LikedSongsDeviceBackup.importFromUri(context, uri, db.savedTrackDao()) +
-            PlaylistsDeviceBackup.importFromUri(context, uri, db.playlistDao(), db.savedTrackDao()) +
-            RecentlyPlayedDeviceBackup.importFromUri(context, uri, db.savedTrackDao()) +
-            importFromUri(context, uri, db.playbackHistoryDao()) +
-            DailyPlaybackDeviceBackup.importFromUri(context, uri, db.dailyPlaybackDao())
+    suspend fun importAllBackups(context: Context, uri: Uri, db: WorshipDatabase): Int {
+        val fileName = resolveFileName(context, uri).lowercase()
+        return when {
+            "recently_played" in fileName ->
+                RecentlyPlayedDeviceBackup.importFromUri(context, uri, db.savedTrackDao())
+            "liked_songs" in fileName ->
+                LikedSongsDeviceBackup.importFromUri(context, uri, db.savedTrackDao())
+            "playlists" in fileName ->
+                PlaylistsDeviceBackup.importFromUri(context, uri, db.playlistDao(), db.savedTrackDao())
+            "daily_recap" in fileName ->
+                DailyPlaybackDeviceBackup.importFromUri(context, uri, db.dailyPlaybackDao())
+            "recap" in fileName ->
+                importFromUri(context, uri, db.playbackHistoryDao())
+            else ->
+                PlaylistsDeviceBackup.importFromUri(context, uri, db.playlistDao(), db.savedTrackDao()) +
+                    DailyPlaybackDeviceBackup.importFromUri(context, uri, db.dailyPlaybackDao()) +
+                    importFromUri(context, uri, db.playbackHistoryDao()) +
+                    RecentlyPlayedDeviceBackup.importFromUri(context, uri, db.savedTrackDao())
+        }
+    }
+
+    private fun resolveFileName(context: Context, uri: Uri): String {
+        val queried = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
+        return queried?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment.orEmpty()
+    }
 }

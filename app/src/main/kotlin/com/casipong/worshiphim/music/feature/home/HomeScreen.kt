@@ -151,7 +151,7 @@ fun HomeScreen(
                                 onCreatePlaylist = { pushRoute(HomeRoute.CreatePlaylist) },
                                 onOpenSettings = { pushRoute(HomeRoute.Settings) },
                                 onOpenLocalAudio = { pushRoute(HomeRoute.LocalAudio) },
-                                onOpenRecap = { pushRoute(HomeRoute.Recap) },
+                                onOpenRecap = { pushRoute(HomeRoute.Recap()) },
                                 onOpenTeamLineUp = { pushRoute(HomeRoute.TeamLineUp) },
                                 onOpenRecentlyPlayed = { pushRoute(HomeRoute.RecentlyPlayed) },
                                 onOpenLiked = { pushRoute(HomeRoute.Playlist(PlaylistCatalogData.forLikedTracks(it))) },
@@ -234,7 +234,7 @@ fun HomeScreen(
                     appContainer?.audioController?.continueTrackSet(tracks, pool); pushRoute(HomeRoute.NowPlaying)
                 }
             },
-            onOpenMinistry = { pushRoute(HomeRoute.Artist(it)) }, onOpenFullRecap = { pushRoute(HomeRoute.Recap) },
+            onOpenMinistry = { pushRoute(HomeRoute.Artist(it)) }, onOpenFullRecap = { pushRoute(HomeRoute.Recap(it)) },
             onOpenLibrary = { backStack = emptyList(); selectedTab = BottomNavTab.LIBRARY }, onDismiss = { startupRecap = null }
         )
     }

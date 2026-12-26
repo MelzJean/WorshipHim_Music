@@ -51,17 +51,20 @@ fun WorshipRecapScreen(
     onSelectTrack: (WorshipTrack) -> Unit,
     onSelectMinistry: (WorshipMinistry) -> Unit,
     onDismiss: () -> Unit,
+    initialPeriod: WorshipRecapPeriod = WorshipRecapPeriod.THIS_MONTH,
     backHandlerEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val container = remember(context) { (context.applicationContext as? WorshipHimApplication)?.container }
-    var period by remember { mutableStateOf(WorshipRecapPeriod.THIS_MONTH) }
+    var period by remember(initialPeriod) { mutableStateOf(initialPeriod) }
     var state by remember { mutableStateOf<WorshipRecapUiState?>(null) }
+    var annualPillLabel by remember { mutableStateOf("${WorshipRecapCalculator.targetAnnualYear(emptyList())} Annual") }
 
     LaunchedEffect(container, period) {
         val app = container ?: return@LaunchedEffect
         val all = withContext(Dispatchers.IO) { app.database.dailyPlaybackDao().getAll() }
+        annualPillLabel = "${WorshipRecapCalculator.targetAnnualYear(all)} Annual"
         state = withContext(Dispatchers.Default) { WorshipRecapCalculator.build(app, all, period) }
     }
 
@@ -91,7 +94,12 @@ fun WorshipRecapScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item(key = "periods") {
-                    PeriodPills(selected = period, onSelect = { period = it }, modifier = Modifier.padding(horizontal = 16.dp))
+                    PeriodPills(
+                        selected = period,
+                        annualLabel = annualPillLabel,
+                        onSelect = { period = it },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
                 if (ui != null) {
                     item(key = "hero") {
@@ -123,10 +131,11 @@ fun WorshipRecapScreen(
                     }
                     item(key = "top-heading") {
                         val heading = when (ui.period) {
-                            WorshipRecapPeriod.THIS_MONTH, WorshipRecapPeriod.LAST_MONTH -> "Most Played This Month"
+                            WorshipRecapPeriod.THIS_MONTH -> "Most Played This Month"
+                            WorshipRecapPeriod.LAST_MONTH -> "Most Played Last Month"
                             WorshipRecapPeriod.YESTERDAY -> "Most Played Yesterday"
                             WorshipRecapPeriod.WEEKLY -> "Most Played This Week"
-                            WorshipRecapPeriod.YEARLY -> "Most Played This Year"
+                            WorshipRecapPeriod.YEARLY -> "Most Played in ${ui.titleLabel.removeSuffix(" Annual")}"
                         }
                         Text(heading, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
                     }
@@ -146,7 +155,12 @@ fun WorshipRecapScreen(
 }
 
 @Composable
-private fun PeriodPills(selected: WorshipRecapPeriod, onSelect: (WorshipRecapPeriod) -> Unit, modifier: Modifier = Modifier) {
+private fun PeriodPills(
+    selected: WorshipRecapPeriod,
+    annualLabel: String,
+    onSelect: (WorshipRecapPeriod) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val c = MaterialTheme.colorScheme
     val glass = LocalLiquidGlassColors.current
     val border = c.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f)
@@ -156,10 +170,10 @@ private fun PeriodPills(selected: WorshipRecapPeriod, onSelect: (WorshipRecapPer
             val label = when (period) {
                 WorshipRecapPeriod.THIS_MONTH -> java.text.SimpleDateFormat("MMMM", java.util.Locale.getDefault()).format(java.util.Calendar.getInstance().time)
                 WorshipRecapPeriod.LAST_MONTH -> {
-                    val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -1) }
+                    val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); add(java.util.Calendar.MONTH, -1) }
                     java.text.SimpleDateFormat("MMMM", java.util.Locale.getDefault()).format(cal.time)
                 }
-                WorshipRecapPeriod.YEARLY -> "${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - 1} Annual"
+                WorshipRecapPeriod.YEARLY -> annualLabel
                 else -> period.label
             }
             Box(

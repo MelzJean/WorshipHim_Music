@@ -88,16 +88,16 @@ internal object YesterdayRecapLoader {
         val tracks = entries.map { entry -> entry.toWorshipTrack(savedById[entry.trackId]) }
         val topSongs = tracks.take(3).mapIndexed { index, track ->
             val entry = entries[index]
+            val plays = entry.playCount.coerceAtLeast(1)
             YesterdayTopSong(
                 track = track,
-                playsLabel = "${entry.playCount} ${if (entry.playCount == 1) "play" else "plays"}",
+                playsLabel = "$plays ${if (plays == 1) "play" else "plays"}",
                 badge = if (index == 0) "" else topSongBadge(track, savedById[entry.trackId])
             )
         }
         val totalPlays = entries.sumOf { it.playCount }.coerceAtLeast(entries.size)
         val sessionCount = computeSessionCount(entries)
         val sessions = computeSessionSlices(entries)
-        val languages = tracks.map { SongInspectorCatalog.languageBadgeFor(it) }.distinct().take(2).joinToString(" • ").ifBlank { "EN" }
         val topMood = topMoodLabel(entries)
         val topTrack = tracks.first()
         val topEntry = entries.first()

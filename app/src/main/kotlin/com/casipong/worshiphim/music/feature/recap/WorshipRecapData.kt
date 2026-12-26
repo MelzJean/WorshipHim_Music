@@ -42,8 +42,9 @@ internal object WorshipRecapCalculator {
     suspend fun build(container: AppContainer, allEntries: List<DailyPlaybackEntity>, period: WorshipRecapPeriod): WorshipRecapUiState {
         val now = Calendar.getInstance()
         val (entries, title) = entriesForPeriod(allEntries, period, now)
-        val totalMinutes = (entries.sumOf { it.totalListenedMs } / 60_000L)
-        val totalDuration = formatHoursMinutes(totalMinutes.coerceAtLeast(0L))
+        val rawMs = entries.sumOf { it.totalListenedMs }
+        val totalMinutes = if (entries.isEmpty()) 0L else (rawMs / 60_000L).coerceAtLeast(1L)
+        val totalDuration = formatHoursMinutes(totalMinutes)
         val songCount = entries.map { it.trackId }.distinct().size
         val totalPlays = entries.sumOf { it.playCount }.coerceAtLeast(songCount)
         val ministries = entries.map { it.artist.trim() }.filter { it.isNotBlank() }.distinct()
@@ -115,17 +116,33 @@ internal object WorshipRecapCalculator {
                 all.filter { it.dayKey.startsWith(prefix) } to SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(now.time)
             }
             WorshipRecapPeriod.LAST_MONTH -> {
-                val cal = (now.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
+                val cal = (now.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, -1) }
                 val prefix = SimpleDateFormat("yyyy-MM", Locale.US).format(cal.time)
                 all.filter { it.dayKey.startsWith(prefix) } to SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(cal.time)
             }
             WorshipRecapPeriod.YEARLY -> {
-                val year = now.get(Calendar.YEAR).toString()
-                val yearEntries = all.filter { it.dayKey.startsWith("$year-") }
-                if (yearEntries.isNotEmpty()) yearEntries to "$year Annual" else {
-                    val prev = (now.get(Calendar.YEAR) - 1).toString()
-                    all.filter { it.dayKey.startsWith("$prev-") } to "$prev Annual"
-                }
+                val targetYear = targetAnnualYear(all, now)
+                all.filter { it.dayKey.startsWith("$targetYear-") } to "$targetYear Annual"
+            }
+        }
+    }
+
+    fun targetAnnualYear(all: List<DailyPlaybackEntity>, now: Calendar = Calendar.getInstance()): Int {
+        val currentYear = now.get(Calendar.YEAR)
+        val prevYear = currentYear - 1
+        val hasCurrent = all.any { it.dayKey.startsWith("$currentYear-") }
+        val hasPrev = all.any { it.dayKey.startsWith("$prevYear-") }
+        return if (now.get(Calendar.MONTH) == Calendar.JANUARY) {
+            when {
+                hasPrev -> prevYear
+                hasCurrent -> currentYear
+                else -> prevYear
+            }
+        } else {
+            when {
+                hasCurrent -> currentYear
+                hasPrev -> prevYear
+                else -> currentYear
             }
         }
     }

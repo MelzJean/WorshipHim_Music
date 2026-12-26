@@ -3,6 +3,7 @@ package com.casipong.worshiphim.music.feature.home
 import com.casipong.worshiphim.music.core.domain.model.PlaylistDetailData
 import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
+import com.casipong.worshiphim.music.feature.recap.WorshipRecapPeriod
 
 /**
  * Navigation routes for overlays and full-screen sheets hosted by [HomeScreen].
@@ -43,8 +44,10 @@ sealed interface HomeRoute {
         override val saveKey: String = "create_playlist"
     }
 
-    data object Recap : HomeRoute {
-        override val saveKey: String = "recap"
+    data class Recap(
+        val initialPeriod: WorshipRecapPeriod = WorshipRecapPeriod.THIS_MONTH
+    ) : HomeRoute {
+        override val saveKey: String = "recap:${initialPeriod.name}"
     }
 
     data object TeamLineUp : HomeRoute {

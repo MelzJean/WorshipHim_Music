@@ -97,7 +97,7 @@ internal fun WeeklyHighlightsGrid(model: WeeklyRecapUiModel, border: Color, onOp
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HighlightMetricCard("Devotion Mode", model.devotionModeValue, Modifier.weight(1f), border) { RecapMoodIcon(tint = c.primary) }
+            HighlightMetricCard(model.devotionModeLabel, model.devotionModeValue, Modifier.weight(1f), border) { RecapMoodIcon(tint = c.primary) }
             HighlightMetricCard(model.prepLabel, model.prepValue, Modifier.weight(1f), border) { RecapPrepIcon(tint = c.secondary) }
         }
     }

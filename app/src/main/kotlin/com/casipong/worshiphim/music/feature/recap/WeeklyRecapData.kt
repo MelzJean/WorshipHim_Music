@@ -9,13 +9,9 @@ import com.casipong.worshiphim.music.core.domain.model.WorshipMinistry
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.feature.explore.ExploreCatalogData
 import com.casipong.worshiphim.music.feature.player.SongInspectorCatalog
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 data class WeeklyBarPoint(
     val dayInitial: String,
@@ -49,74 +45,17 @@ data class WeeklyRecapUiModel(
     val shareSummary: String
 )
 
-sealed interface StartupRecapResult {
-    data class Daily(val model: YesterdayRecapUiModel) : StartupRecapResult
-    data class Weekly(val model: WeeklyRecapUiModel) : StartupRecapResult
-    data class Monthly(val model: MonthlyRecapUiModel) : StartupRecapResult
-    data class Yearly(val model: YearlyRecapUiModel) : StartupRecapResult
-}
-
 internal object WeeklyRecapLoader {
 
     suspend fun loadStartupRecap(context: Context, container: AppContainer): StartupRecapResult? =
-        withContext(Dispatchers.IO) {
-            val settings = runCatching { container.settingsRepository.settingsFlow.first() }.getOrNull()
-                ?: return@withContext null
+        StartupRecapLoader.load(context, container)
 
-            val today = Calendar.getInstance()
-            val todayKey = currentDayKey(today)
-            val currentYear = today.get(Calendar.YEAR)
-            val previousYear = currentYear - 1
-            if (settings.lastYearlyRecapYear < previousYear) {
-                val yearly = YearlyRecapLoader.buildYearlyModel(container, previousYear, currentYear)
-                if (yearly != null) {
-                    container.settingsRepository.setLastYearlyRecapYear(previousYear)
-                    return@withContext StartupRecapResult.Yearly(yearly)
-                }
-                container.settingsRepository.setLastYearlyRecapYear(previousYear)
-            }
-
-            val previousMonth = Calendar.getInstance().apply { add(Calendar.MONTH, -1) }
-            val previousMonthMilestone = previousMonth.get(Calendar.YEAR) * 100 + (previousMonth.get(Calendar.MONTH) + 1)
-            if (settings.lastMonthlyRecapMilestone < previousMonthMilestone) {
-                val monthly = MonthlyRecapLoader.buildMonthlyModel(container, previousMonth)
-                if (monthly != null) {
-                    container.settingsRepository.setLastMonthlyRecapMilestone(previousMonthMilestone)
-                    container.settingsRepository.setLastDailyRecapDayKey(todayKey)
-                    return@withContext StartupRecapResult.Monthly(monthly)
-                }
-                container.settingsRepository.setLastMonthlyRecapMilestone(previousMonthMilestone)
-            }
-
-            val installPrefs = context.getSharedPreferences("worshiphim_preferences", Context.MODE_PRIVATE)
-            val installEpoch = installPrefs.getLong("worship_stats_install_epoch_ms", 0L).let { existing ->
-                if (existing > 0L) existing else System.currentTimeMillis().also { installPrefs.edit().putLong("worship_stats_install_epoch_ms", it).apply() }
-            }
-            val installCal = Calendar.getInstance().apply { timeInMillis = installEpoch }
-            val installDayStart = (installCal.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }
-            val todayStart = (today.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }
-            val daysSinceInstall = TimeUnit.MILLISECONDS.toDays(todayStart.timeInMillis - installDayStart.timeInMillis).toInt().coerceAtLeast(0)
-            val milestoneWeek = daysSinceInstall / 7
-
-            if (milestoneWeek >= 1 && milestoneWeek > settings.lastWeeklyRecapMilestone) {
-                val weekly = buildWeeklyModel(container, milestoneWeek)
-                if (weekly != null) {
-                    container.settingsRepository.setLastDailyRecapDayKey(todayKey)
-                    container.settingsRepository.setLastWeeklyRecapMilestone(milestoneWeek)
-                    return@withContext StartupRecapResult.Weekly(weekly)
-                }
-            }
-
-            YesterdayRecapLoader.loadIfReady(container)?.let { StartupRecapResult.Daily(it) }
-        }
-
-    private suspend fun buildWeeklyModel(container: AppContainer, milestoneWeek: Int): WeeklyRecapUiModel? {
-        val dailyDao = container.database.dailyPlaybackDao()
-        val allEntries = dailyDao.getAll()
+    internal suspend fun buildWeeklyModel(
+        container: AppContainer,
+        milestoneWeek: Int,
+        preloadedEntries: List<DailyPlaybackEntity>? = null
+    ): WeeklyRecapUiModel? {
+        val allEntries = preloadedEntries ?: container.database.dailyPlaybackDao().getAll()
         if (allEntries.isEmpty()) return null
 
         val dayCalendars = (7 downTo 1).map { daysAgo ->
@@ -166,9 +105,13 @@ internal object WeeklyRecapLoader {
         val summarySubtitle = "7 days of devotion • $totalSongs ${if (totalSongs == 1) "song" else "songs"} across $uniqueMinistries ${if (uniqueMinistries == 1) "ministry" else "ministries"} • ${avgPerDay}m/day avg."
 
         val artistByNorm = ExploreCatalogData.ministries.associateBy { normalizeArtistKey(it.name) }
-        val topMinistryName = weekEntries.groupBy { it.artist.trim() }.maxByOrNull { (_, e) -> e.sumOf { it.totalListenedMs } }?.key.orEmpty()
+        val topMinistryGroup = weekEntries.groupBy { it.artist.trim() }.filterKeys { it.isNotBlank() }
+            .maxByOrNull { (_, e) -> e.sumOf { it.totalListenedMs } }
+        val topMinistryName = topMinistryGroup?.key.orEmpty()
         val topMinistryKey = normalizeArtistKey(topMinistryName)
-        val topMinistry = artistByNorm[topMinistryKey] ?: weekEntries.firstOrNull()?.let { fallbackMinistry(it.artist) } ?: fallbackMinistry("Worship")
+        val topMinistryArtwork = topMinistryGroup?.value?.firstOrNull { it.artworkUrl.isNotBlank() }?.artworkUrl.orEmpty()
+        val topMinistry = artistByNorm[topMinistryKey]
+            ?: fallbackMinistry(topMinistryName.ifBlank { weekEntries.firstOrNull()?.artist.orEmpty() }).copy(avatarUrl = topMinistryArtwork)
         val topMinistryMinutes = (weekEntries.filter { normalizeArtistKey(it.artist) == topMinistryKey || it.artist.trim() == topMinistryName }.sumOf { it.totalListenedMs } / 60_000L).coerceAtLeast(1L)
         val topMinistrySubtitle = "${shortMinistryName(topMinistry.name)} • ${formatDuration(topMinistryMinutes)}"
 
@@ -180,6 +123,7 @@ internal object WeeklyRecapLoader {
         val topLangPct = (((topLang?.value ?: totalLangMs).toFloat() / totalLangMs.toFloat()) * 100f).toInt().coerceIn(1, 100)
         val topLangName = when (topLangCode) {
             "TL" -> "Tagalog"
+            "CEB" -> "Bisaya"
             "EN" -> "English"
             "PT" -> "Português"
             "ES" -> "Español"
@@ -219,7 +163,11 @@ internal object WeeklyRecapLoader {
         val topSong = topSongs.first()
         val rangeFmt = SimpleDateFormat("MMM d", Locale.getDefault())
         val startDate = rangeFmt.format(dayCalendars.first().time)
-        val endDate = SimpleDateFormat("d", Locale.getDefault()).format(dayCalendars.last().time)
+        val endDate = if (dayCalendars.first().get(Calendar.MONTH) == dayCalendars.last().get(Calendar.MONTH)) {
+            SimpleDateFormat("d", Locale.getDefault()).format(dayCalendars.last().time)
+        } else {
+            rangeFmt.format(dayCalendars.last().time)
+        }
         val milestoneDays = milestoneWeek * 7
         val milestoneLabel = "$milestoneDays-Day Milestone • $startDate–$endDate"
 

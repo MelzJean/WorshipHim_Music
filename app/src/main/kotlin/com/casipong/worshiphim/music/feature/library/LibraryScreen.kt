@@ -144,7 +144,7 @@ private fun formatRecapSummary(monthlyListenedMs: Long): String {
     val cal = Calendar.getInstance()
     val month = cal.getDisplayName(Calendar.MONTH, Calendar.SHORT, Locale.getDefault()) ?: ""
     if (monthlyListenedMs <= 0L) return "No listening yet • $month"
-    val totalMin = monthlyListenedMs / 60_000L
+    val totalMin = (monthlyListenedMs / 60_000L).coerceAtLeast(1L)
     val h = totalMin / 60
     val m = totalMin % 60
     return if (h > 0) "${h}h ${m}m • $month" else "${m}m • $month"

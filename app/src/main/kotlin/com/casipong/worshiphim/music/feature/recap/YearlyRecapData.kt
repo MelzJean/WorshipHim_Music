@@ -117,7 +117,7 @@ internal object YearlyRecapLoader {
 
     private fun computeLongestStreak(sortedDayKeys: List<String>): Int {
         if (sortedDayKeys.isEmpty()) return 0
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         var best = 1; var current = 1
         var prevTime = runCatching { fmt.parse(sortedDayKeys.first())?.time }.getOrNull() ?: return 1
         for (i in 1 until sortedDayKeys.size) {
