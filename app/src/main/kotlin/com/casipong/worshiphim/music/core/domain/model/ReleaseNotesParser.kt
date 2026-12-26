@@ -43,7 +43,7 @@ object ReleaseNotesParser {
     ): DynamicReleaseNotes {
         val lines = markdown.lines().map { it.trim() }
         val versionFromHeader = lines.firstOrNull { it.startsWith("#") }
-            ?.let { Regex("""v\d+\.\d+\.\d+""").find(it)?.value }
+            ?.let { Regex("""v\d+(?:\.\d+)+""").find(it)?.value }
             ?: fallbackVersionTag
 
         val highlightsIdx = lines.indexOfFirst { line ->

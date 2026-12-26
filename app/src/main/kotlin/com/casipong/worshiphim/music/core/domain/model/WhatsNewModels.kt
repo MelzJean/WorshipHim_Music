@@ -27,12 +27,12 @@ data class PreviousReleaseItem(
 )
 
 object WhatsNewCatalog {
-    const val LATEST_VERSION_BADGE = "v3.0.3"
-    const val RELEASE_TITLE = "WorshipHim Music v3.0.3"
-    const val RELEASE_META = "Version 3.0.3 • Dec 2026"
-    const val RELEASE_INSTALLED_META = "Installed • Version 3.0.3 (Build 7)"
+    const val LATEST_VERSION_BADGE = "v4.0.0.1"
+    const val RELEASE_TITLE = "WorshipHim Music v4.0.0.1"
+    const val RELEASE_META = "Version 4.0.0.1 • Dec 2026"
+    const val RELEASE_INSTALLED_META = "Installed • Version 4.0.0.1 (Build 9)"
     const val RELEASE_SUMMARY =
-        "Reliable 7-day Weekly Recaps, smart Monthly & January Annual recap scheduling, and cleaner backup imports."
+        "Bug Fix and Performance Optimization."
 
     val highlights = listOf(
         ReleaseHighlightItem(
@@ -45,6 +45,17 @@ object WhatsNewCatalog {
     )
 
     val previousReleases = listOf(
+        PreviousReleaseItem(
+            versionBuild = "v4.0.0 • Build 8",
+            dateLabel = "Dec 2026",
+            summary = "Studio-grade AI Minus-One & Karaoke Mode, Minus-One Ready Library, per-song karaoke control, and verified worship lyrics matching.",
+            useSecondaryAccent = true
+        ),
+        PreviousReleaseItem(
+            versionBuild = "v3.0.3 • Build 7",
+            dateLabel = "Dec 2026",
+            summary = "Reliable 7-day Weekly Recaps, smart Monthly & January Annual recap scheduling, and cleaner backup imports."
+        ),
         PreviousReleaseItem(
             versionBuild = "v3.0.2 • Build 6",
             dateLabel = "Dec 2026",

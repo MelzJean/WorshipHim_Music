@@ -1,0 +1,5 @@
+audio-separator[gpu]>=0.40.0
+audioread
+librosa
+pydub
+onnxruntime-gpu

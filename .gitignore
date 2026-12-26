@@ -17,6 +17,8 @@ release/
 .gradle/
 build/
 app/build/
+.cxx/
+app/.cxx/
 
 # Kotlin
 .kotlin/
@@ -41,3 +43,5 @@ captures/
 Thumbs.db
 *~
 *.swp
+__pycache__/
+*.py[cod]

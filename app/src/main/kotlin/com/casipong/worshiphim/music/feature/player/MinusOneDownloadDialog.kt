@@ -131,7 +131,7 @@ fun MinusOnePlaybackEffect(
     val pendingOpenKaraoke = minusOneManager?.pendingOpenKaraokeLyrics?.collectAsState()?.value ?: false
 
     LaunchedEffect(pendingOpenKaraoke) {
-        if (pendingOpenKaraoke && minusOneManager?.consumeOpenKaraokeLyrics() == true) {
+        if (pendingOpenKaraoke && minusOneManager != null && minusOneManager.consumeOpenKaraokeLyrics()) {
             onOpenKaraokeLyrics()
         }
     }

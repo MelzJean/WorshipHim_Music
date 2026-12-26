@@ -23,8 +23,10 @@ import java.util.concurrent.TimeUnit
 class RemoteMinusOneClient(
     private val baseUrl: String = DEFAULT_SPACE_URL,
     private val datasetRepo: String = DEFAULT_DATASET_REPO,
-    private val hfToken: String = ""
+    hfToken: String = ""
 ) {
+    private val cleanToken: String =
+        hfToken.trim().removePrefix("Bearer ").removePrefix("bearer ").trim()
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -84,15 +86,16 @@ class RemoteMinusOneClient(
         tempFileForExt: (String) -> File,
         onProgress: (Float) -> Unit
     ): Pair<File, String> = withContext(Dispatchers.IO) {
+        val token = cleanToken
         onProgress(0.15f)
-        val uploadedPath = uploadAudio(sourceFile)
-        Log.i(TAG, "Uploaded audio to HF Space: $uploadedPath")
+        val uploadedPath = uploadAudio(sourceFile, token)
+        Log.i(TAG, "Uploaded audio to HF Space (auth=${token.isNotEmpty()}): $uploadedPath")
 
         onProgress(0.28f)
-        val eventId = submitSeparationJob(uploadedPath)
+        val eventId = submitSeparationJob(uploadedPath, token)
         Log.i(TAG, "Submitted HF ZeroGPU job: event_id=$eventId")
 
-        val outputUrl = awaitCompletionUrl(eventId, onProgress)
+        val outputUrl = awaitCompletionUrl(eventId, token, onProgress)
         val cleanUrl = outputUrl.substringBefore('?').lowercase()
         val ext = when {
             cleanUrl.endsWith(".flac") -> "flac"
@@ -104,39 +107,33 @@ class RemoteMinusOneClient(
 
         onProgress(0.88f)
         val destTempFile = tempFileForExt(ext)
-        downloadOutputFile(outputUrl, destTempFile, onProgress)
+        downloadOutputFile(outputUrl, destTempFile, token, onProgress)
         destTempFile to ext
     }
 
-    private fun Request.Builder.withAuth(): Request.Builder = apply {
-        if (hfToken.isNotBlank()) header("Authorization", "Bearer $hfToken")
+    private fun Request.Builder.withAuth(token: String): Request.Builder = apply {
+        if (token.isNotBlank()) {
+            header("Authorization", "Bearer $token")
+            header("X-HF-Authorization", "Bearer $token")
+        }
     }
 
-    private suspend fun uploadAudio(sourceFile: File): String {
+    private suspend fun uploadAudio(sourceFile: File, token: String): String {
         currentCoroutineContext().ensureActive()
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
-            .addFormDataPart(
-                "files",
-                sourceFile.name,
-                sourceFile.asRequestBody("audio/*".toMediaType())
-            )
+            .addFormDataPart("files", sourceFile.name, sourceFile.asRequestBody("audio/*".toMediaType()))
             .build()
-        val req = Request.Builder()
-            .url("$baseUrl/gradio_api/upload")
-            .withAuth()
-            .post(body)
-            .build()
+        val req = Request.Builder().url("$baseUrl/gradio_api/upload").withAuth(token).post(body).build()
         client.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) error("HF upload failed (HTTP ${resp.code}): ${text.take(160)}")
-            val arr = JSONArray(text)
-            return arr.optString(0).takeIf { it.isNotBlank() }
+            return JSONArray(text).optString(0).takeIf { it.isNotBlank() }
                 ?: error("HF upload returned empty path")
         }
     }
 
-    private suspend fun submitSeparationJob(uploadedPath: String): String {
+    private suspend fun submitSeparationJob(uploadedPath: String, token: String): String {
         currentCoroutineContext().ensureActive()
         val fileObj = JSONObject()
             .put("path", uploadedPath)
@@ -144,7 +141,7 @@ class RemoteMinusOneClient(
         val payload = JSONObject().put("data", JSONArray().put(fileObj))
         val req = Request.Builder()
             .url("$baseUrl/gradio_api/call/separate")
-            .withAuth()
+            .withAuth(token)
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
         client.newCall(req).execute().use { resp ->
@@ -157,11 +154,12 @@ class RemoteMinusOneClient(
 
     private suspend fun awaitCompletionUrl(
         eventId: String,
+        token: String,
         onProgress: (Float) -> Unit
     ): String = coroutineScope {
         val req = Request.Builder()
             .url("$baseUrl/gradio_api/call/separate/$eventId")
-            .withAuth()
+            .withAuth(token)
             .header("Accept", "text/event-stream")
             .build()
         val startMs = System.currentTimeMillis()
@@ -209,11 +207,12 @@ class RemoteMinusOneClient(
     private suspend fun downloadOutputFile(
         url: String,
         destFile: File,
+        token: String,
         onProgress: (Float) -> Unit
     ) {
         currentCoroutineContext().ensureActive()
         if (destFile.exists()) destFile.delete()
-        val req = Request.Builder().url(url).withAuth().build()
+        val req = Request.Builder().url(url).withAuth(token).build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) error("HF stem download failed (HTTP ${resp.code})")
             val body = resp.body ?: error("Empty stem body")
