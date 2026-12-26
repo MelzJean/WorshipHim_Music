@@ -27,23 +27,30 @@ data class PreviousReleaseItem(
 )
 
 object WhatsNewCatalog {
-    const val LATEST_VERSION_BADGE = "v3.0.1"
-    const val RELEASE_TITLE = "WorshipHim Music v3.0.1"
-    const val RELEASE_META = "Version 3.0.1 • Dec 2026"
-    const val RELEASE_INSTALLED_META = "Installed • Version 3.0.1 (Build 5)"
-    const val RELEASE_SUMMARY = "Minor bug fix."
+    const val LATEST_VERSION_BADGE = "v3.0.3"
+    const val RELEASE_TITLE = "WorshipHim Music v3.0.3"
+    const val RELEASE_META = "Version 3.0.3 • Dec 2026"
+    const val RELEASE_INSTALLED_META = "Installed • Version 3.0.3 (Build 7)"
+    const val RELEASE_SUMMARY =
+        "Reliable 7-day Weekly Recaps, smart Monthly & January Annual recap scheduling, and cleaner backup imports."
 
     val highlights = listOf(
         ReleaseHighlightItem(
-            id = "minor-bug-fix",
-            title = "Minor Bug Fix",
-            description = "Minor bug fix.",
+            id = "recap-milestones-303",
+            title = "Weekly, Monthly & Annual Recaps",
+            description = "Fixed 7-day Weekly Recap milestones across updates, scheduled Monthly Recaps on the 1st (or first open) of each month, and prioritized your Annual Recap throughout January.",
             actionLabel = "View Worship Recap",
             destination = WhatsNewDestination.WORSHIP_RECAP
         )
     )
 
     val previousReleases = listOf(
+        PreviousReleaseItem(
+            versionBuild = "v3.0.2 • Build 6",
+            dateLabel = "Dec 2026",
+            summary = "Refreshed Worship Recaps, background Soaking Timer with fade-out, live Connection Status, clearer Audio Output specs, and smoother gapless playback.",
+            useSecondaryAccent = true
+        ),
         PreviousReleaseItem(
             versionBuild = "v3.0.1 • Build 5",
             dateLabel = "Dec 2026",

@@ -127,7 +127,7 @@ internal fun YearlyTopMinistriesSection(model: YearlyRecapUiModel, border: Color
                 Column(modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.surfaceContainer.copy(alpha = 0.75f)).border(1.dp, if (idx == 0) c.primary.copy(alpha = 0.40f) else border, RoundedCornerShape(16.dp)).clickable { onOpenMinistry(item.ministry) }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     WorshipArtwork(artworkUrl = item.ministry.avatarUrl, contentDescription = item.ministry.name, accentColor = Color(item.ministry.accentHue), modifier = Modifier.size(48.dp).clip(CircleShape).border(2.dp, accent, CircleShape))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(item.ministry.name, style = MaterialTheme.typography.labelLarge, color = c.onSurface, maxLines = 1)
+                        Text(item.ministry.name, style = MaterialTheme.typography.labelLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(item.hoursLabel, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace), color = accent)
                     }
                 }

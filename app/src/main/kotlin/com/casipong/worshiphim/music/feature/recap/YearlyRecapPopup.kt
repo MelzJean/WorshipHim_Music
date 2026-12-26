@@ -74,7 +74,7 @@ fun YearlyRecapPopup(
                 YearlyJourneyCard(model = model, border = border)
                 YearlyRhythmCard(model = model)
                 YearlyMilestonesGrid(model = model, border = border)
-                if (model.topMinistries.isNotEmpty()) YearlyTopMinistriesSection(model = model, border = border, onOpenMinistry = { onDismiss(); onOpenMinistry(it) })
+                if (model.topMinistries.isNotEmpty()) YearlyTopMinistriesSection(model = model, border = border, onOpenMinistry = onOpenMinistry)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your Top 5 Songs of ${model.previousYear}", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
                     MonthlyTopSongsSection(songs = model.topSongs, border = border, onPlayTrack = onPlayTrack)

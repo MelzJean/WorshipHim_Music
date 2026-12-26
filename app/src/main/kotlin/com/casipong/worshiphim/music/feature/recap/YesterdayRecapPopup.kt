@@ -91,8 +91,15 @@ fun YesterdayRecapPopup(
                 ) { RecapCloseIcon(tint = colorScheme.onSurfaceVariant, size = 16.dp) }
             }
 
+            val greeting = remember {
+                when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+                    in 4..11 -> "Good Morning, Worshipper"
+                    in 12..17 -> "Good Afternoon, Worshipper"
+                    else -> "Good Evening, Worshipper"
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Good Morning, Worshipper", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold), color = colorScheme.onSurface)
+                Text(greeting, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold), color = colorScheme.onSurface)
                 Text(model.summaryText, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
             }
 

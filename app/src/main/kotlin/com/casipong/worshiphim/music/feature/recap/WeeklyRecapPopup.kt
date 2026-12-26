@@ -45,7 +45,7 @@ fun StartupRecapHost(
     onPlayTrack: (WorshipTrack) -> Unit,
     onContinueSet: (List<WorshipTrack>) -> Unit,
     onOpenMinistry: (WorshipMinistry) -> Unit,
-    onOpenFullRecap: () -> Unit,
+    onOpenFullRecap: (WorshipRecapPeriod) -> Unit,
     onOpenLibrary: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -55,21 +55,21 @@ fun StartupRecapHost(
                 model = startupRecap.model,
                 onPlayTopTrack = { onDismiss(); onPlayTrack(it) },
                 onContinueSet = { onDismiss(); onContinueSet(it) },
-                onOpenFullRecap = onOpenFullRecap,
+                onOpenFullRecap = { onDismiss(); onOpenFullRecap(WorshipRecapPeriod.YESTERDAY) },
                 onDismiss = onDismiss
             )
             is StartupRecapResult.Weekly -> WeeklyRecapPopup(
                 model = startupRecap.model,
                 onOpenMinistry = { onDismiss(); onOpenMinistry(it) },
                 onPlayTopTrack = { onDismiss(); onPlayTrack(it) },
-                onOpenFullRecap = { onDismiss(); onOpenFullRecap() },
+                onOpenFullRecap = { onDismiss(); onOpenFullRecap(WorshipRecapPeriod.WEEKLY) },
                 onDismiss = onDismiss
             )
             is StartupRecapResult.Monthly -> MonthlyRecapPopup(
                 model = startupRecap.model,
                 onPlayTrack = { onDismiss(); onPlayTrack(it) },
                 onOpenMinistry = { onDismiss(); onOpenMinistry(it) },
-                onOpenFullRecap = { onDismiss(); onOpenFullRecap() },
+                onOpenFullRecap = { onDismiss(); onOpenFullRecap(WorshipRecapPeriod.LAST_MONTH) },
                 onDismiss = onDismiss
             )
             is StartupRecapResult.Yearly -> YearlyRecapPopup(
@@ -157,7 +157,7 @@ fun WeeklyRecapPopup(
                     modifier = Modifier.fillMaxWidth().clip(CircleShape).background(c.surfaceContainerHighest.copy(alpha = 0.50f))
                         .border(1.dp, border, CircleShape).clickable(onClick = onOpenFullRecap).padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
-                ) { Text("View Monthly Recap", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant) }
+                ) { Text("View Full Worship Recap", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant) }
             }
         }
     }

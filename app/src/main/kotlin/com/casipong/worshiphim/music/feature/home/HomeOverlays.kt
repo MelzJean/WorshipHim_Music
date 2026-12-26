@@ -93,7 +93,7 @@ fun HomeOverlays(
                     onOpenLocalAudio = { onPushRoute(HomeRoute.LocalAudio) },
                     onOpenDownloadsQueue = { onPushRoute(HomeRoute.DownloadsQueue) },
                     onOpenTeamLineUp = { onPushRoute(HomeRoute.TeamLineUp) },
-                    onOpenRecap = { onPushRoute(HomeRoute.Recap) },
+                    onOpenRecap = { onPushRoute(HomeRoute.Recap()) },
                     onBottomChromeVisibilityChange = onBottomChromeVisibilityChange,
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
@@ -107,7 +107,7 @@ fun HomeOverlays(
                 )
                 HomeRoute.RecentlyPlayed -> RecentlyPlayedScreen(
                     onSelectTrack = { onSelectTrack(it); onPushRoute(HomeRoute.NowPlaying) },
-                    onOpenRecap = { onPushRoute(HomeRoute.Recap) },
+                    onOpenRecap = { onPushRoute(HomeRoute.Recap()) },
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
                 )
@@ -121,7 +121,8 @@ fun HomeOverlays(
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
                 )
-                HomeRoute.Recap -> WorshipRecapScreen(
+                is HomeRoute.Recap -> WorshipRecapScreen(
+                    initialPeriod = route.initialPeriod,
                     onSelectTrack = { onSelectTrack(it); onPushRoute(HomeRoute.NowPlaying) },
                     onSelectMinistry = { onPushRoute(HomeRoute.Artist(it)) },
                     onDismiss = onPopRoute,
