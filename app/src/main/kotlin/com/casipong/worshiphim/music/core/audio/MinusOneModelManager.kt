@@ -38,8 +38,11 @@ class MinusOneModelManager(
     private val _modelState = MutableStateFlow<MinusOneModelState>(MinusOneModelState.NotDownloaded)
     val modelState: StateFlow<MinusOneModelState> = _modelState.asStateFlow()
 
-    private val _isMinusOneEnabled = MutableStateFlow(false)
-    val isMinusOneEnabled: StateFlow<Boolean> = _isMinusOneEnabled.asStateFlow()
+    private val _activeMinusOneTrackId = MutableStateFlow<String?>(null)
+    val activeMinusOneTrackId: StateFlow<String?> = _activeMinusOneTrackId.asStateFlow()
+
+    private val _pendingOpenKaraokeLyrics = MutableStateFlow(false)
+    val pendingOpenKaraokeLyrics: StateFlow<Boolean> = _pendingOpenKaraokeLyrics.asStateFlow()
 
     private val modelsDir: File
         get() = File(context.filesDir, "models").apply { mkdirs() }
@@ -54,25 +57,16 @@ class MinusOneModelManager(
         scope.launch { checkExistingModel() }
     }
 
-    fun toggleMinusOne(): Boolean {
-        return when (_modelState.value) {
-            is MinusOneModelState.Ready -> {
-                _isMinusOneEnabled.value = !_isMinusOneEnabled.value
-                true
-            }
-            is MinusOneModelState.Downloading, MinusOneModelState.Verifying -> false
-            else -> {
-                startDownload()
-                false
-            }
-        }
+    fun toggleMinusOne(trackId: String): Boolean {
+        val turningOn = _activeMinusOneTrackId.value != trackId
+        _activeMinusOneTrackId.value = if (turningOn) trackId else null
+        return turningOn
     }
 
     fun startDownload() {
         if (downloadJob?.isActive == true) return
         downloadJob = scope.launch {
             if (checkExistingModel()) {
-                _isMinusOneEnabled.value = true
                 return@launch
             }
             performDownload()
@@ -86,8 +80,26 @@ class MinusOneModelManager(
         _modelState.value = MinusOneModelState.NotDownloaded
     }
 
+    fun enableMinusOneForTrack(trackId: String, openKaraokeLyrics: Boolean = false) {
+        _activeMinusOneTrackId.value = trackId
+        if (openKaraokeLyrics) _pendingOpenKaraokeLyrics.value = true
+    }
+
+    fun clearIfDifferentTrack(currentTrackId: String) {
+        val active = _activeMinusOneTrackId.value
+        if (active != null && active != currentTrackId) {
+            _activeMinusOneTrackId.value = null
+        }
+    }
+
+    fun consumeOpenKaraokeLyrics(): Boolean {
+        val pending = _pendingOpenKaraokeLyrics.value
+        if (pending) _pendingOpenKaraokeLyrics.value = false
+        return pending
+    }
+
     fun disableMinusOne() {
-        _isMinusOneEnabled.value = false
+        _activeMinusOneTrackId.value = null
     }
 
     private fun checkExistingModel(): Boolean {
@@ -150,7 +162,6 @@ class MinusOneModelManager(
                     tmp.delete()
                 }
                 _modelState.value = MinusOneModelState.Ready(target)
-                _isMinusOneEnabled.value = true
             }
         } catch (ce: CancellationException) {
             runCatching { tempFile.delete() }

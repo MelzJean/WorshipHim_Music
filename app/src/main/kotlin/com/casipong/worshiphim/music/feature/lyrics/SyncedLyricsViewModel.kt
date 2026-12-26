@@ -72,7 +72,7 @@ class SyncedLyricsViewModel(
     }
 
     companion object {
-        const val EMPTY_LYRICS_MESSAGE = "No synced lyrics available for this song"
+        const val EMPTY_LYRICS_MESSAGE = "No lyrics available for this song"
 
         fun factory(
             track: WorshipTrack,

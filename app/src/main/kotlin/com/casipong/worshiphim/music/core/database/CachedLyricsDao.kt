@@ -16,4 +16,7 @@ interface CachedLyricsDao {
 
     @Query("DELETE FROM cached_lyrics WHERE trackKey = :trackKey")
     suspend fun deleteLyrics(trackKey: String)
+
+    @Query("DELETE FROM cached_lyrics WHERE sourceLabel != 'Custom' AND trackKey NOT LIKE 'v2|%'")
+    suspend fun purgeUnverifiedCache()
 }

@@ -38,11 +38,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.casipong.worshiphim.music.WorshipHimApplication
+import com.casipong.worshiphim.music.core.audio.MinusOneJobState
 import com.casipong.worshiphim.music.core.domain.model.WorshipTrack
 import com.casipong.worshiphim.music.core.ui.theme.LocalLiquidGlassColors
 import com.casipong.worshiphim.music.feature.player.ChevronDownIcon
@@ -69,6 +71,19 @@ fun SyncedLyricsScreen(
     val state by vm.uiState.collectAsState()
     val positionMs by container.audioController.currentPositionMs.collectAsState()
     val durationMs by container.audioController.durationMs.collectAsState()
+    val activeMinusOneId by container.minusOneModelManager.activeMinusOneTrackId.collectAsState()
+    val minusOneJob by container.minusOneProcessor.jobState.collectAsState()
+    val isMinusOneEnabled = activeMinusOneId == track.id
+    val canToggleKaraoke = !track.isLiveRadio && (isPlaying || isMinusOneEnabled)
+    val karaokeLabel = when {
+        minusOneJob is MinusOneJobState.Preparing && (minusOneJob as MinusOneJobState.Preparing).trackId == track.id -> {
+            val pct = ((minusOneJob as MinusOneJobState.Preparing).progress * 100).toInt()
+            if (pct > 0) "Preparing AI $pct%" else "Preparing AI..."
+        }
+        minusOneJob is MinusOneJobState.Error && (minusOneJob as MinusOneJobState.Error).trackId == track.id -> "Minus-One Failed"
+        isMinusOneEnabled -> "Karaoke • Minus-One ON"
+        else -> "Karaoke • Minus-One"
+    }
     val totalMs = durationMs.coerceAtLeast(track.durationMs).coerceAtLeast(1L)
     val effectivePosMs = if (positionMs > 0L) positionMs else (progress * totalMs).toLong()
     val activeIndex = remember(effectivePosMs, state.lines) {
@@ -85,6 +100,10 @@ fun SyncedLyricsScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             LyricsTopHeader(
                 track = track,
+                karaokeLabel = karaokeLabel,
+                isKaraokeActive = isMinusOneEnabled,
+                canToggleKaraoke = canToggleKaraoke,
+                onToggleKaraoke = { if (canToggleKaraoke) container.minusOneModelManager.toggleMinusOne(track.id) },
                 onDismiss = onDismiss,
                 onEditClick = { showEditDialog = true }
             )
@@ -150,43 +169,6 @@ fun SyncedLyricsScreen(
             artistName = track.artist,
             currentPositionMs = (progress * track.durationMs).toLong().coerceAtLeast(0L)
         )
-    }
-}
-
-@Composable
-private fun LyricsTopHeader(
-    track: WorshipTrack,
-    onDismiss: () -> Unit,
-    onEditClick: () -> Unit
-) {
-    val glass = LocalLiquidGlassColors.current
-    val colorScheme = MaterialTheme.colorScheme
-    val headerBg = if (glass.isDark) colorScheme.surface.copy(alpha = 0.40f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.80f)
-    val btnBg = if (glass.isDark) colorScheme.surfaceContainer.copy(alpha = 0.65f) else colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
-    val btnBorder = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.45f else 0.60f)
-
-    Column(modifier = Modifier.fillMaxWidth().background(headerBg).statusBarsPadding().padding(top = 12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape).background(btnBg).border(1.dp, btnBorder, CircleShape).clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center
-            ) { ChevronDownIcon(tint = colorScheme.onSurface, size = 18.dp) }
-
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = track.title, style = MaterialTheme.typography.titleMedium, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(text = track.artist, style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-
-            Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape).background(btnBg).border(1.dp, btnBorder, CircleShape).clickable(onClick = onEditClick),
-                contentAlignment = Alignment.Center
-            ) { EditPencilIcon(tint = colorScheme.onSurface, size = 18.dp) }
-        }
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant.copy(alpha = if (glass.isDark) 0.30f else 0.50f))
     }
 }
 

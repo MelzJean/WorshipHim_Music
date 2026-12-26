@@ -19,6 +19,9 @@ android {
     val jamendoClientId = localProps.getProperty("JAMENDO_CLIENT_ID")
         ?: System.getenv("JAMENDO_CLIENT_ID")
         ?: ""
+    val hfToken = (localProps.getProperty("HF_TOKEN")
+        ?: System.getenv("HF_TOKEN")
+        ?: "").trim()
 
     defaultConfig {
         applicationId = "com.casipong.worshiphim.music"
@@ -28,6 +31,7 @@ android {
         versionName = "3.0.3"
 
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"$jamendoClientId\"")
+        buildConfigField("String", "HF_TOKEN", "\"$hfToken\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

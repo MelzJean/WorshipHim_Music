@@ -79,7 +79,7 @@ fun NowPlayingScreen(
     val queue = appContainer?.audioController?.queue?.collectAsState()?.value.orEmpty()
     val minusOneManager = appContainer?.minusOneModelManager
     val minusOneState = minusOneManager?.modelState?.collectAsState()?.value ?: MinusOneModelState.NotDownloaded
-    val isMinusOneEnabled = minusOneManager?.isMinusOneEnabled?.collectAsState()?.value ?: false
+    val isMinusOneEnabled = minusOneManager?.activeMinusOneTrackId?.collectAsState()?.value == track.id
     val minusOneJobState = appContainer?.minusOneProcessor?.jobState?.collectAsState()?.value ?: MinusOneJobState.Idle
     var showMinusOneDialog by rememberSaveable { mutableStateOf(false) }
     var overlayStack by rememberSaveable(stateSaver = NowPlayingOverlayStackSaver) { mutableStateOf(emptyList()) }
@@ -178,7 +178,7 @@ fun NowPlayingScreen(
                     isLiked = isLiked,
                     isDownloaded = isDownloaded,
                     downloadStatus = downloadStatus,
-                    isMinusOneEnabled = isMinusOneEnabled,
+                    isPlaying = isPlaying, isMinusOneEnabled = isMinusOneEnabled,
                     minusOneState = minusOneState,
                     minusOneJobState = minusOneJobState,
                     onToggleLike = tap { appContainer?.audioController?.toggleLike(track) },
@@ -191,8 +191,9 @@ fun NowPlayingScreen(
                         }
                     },
                     onMinusOneClick = tap {
-                        val ready = minusOneManager?.toggleMinusOne() ?: false
-                        if (!ready) showMinusOneDialog = true
+                        if (!track.isLiveRadio && (isPlaying || isMinusOneEnabled)) {
+                            if (minusOneManager?.toggleMinusOne(track.id) == true) pushOverlay(NowPlayingOverlay.LYRICS)
+                        }
                     },
                     onArtistClick = tap {
                         onOpenArtist(WorshipMinistry("artist-${track.artist.lowercase().replace(" ", "-")}", track.artist, track.artworkUrl, false, track.accentHue))
@@ -239,7 +240,7 @@ fun NowPlayingScreen(
             onPushOverlay = pushOverlay, onPopOverlay = popOverlay, onClearOverlays = { overlayStack = emptyList() }
         )
 
-        MinusOnePlaybackEffect(track, isMinusOneEnabled, minusOneState, minusOneJobState, appContainer?.minusOneProcessor, appContainer?.audioController)
+        MinusOnePlaybackEffect(track, isMinusOneEnabled, minusOneState, minusOneJobState, appContainer?.minusOneProcessor, appContainer?.minusOneDspProcessor, appContainer?.audioController, minusOneManager, { pushOverlay(NowPlayingOverlay.LYRICS) }) { pushOverlay(NowPlayingOverlay.SUPPORT) }
         if (showMinusOneDialog) MinusOneDownloadDialog(minusOneState, { minusOneManager?.startDownload() }, { minusOneManager?.cancelDownload(); showMinusOneDialog = false }, { showMinusOneDialog = false })
     }
 }

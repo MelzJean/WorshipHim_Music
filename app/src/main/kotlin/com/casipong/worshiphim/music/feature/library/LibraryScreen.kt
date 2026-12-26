@@ -37,6 +37,7 @@ fun LibraryScreen(
     onOpenLocalAudio: () -> Unit,
     onOpenRecap: () -> Unit,
     onOpenTeamLineUp: () -> Unit,
+    onOpenMinusOneReady: () -> Unit = {},
     onOpenRecentlyPlayed: () -> Unit = {},
     onOpenLiked: (List<com.casipong.worshiphim.music.core.domain.model.WorshipTrack>) -> Unit = {},
     onOpenNowPlaying: () -> Unit = {},
@@ -115,7 +116,8 @@ fun LibraryScreen(
                 LibraryQuickAccessRow(
                     recapSubtitle = formatRecapSummary(libraryState.monthlyListenedMs),
                     onRecapClick = onOpenRecap,
-                    onTeamLineUpClick = onOpenTeamLineUp
+                    onTeamLineUpClick = onOpenTeamLineUp,
+                    onMinusOneReadyClick = onOpenMinusOneReady
                 )
                 Spacer(modifier = Modifier.height(18.dp))
             }

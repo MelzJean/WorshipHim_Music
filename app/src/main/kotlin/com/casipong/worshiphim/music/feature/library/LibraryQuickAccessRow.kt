@@ -24,25 +24,37 @@ fun LibraryQuickAccessRow(
     recapSubtitle: String,
     onRecapClick: () -> Unit,
     onTeamLineUpClick: () -> Unit,
+    onMinusOneReadyClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            QuickAccessPillCard(
+                title = "Worship Recap",
+                subtitle = recapSubtitle,
+                onClick = onRecapClick,
+                modifier = Modifier.weight(1f)
+            )
+            QuickAccessPillCard(
+                title = "Team Line-Up",
+                subtitle = "Sunday 9:00 AM",
+                onClick = onTeamLineUpClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
         QuickAccessPillCard(
-            title = "Worship Recap",
-            subtitle = recapSubtitle,
-            onClick = onRecapClick,
-            modifier = Modifier.weight(1f)
-        )
-        QuickAccessPillCard(
-            title = "Team Line-Up",
-            subtitle = "Sunday 9:00 AM",
-            onClick = onTeamLineUpClick,
-            modifier = Modifier.weight(1f)
+            title = "Minus-One Ready",
+            subtitle = "Vocal-removed karaoke songs • Instant play (0 GPU quota)",
+            onClick = onMinusOneReadyClick,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

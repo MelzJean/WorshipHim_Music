@@ -24,9 +24,10 @@ import com.casipong.worshiphim.music.feature.eq.EqualizerScreen
 import com.casipong.worshiphim.music.feature.lyrics.SyncedLyricsScreen
 import com.casipong.worshiphim.music.feature.playlist.PlaylistCatalogData
 import com.casipong.worshiphim.music.feature.soaking.SoakingTimerScreen
+import com.casipong.worshiphim.music.feature.support.BuyMeACoffeeScreen
 
 enum class NowPlayingOverlay {
-    EQ, LYRICS, QUEUE, SOAKING, CREDITS, INSPECTOR, AUDIO_OUTPUT
+    EQ, LYRICS, QUEUE, SOAKING, CREDITS, INSPECTOR, AUDIO_OUTPUT, SUPPORT
 }
 
 internal val NowPlayingOverlayStackSaver: Saver<List<NowPlayingOverlay>, Any> = Saver(
@@ -167,6 +168,10 @@ fun NowPlayingOverlays(
                 onOpenSettings = { onClearOverlays(); onOpenSettings() },
                 onDismiss = onPopOverlay,
                 track = track,
+                backHandlerEnabled = backEnabled
+            )
+            NowPlayingOverlay.SUPPORT -> BuyMeACoffeeScreen(
+                onDismiss = onPopOverlay,
                 backHandlerEnabled = backEnabled
             )
         }

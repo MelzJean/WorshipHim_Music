@@ -47,10 +47,7 @@ class WorshipPlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .build()
+        val audioAttributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
 
         val playbackClient = NewPipeDownloader.playbackOkHttpClient().newBuilder()
             .followRedirects(true)
@@ -67,8 +64,10 @@ class WorshipPlaybackService : MediaSessionService() {
             .build()
 
         val renderersFactory = object : DefaultRenderersFactory(this) {
-            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
-                DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(pcmGainProcessor)).build()
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
+                val minusOne = (application as? WorshipHimApplication)?.container?.minusOneDspProcessor
+                return DefaultAudioSink.Builder(context).setAudioProcessors(listOfNotNull(minusOne, pcmGainProcessor).toTypedArray()).build()
+            }
         }
         val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))

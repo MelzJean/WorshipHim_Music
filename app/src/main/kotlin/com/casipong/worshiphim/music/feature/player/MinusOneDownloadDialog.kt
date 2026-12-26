@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,7 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.casipong.worshiphim.music.core.audio.MinusOneDspAudioProcessor
 import com.casipong.worshiphim.music.core.audio.MinusOneJobState
+import com.casipong.worshiphim.music.core.audio.MinusOneModelManager
 import com.casipong.worshiphim.music.core.audio.MinusOneModelState
 import com.casipong.worshiphim.music.core.audio.MinusOneProcessor
 import com.casipong.worshiphim.music.core.audio.WorshipAudioController
@@ -118,17 +121,44 @@ fun MinusOnePlaybackEffect(
     modelState: MinusOneModelState,
     jobState: MinusOneJobState,
     processor: MinusOneProcessor?,
-    audioController: WorshipAudioController?
+    dspProcessor: MinusOneDspAudioProcessor?,
+    audioController: WorshipAudioController?,
+    minusOneManager: MinusOneModelManager? = null,
+    onOpenKaraokeLyrics: () -> Unit = {},
+    onSupportDeveloper: () -> Unit = {}
 ) {
     var appliedTrackId by remember { mutableStateOf<String?>(null) }
+    val pendingOpenKaraoke = minusOneManager?.pendingOpenKaraokeLyrics?.collectAsState()?.value ?: false
 
-    LaunchedEffect(track.id, isMinusOneEnabled, modelState) {
+    LaunchedEffect(pendingOpenKaraoke) {
+        if (pendingOpenKaraoke && minusOneManager?.consumeOpenKaraokeLyrics() == true) {
+            onOpenKaraokeLyrics()
+        }
+    }
+
+    LaunchedEffect(track.id) {
+        val activeId = minusOneManager?.activeMinusOneTrackId?.value
+        if (activeId != null && activeId != track.id) {
+            minusOneManager.clearIfDifferentTrack(track.id)
+            processor?.cancel()
+            appliedTrackId = null
+        } else if (appliedTrackId != null && appliedTrackId != track.id) {
+            appliedTrackId = null
+        }
+    }
+
+    LaunchedEffect(track.id, isMinusOneEnabled) {
         if (processor == null || audioController == null) return@LaunchedEffect
-        if (isMinusOneEnabled && modelState is MinusOneModelState.Ready) {
-            if (appliedTrackId != track.id) {
+        dspProcessor?.enabled = false
+        if (isMinusOneEnabled) {
+            val active = processor.jobState.value
+            val isBusyOtherTrack = active is MinusOneJobState.Preparing && active.trackId != track.id
+            val alreadyHandled = (active is MinusOneJobState.Preparing && active.trackId == track.id) ||
+                (active is MinusOneJobState.Ready && active.trackId == track.id)
+            if (appliedTrackId != track.id && !alreadyHandled && !isBusyOtherTrack) {
                 processor.prepareMinusOne(track)
             }
-        } else if (!isMinusOneEnabled) {
+        } else {
             processor.cancel()
             if (appliedTrackId != null) {
                 appliedTrackId = null
@@ -141,7 +171,23 @@ fun MinusOnePlaybackEffect(
         if (audioController == null || !isMinusOneEnabled) return@LaunchedEffect
         if (jobState is MinusOneJobState.Ready && jobState.trackId == track.id && appliedTrackId != track.id) {
             appliedTrackId = track.id
+            dspProcessor?.enabled = false
             audioController.swapPlaybackSourceKeepingPosition(track, Uri.fromFile(jobState.stemFile).toString())
         }
+    }
+
+    if (jobState is MinusOneJobState.Error && jobState.isQuotaExceeded) {
+        MinusOneQuotaDialog(
+            rawErrorMessage = jobState.message,
+            onSupportDeveloper = {
+                minusOneManager?.disableMinusOne()
+                processor?.cancel()
+                onSupportDeveloper()
+            },
+            onDismiss = {
+                minusOneManager?.disableMinusOne()
+                processor?.cancel()
+            }
+        )
     }
 }

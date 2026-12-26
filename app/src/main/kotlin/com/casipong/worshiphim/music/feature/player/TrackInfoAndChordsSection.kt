@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +36,7 @@ import com.casipong.worshiphim.music.feature.library.DownloadDoneIcon
 fun TrackInfoAndChordsSection(
     track: WorshipTrack,
     isLiked: Boolean,
+    isPlaying: Boolean = false,
     isDownloaded: Boolean = false,
     downloadStatus: DownloadStatus? = null,
     isMinusOneEnabled: Boolean = false,
@@ -101,20 +103,31 @@ fun TrackInfoAndChordsSection(
                     minusOneState is MinusOneModelState.Verifying -> "Verifying..."
                     jobForTrack is MinusOneJobState.Preparing -> {
                         val pct = (jobForTrack.progress * 100).toInt()
-                        if (pct > 0) "Preparing $pct%" else "Preparing Minus-One..."
+                        if (pct > 0) "Preparing AI $pct%" else "Preparing AI..."
                     }
                     jobForTrack is MinusOneJobState.Error -> "Minus-One Failed"
                     isMinusOneEnabled -> "Minus-One ON"
                     else -> "Minus-One"
                 }
-                val minusTint = if (isMinusOneEnabled) colorScheme.secondary else colorScheme.primary
+                val canToggleMinusOne = !track.isLiveRadio && (isPlaying || isMinusOneEnabled)
+                val minusTint = when {
+                    !canToggleMinusOne -> colorScheme.onSurfaceVariant
+                    isMinusOneEnabled -> colorScheme.secondary
+                    else -> colorScheme.primary
+                }
                 val minusBg = if (isMinusOneEnabled) colorScheme.secondary.copy(alpha = 0.18f) else pillBg
                 val minusBorder = if (isMinusOneEnabled) colorScheme.secondary.copy(alpha = 0.65f) else pillBorder
+                val minusTextColor = when {
+                    !canToggleMinusOne -> colorScheme.onSurfaceVariant
+                    isMinusOneEnabled -> colorScheme.secondary
+                    else -> colorScheme.onSurface
+                }
                 QuickActionPill(
                     label = minusLabel,
                     bg = minusBg,
                     border = minusBorder,
-                    textColor = if (isMinusOneEnabled) colorScheme.secondary else colorScheme.onSurface,
+                    textColor = minusTextColor,
+                    enabled = canToggleMinusOne,
                     onClick = onMinusOneClick
                 ) {
                     ExploreCategoryGlyph(icon = ExploreCategoryIcon.MUSIC_NOTE, tint = minusTint, size = 14.dp)
@@ -135,12 +148,18 @@ internal fun QuickActionPill(
     bg: Color,
     border: Color,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     icon: @Composable () -> Unit
 ) {
     Row(
-        modifier = Modifier.clip(CircleShape).background(bg).border(1.dp, border, CircleShape)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = Modifier
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, border, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {

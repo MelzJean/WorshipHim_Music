@@ -116,6 +116,7 @@ internal val HomeBackStackSaver: Saver<List<HomeRoute>, Any> = Saver(
                     HomeRoute.CreatePlaylist -> arrayListOf("create_playlist")
                     is HomeRoute.Recap -> arrayListOf("recap", route.initialPeriod.name)
                     HomeRoute.TeamLineUp -> arrayListOf("team_lineup")
+                    HomeRoute.MinusOneReady -> arrayListOf("minus_one_ready")
                     HomeRoute.Updates -> arrayListOf("updates")
                     HomeRoute.ConnectionStatus -> arrayListOf("connection_status")
                     HomeRoute.NowPlaying -> arrayListOf("now_playing")
@@ -146,6 +147,7 @@ internal val HomeBackStackSaver: Saver<List<HomeRoute>, Any> = Saver(
                     HomeRoute.Recap(period)
                 }
                 "team_lineup" -> HomeRoute.TeamLineUp
+                "minus_one_ready" -> HomeRoute.MinusOneReady
                 "updates" -> HomeRoute.Updates
                 "connection_status" -> HomeRoute.ConnectionStatus
                 "now_playing" -> HomeRoute.NowPlaying

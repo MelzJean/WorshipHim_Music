@@ -12,12 +12,15 @@ import coil3.request.crossfade
 import okio.Path.Companion.toOkioPath
 import com.casipong.worshiphim.music.core.audio.AudioPcmDecoder
 import com.casipong.worshiphim.music.core.audio.AudioStemCache
+import com.casipong.worshiphim.music.core.audio.MinusOneCatalogRepository
+import com.casipong.worshiphim.music.core.audio.MinusOneDspAudioProcessor
 import com.casipong.worshiphim.music.core.audio.MinusOneModelManager
 import com.casipong.worshiphim.music.core.audio.MinusOneProcessor
 import com.casipong.worshiphim.music.core.audio.NetworkQualityResolver
 import com.casipong.worshiphim.music.core.audio.OnnxVocalSeparator
 import com.casipong.worshiphim.music.core.audio.WorshipAudioController
 import com.casipong.worshiphim.music.core.audio.WorshipEqualizerController
+import com.casipong.worshiphim.music.core.network.RemoteMinusOneClient
 import com.casipong.worshiphim.music.core.data.LocalAudioScanner
 import com.casipong.worshiphim.music.core.data.WorshipCatalogRepository
 import com.casipong.worshiphim.music.core.data.WorshipMusicRepository
@@ -99,18 +102,27 @@ class AppContainer(context: Context) {
     }
 
     val equalizerController by lazy { WorshipEqualizerController() }
+    val minusOneDspProcessor by lazy { MinusOneDspAudioProcessor() }
     val minusOneModelManager by lazy { MinusOneModelManager(appContext) }
     val audioStemCache by lazy { AudioStemCache(appContext) }
     val onnxVocalSeparator by lazy { OnnxVocalSeparator(minusOneModelManager) }
     val audioPcmDecoder by lazy { AudioPcmDecoder(appContext) }
+    val remoteMinusOneClient by lazy { RemoteMinusOneClient(hfToken = BuildConfig.HF_TOKEN) }
+    val minusOneCatalogRepository by lazy {
+        MinusOneCatalogRepository(
+            context = appContext,
+            stemCache = audioStemCache,
+            savedTrackDao = database.savedTrackDao()
+        )
+    }
     val minusOneProcessor by lazy {
         MinusOneProcessor(
             context = appContext,
-            pcmDecoder = audioPcmDecoder,
-            separator = onnxVocalSeparator,
             stemCache = audioStemCache,
             savedTrackDao = database.savedTrackDao(),
-            streamDataSource = worshipStreamDataSource
+            streamDataSource = worshipStreamDataSource,
+            remoteClient = remoteMinusOneClient,
+            catalogRepository = minusOneCatalogRepository
         )
     }
 

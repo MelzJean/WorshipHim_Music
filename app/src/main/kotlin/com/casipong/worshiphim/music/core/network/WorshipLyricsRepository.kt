@@ -38,55 +38,78 @@ class WorshipLyricsRepository(
     private val httpClient: HttpClient,
     private val savedTrackDao: SavedTrackDao? = null
 ) {
-    suspend fun fetchLyrics(track: WorshipTrack): WorshipLyricsResult = withContext(Dispatchers.IO) {
-        val videoKey = videoIdKey(track)
-        val normalizedKey = buildTrackKey(track)
+    @Volatile
+    private var purgedLegacyCache = false
 
-        // 1. Local Room Cache (cached_lyrics + offline saved_tracks)
-        val cached = cachedLyricsDao.getLyrics(videoKey) ?: cachedLyricsDao.getLyrics(normalizedKey)
-        if (cached != null && cached.rawLyrics.isNotBlank()) {
-            val parsed = parseStoredLyrics(cached.rawLyrics, cached.isSynced, cached.sourceLabel)
+    suspend fun fetchLyrics(track: WorshipTrack): WorshipLyricsResult = withContext(Dispatchers.IO) {
+        if (!purgedLegacyCache) {
+            purgedLegacyCache = true
+            runCatching { cachedLyricsDao.purgeUnverifiedCache() }
+        }
+
+        val videoKey = videoIdKey(track)
+        val spec = WorshipLyricsMatcher.buildQuerySpec(track)
+        val verifiedKey = buildTrackKey(spec)
+
+        // 1. User Custom Lyrics or Verified v2 Room Cache
+        val customCached = cachedLyricsDao.getLyrics(videoKey)?.takeIf { it.sourceLabel == "Custom" }
+        val verifiedCached = customCached ?: cachedLyricsDao.getLyrics(verifiedKey)
+        if (verifiedCached != null && verifiedCached.rawLyrics.isNotBlank()) {
+            val parsed = parseStoredLyrics(verifiedCached.rawLyrics, verifiedCached.isSynced, verifiedCached.sourceLabel)
             if (parsed.hasLyrics) return@withContext parsed
         }
-        val saved = savedTrackDao?.getById(track.id)
-        if (saved != null) {
-            val offlineRaw = saved.lyricsLrc.ifBlank { saved.lyricsPlain }
-            if (offlineRaw.isNotBlank()) {
-                val parsed = parseStoredLyrics(offlineRaw, saved.lyricsLrc.isNotBlank(), "Offline")
-                if (parsed.hasLyrics) return@withContext parsed
+
+        // 2. LRCLIB Exact Match (still verified for duration, artist & content)
+        if (spec.primaryArtist.isNotBlank() && spec.primaryTitle.isNotBlank()) {
+            lrcLibDataSource.fetchExact(spec.primaryArtist, spec.primaryTitle)?.let { exact ->
+                WorshipLyricsMatcher.evaluateCandidate(exact, spec, track.durationMs)?.let { verified ->
+                    return@withContext cacheAndReturn(track.id, verifiedKey, verified, "LRCLIB")
+                }
             }
         }
 
-        val cleanTitle = cleanTitleForLyrics(track.title)
-        val cleanArtist = cleanArtistForLyrics(track.artist)
-
-        // 2. LRCLIB Exact Match
-        lrcLibDataSource.fetchExact(cleanArtist, cleanTitle)?.let { exact ->
-            return@withContext cacheAndReturn(track.id, normalizedKey, exact, "LRCLIB")
+        // 3. LRCLIB Verified Track + Artist Search (never guesses from title alone)
+        if (spec.primaryTitle.isNotBlank() && spec.primaryArtist.isNotBlank()) {
+            val structured = lrcLibDataSource.searchByTrackAndArtist(spec.primaryTitle, spec.primaryArtist)
+            val candidates = structured.ifEmpty {
+                lrcLibDataSource.searchCandidates("${spec.primaryTitle} ${spec.primaryArtist}")
+            }
+            WorshipLyricsMatcher.selectVerifiedMatch(candidates, spec, track.durationMs)?.let { verified ->
+                return@withContext cacheAndReturn(track.id, verifiedKey, verified, "LRCLIB")
+            }
         }
 
-        // 3. LRCLIB Multi-Query Search (title + artist, then title alone)
-        val combinedCandidates = if (cleanArtist.isNotBlank()) {
-            lrcLibDataSource.searchCandidates("$cleanTitle $cleanArtist")
-        } else emptyList()
-        pickBestCandidate(combinedCandidates, cleanTitle)?.let { match ->
-            return@withContext cacheAndReturn(track.id, normalizedKey, match, "LRCLIB")
-        }
-        val titleOnlyCandidates = lrcLibDataSource.searchCandidates(cleanTitle)
-        pickBestCandidate(titleOnlyCandidates, cleanTitle)?.let { match ->
-            return@withContext cacheAndReturn(track.id, normalizedKey, match, "LRCLIB")
-        }
-
-        // 4. YouTube Creator Closed Captions (non-auto-generated .vtt / .ttml)
+        // 4. YouTube Creator Closed Captions (verified non-auto EN/TL/FIL/CEB only)
         val ytLines = fetchYouTubeCreatorCaptions(track)
-        if (ytLines.isNotEmpty()) {
+        if (ytLines.size >= 4) {
             val rawLrc = encodeAsLrc(ytLines)
-            cachedLyricsDao.upsertLyrics(CachedLyricsEntity(normalizedKey, rawLrc, true, "YouTube Captions"))
-            syncSavedTrackLyrics(track.id, rawLrc, "")
-            return@withContext WorshipLyricsResult(syncedLines = ytLines, isSynced = true, rawLyrics = rawLrc, sourceLabel = "YouTube Captions")
+            if (WorshipLyricsMatcher.isValidLyricBody(rawLrc)) {
+                cachedLyricsDao.upsertLyrics(CachedLyricsEntity(verifiedKey, rawLrc, true, "YouTube Captions"))
+                syncSavedTrackLyrics(track.id, rawLrc, "")
+                return@withContext WorshipLyricsResult(
+                    syncedLines = ytLines,
+                    isSynced = true,
+                    rawLyrics = rawLrc,
+                    sourceLabel = "YouTube Captions"
+                )
+            }
         }
 
-        // 5. Empty Result
+        // 5. Local file embedded/saved lyrics fallback (only for true local device audio)
+        if (track.isLocal) {
+            val saved = savedTrackDao?.getById(track.id)
+            if (saved != null) {
+                val offlineRaw = saved.lyricsLrc.ifBlank { saved.lyricsPlain }
+                if (WorshipLyricsMatcher.isValidLyricBody(offlineRaw)) {
+                    val parsed = parseStoredLyrics(offlineRaw, saved.lyricsLrc.isNotBlank(), "Offline")
+                    if (parsed.hasLyrics) return@withContext parsed
+                }
+            }
+        } else {
+            // Clear any stale unverified lyrics saved prior to v2 verification
+            syncSavedTrackLyrics(track.id, "", "")
+        }
+
         WorshipLyricsResult.Empty
     }
 
@@ -99,14 +122,19 @@ class WorshipLyricsRepository(
         }
         val synced = LrcParser.parse(trimmed)
         val isSynced = synced.isNotEmpty()
-        val entity = CachedLyricsEntity(videoKey, trimmed, isSynced, "Custom")
-        cachedLyricsDao.upsertLyrics(entity)
+        cachedLyricsDao.upsertLyrics(CachedLyricsEntity(videoKey, trimmed, isSynced, "Custom"))
         syncSavedTrackLyrics(track.id, if (isSynced) trimmed else "", if (isSynced) "" else trimmed)
         parseStoredLyrics(trimmed, isSynced, "Custom")
     }
 
-    private suspend fun cacheAndReturn(trackId: String, trackKey: String, dto: LrcLibTrackDto, source: String): WorshipLyricsResult {
-        val syncedRaw = dto.syncedLyrics?.takeIf { it.isNotBlank() }
+    private suspend fun cacheAndReturn(
+        trackId: String,
+        trackKey: String,
+        verified: VerifiedLrcMatch,
+        source: String
+    ): WorshipLyricsResult {
+        val dto = verified.dto
+        val syncedRaw = dto.syncedLyrics?.takeIf { verified.allowSynced && it.isNotBlank() }
         val plainRaw = dto.plainLyrics?.takeIf { it.isNotBlank() }
         val isSynced = syncedRaw != null && LrcParser.parse(syncedRaw).isNotEmpty()
         val raw = syncedRaw?.takeIf { isSynced } ?: plainRaw.orEmpty()
@@ -132,20 +160,6 @@ class WorshipLyricsRepository(
         return if (plain.isNotEmpty()) {
             WorshipLyricsResult(plainLines = plain, isSynced = false, rawLyrics = raw, sourceLabel = source)
         } else WorshipLyricsResult.Empty
-    }
-
-    private fun pickBestCandidate(candidates: List<LrcLibTrackDto>, targetTitle: String): LrcLibTrackDto? {
-        val normTarget = normalizeText(targetTitle)
-        if (normTarget.isBlank()) return null
-        val scored = candidates.mapNotNull { dto ->
-            val normCandidate = normalizeText(cleanTitleForLyrics(dto.trackName.orEmpty()))
-            val sim = titleSimilarity(normTarget, normCandidate)
-            if (sim >= MIN_TITLE_SIMILARITY) Triple(dto, !dto.syncedLyrics.isNullOrBlank(), sim) else null
-        }
-        return scored.sortedWith(
-            compareByDescending<Triple<LrcLibTrackDto, Boolean, Double>> { it.second }
-                .thenByDescending { it.third }
-        ).firstOrNull()?.first
     }
 
     private suspend fun fetchYouTubeCreatorCaptions(track: WorshipTrack): List<LyricLine> {
@@ -174,52 +188,17 @@ class WorshipLyricsRepository(
     }
 
     private fun selectPreferredSubtitle(streams: List<SubtitlesStream>): SubtitlesStream? =
-        streams.firstOrNull { it.languageTag.startsWith("tl", ignoreCase = true) || it.languageTag.startsWith("fil", ignoreCase = true) }
-            ?: streams.firstOrNull { it.languageTag.startsWith("en", ignoreCase = true) }
-            ?: streams.firstOrNull()
+        streams.firstOrNull {
+            it.languageTag.startsWith("tl", ignoreCase = true) ||
+                it.languageTag.startsWith("fil", ignoreCase = true) ||
+                it.languageTag.startsWith("ceb", ignoreCase = true)
+        } ?: streams.firstOrNull { it.languageTag.startsWith("en", ignoreCase = true) }
 
     private fun videoIdKey(track: WorshipTrack): String =
         StreamUrlCache.extractVideoId(track.streamUrl) ?: track.id
 
-    private fun buildTrackKey(track: WorshipTrack): String =
-        "${normalizeText(cleanTitleForLyrics(track.title))}|${normalizeText(cleanArtistForLyrics(track.artist))}"
-
-    private fun cleanTitleForLyrics(raw: String): String =
-        cleanWorshipTitle(raw)
-            .substringBefore("|")
-            .replace(FEAT_REGEX, "")
-            .trim()
-            .ifBlank { raw.trim() }
-
-    private fun cleanArtistForLyrics(raw: String): String =
-        raw.replace(" - Topic", "", ignoreCase = true)
-            .replace(FEAT_REGEX, "")
-            .substringBefore("|")
-            .trim()
-
-    private fun normalizeText(value: String): String =
-        value.lowercase().replace(NON_ALNUM_REGEX, " ").replace(MULTI_SPACE_REGEX, " ").trim()
-
-    private fun titleSimilarity(a: String, b: String): Double {
-        if (a == b) return 1.0
-        if (a.isEmpty() || b.isEmpty()) return 0.0
-        val dist = levenshteinDistance(a, b)
-        return 1.0 - dist.toDouble() / maxOf(a.length, b.length)
-    }
-
-    private fun levenshteinDistance(a: String, b: String): Int {
-        val prev = IntArray(b.length + 1) { it }
-        val curr = IntArray(b.length + 1)
-        for (i in 1..a.length) {
-            curr[0] = i
-            for (j in 1..b.length) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                curr[j] = minOf(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
-            }
-            curr.copyInto(prev)
-        }
-        return prev[b.length]
-    }
+    private fun buildTrackKey(spec: WorshipLyricsMatcher.QuerySpec): String =
+        "v2|${WorshipLyricsMatcher.normalizeText(spec.primaryTitle)}|${WorshipLyricsMatcher.normalizeText(spec.primaryArtist)}"
 
     private fun encodeAsLrc(lines: List<LyricLine>): String =
         lines.joinToString("\n") { line ->
@@ -229,9 +208,5 @@ class WorshipLyricsRepository(
 
     private companion object {
         const val CAPTION_TIMEOUT_MS = 4_000L
-        const val MIN_TITLE_SIMILARITY = 0.85
-        val FEAT_REGEX = Regex("""\s*[\(\[]?\b(feat\.?|ft\.?|featuring)\b[^\)\]]*[\)\]]?""", RegexOption.IGNORE_CASE)
-        val NON_ALNUM_REGEX = Regex("[^a-z0-9\\s]")
-        val MULTI_SPACE_REGEX = Regex("\\s+")
     }
 }

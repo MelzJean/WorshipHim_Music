@@ -54,6 +54,10 @@ sealed interface HomeRoute {
         override val saveKey: String = "team_lineup"
     }
 
+    data object MinusOneReady : HomeRoute {
+        override val saveKey: String = "minus_one_ready"
+    }
+
     data object Updates : HomeRoute {
         override val saveKey: String = "updates"
     }

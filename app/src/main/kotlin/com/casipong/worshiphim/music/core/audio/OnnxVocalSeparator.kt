@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
+import ai.onnxruntime.providers.NNAPIFlags
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -11,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.FloatBuffer
+import java.util.EnumSet
 
 data class MdxNetSpec(
     val inputName: String,
@@ -40,6 +42,10 @@ class OnnxVocalSeparator(
     @Volatile
     private var activeSpec: MdxNetSpec? = null
 
+    private var reusableInTensor: FloatArray? = null
+    private var reusableOutTensor: FloatArray? = null
+    private var reusableOutPcm: FloatArray? = null
+
     suspend fun getSpec(): MdxNetSpec = withContext(Dispatchers.Default) {
         ensureLoaded()
         checkNotNull(activeSpec) { "MDX-NET model spec unavailable" }
@@ -53,26 +59,32 @@ class OnnxVocalSeparator(
         sessionMutex.withLock {
             val (env, session, stft, spec) = ensureLoadedLocked()
             val t0 = System.currentTimeMillis()
-            val tensorBuf = stft.forwardStereo(stereoPcm, numFrames)
+            val inBuf = reusableInTensor?.takeIf { it.size == stft.tensorFloatCount }
+                ?: FloatArray(stft.tensorFloatCount).also { reusableInTensor = it }
+            val outBuf = reusableOutTensor?.takeIf { it.size == stft.tensorFloatCount }
+                ?: FloatArray(stft.tensorFloatCount).also { reusableOutTensor = it }
+            val outPcmBuf = reusableOutPcm?.takeIf { it.size == numFrames * 2 }
+                ?: FloatArray(numFrames * 2).also { reusableOutPcm = it }
+
+            stft.forwardStereo(stereoPcm, numFrames, inBuf)
             val t1 = System.currentTimeMillis()
             val shape = longArrayOf(1L, 4L, spec.dimF.toLong(), spec.dimT.toLong())
-            val outputSpectrogram = FloatArray(stft.tensorFloatCount)
 
-            OnnxTensor.createTensor(env, FloatBuffer.wrap(tensorBuf), shape).use { inputTensor ->
+            OnnxTensor.createTensor(env, FloatBuffer.wrap(inBuf), shape).use { inputTensor ->
                 session.run(mapOf(spec.inputName to inputTensor)).use { results ->
                     val outTensor = results[0] as? OnnxTensor
                         ?: error("Unexpected ONNX output type")
                     val fb = outTensor.floatBuffer
                     fb.rewind()
-                    val count = minOf(fb.remaining(), outputSpectrogram.size)
-                    fb.get(outputSpectrogram, 0, count)
+                    val count = minOf(fb.remaining(), outBuf.size)
+                    fb.get(outBuf, 0, count)
                 }
             }
             val t2 = System.currentTimeMillis()
-            val outPcm = stft.inverseStereo(outputSpectrogram, numFrames)
+            stft.inverseStereo(outBuf, numFrames, outPcmBuf)
             val t3 = System.currentTimeMillis()
             Log.i("MinusOne", "Timing: stft=${t1 - t0}ms ort=${t2 - t1}ms istft=${t3 - t2}ms")
-            outPcm
+            outPcmBuf.copyOf()
         }
     }
 
@@ -85,6 +97,9 @@ class OnnxVocalSeparator(
             runCatching { ortEnv?.close() }
             ortEnv = null
             activeSpec = null
+            reusableInTensor = null
+            reusableOutTensor = null
+            reusableOutPcm = null
         }
     }
 
@@ -121,6 +136,19 @@ class OnnxVocalSeparator(
     }
 
     private fun createOptimalSession(env: OrtEnvironment, modelFile: File, threads: Int): OrtSession {
+        val nnapiSession = runCatching {
+            OrtSession.SessionOptions().use { opts ->
+                opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                opts.addNnapi(EnumSet.of(NNAPIFlags.USE_FP16))
+                env.createSession(modelFile.absolutePath, opts)
+            }
+        }.onSuccess {
+            Log.i("MinusOne", "ORT session active: NNAPI FP16")
+        }.onFailure {
+            Log.w("MinusOne", "NNAPI unavailable, using XNNPACK/CPU: ${it.message}")
+        }.getOrNull()
+        if (nnapiSession != null) return nnapiSession
+
         return OrtSession.SessionOptions().use { opts ->
             opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             runCatching { opts.addConfigEntry("session.set_denormal_as_zero", "1") }

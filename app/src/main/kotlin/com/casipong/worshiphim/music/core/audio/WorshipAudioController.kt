@@ -157,12 +157,13 @@ class WorshipAudioController(
         val active = startTrack ?: resolvedQueue.firstOrNull() ?: return
         val startIndex = resolvedQueue.indexOfFirst { it.id == active.id && it.streamUrl == active.streamUrl }.takeIf { it >= 0 } ?: resolvedQueue.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
         val selected = resolvedQueue.getOrNull(startIndex) ?: active
-        val previousStreamUrl = _currentTrack.value?.streamUrl
+        val previousStreamUrl = _currentTrack.value?.streamUrl; val trackChanged = _currentTrack.value?.id != selected.id
         val resolved = qualityResolver.resolveStream(selected, latestSettings)
         restoredPendingSeekMs = 0L; watchdog.resetForNewTrack(clearPause = autoPlay)
         listenTracker.flush(false)
+        if (trackChanged) { _isPlaying.value = false; _currentPositionMs.value = initialSeekMs }
         _currentTrack.value = selected; _queue.value = resolvedQueue
-        _uiState.update { it.copy(currentTrack = selected, queue = resolvedQueue, qualityLabel = resolved.qualityLabel) }
+        _uiState.update { it.copy(currentTrack = selected, queue = resolvedQueue, qualityLabel = resolved.qualityLabel, isPlaying = if (trackChanged) false else it.isPlaying, positionMs = if (trackChanged) initialSeekMs else it.positionMs) }
         playedIds += selected.id; listenTracker.start(selected)
         scope.recordPlayHistoryAction(selected, savedTrackDao, preferenceStore, context)
         preResolveJob?.cancel()
@@ -201,7 +202,7 @@ class WorshipAudioController(
     fun pauseForSleep(fadeOut: Boolean = true) { val c = mediaController ?: return; if (c.isPlaying) if (fadeOut) transitions.fadeOutAndPause(c) else c.pause() }
     fun onExternalPauseRequested() = watchdog.onExternalPauseRequested()
     fun retryCurrentTrackFresh() { _currentTrack.value?.let { t -> if (WorshipStreamDataSource.isStreamPageUrl(t.streamUrl)) streamDataSource.evictStreamCache(t.streamUrl); loadQueue(_queue.value.ifEmpty { listOf(t) }, t, autoPlay = true) } }
-    fun swapPlaybackSourceKeepingPosition(track: WorshipTrack, overrideUri: String? = null) { val c = mediaController ?: return; val pos = c.currentPosition.coerceAtLeast(0L); val wasPlaying = c.playWhenReady || c.isPlaying; if (overrideUri != null) { c.setMediaItem(buildExoMediaItem(track, overrideUri, "audio/wav")); c.seekTo(pos); c.prepare(); if (wasPlaying) c.play() } else loadQueue(_queue.value.ifEmpty { listOf(track) }, track, autoPlay = wasPlaying, initialSeekMs = pos) }
+    fun swapPlaybackSourceKeepingPosition(track: WorshipTrack, overrideUri: String? = null) { val c = mediaController ?: return; val pos = c.currentPosition.coerceAtLeast(0L); val wasPlaying = c.playWhenReady || c.isPlaying; if (overrideUri != null) { val mime = when { overrideUri.endsWith(".flac", true) -> "audio/flac"; overrideUri.endsWith(".m4a", true) -> "audio/mp4"; overrideUri.endsWith(".mp3", true) -> "audio/mpeg"; else -> "audio/wav" }; c.setMediaItem(buildExoMediaItem(track, overrideUri, mime)); c.seekTo(pos); c.prepare(); if (wasPlaying) c.play() } else loadQueue(_queue.value.ifEmpty { listOf(track) }, track, autoPlay = wasPlaying, initialSeekMs = pos) }
     private fun preResolveNeighbors(queue: List<WorshipTrack>, currentIndex: Int) { preResolveJob = scope.preResolveNeighborsAction(context, queue, currentIndex, latestSettings, qualityResolver, savedTrackDao, streamDataSource, preResolveJob) }
     fun toggleLike(track: WorshipTrack) = scope.toggleLikeAction(track, savedTrackDao, downloadManager, latestSettings, preferenceStore, context)
     fun playPause() = watchdog.handlePlayPause(mediaController, _currentTrack.value, _queue.value, restoredPendingSeekMs, { restoredPendingSeekMs = 0L }) { q, t, s -> loadQueue(q, t, true, s) }

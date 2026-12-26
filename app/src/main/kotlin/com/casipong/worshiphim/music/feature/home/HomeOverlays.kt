@@ -18,6 +18,7 @@ import com.casipong.worshiphim.music.feature.downloads.DownloadsQueueScreen
 import com.casipong.worshiphim.music.feature.library.LocalAudioScreen
 import com.casipong.worshiphim.music.feature.library.RecentlyPlayedScreen
 import com.casipong.worshiphim.music.feature.lineup.TeamLineUpScreen
+import com.casipong.worshiphim.music.feature.minusone.MinusOneReadyScreen
 import com.casipong.worshiphim.music.feature.offline.ConnectionStatusScreen
 import com.casipong.worshiphim.music.feature.playlist.CreatePlaylistScreen
 import com.casipong.worshiphim.music.feature.playlist.PlaylistCatalogData
@@ -134,6 +135,19 @@ fun HomeOverlays(
                     onDismiss = onPopRoute,
                     backHandlerEnabled = backEnabled
                 )
+                HomeRoute.MinusOneReady -> {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val audio = (ctx.applicationContext as? com.casipong.worshiphim.music.WorshipHimApplication)?.container?.audioController
+                    MinusOneReadyScreen(
+                        activeTrackId = activeTrackId,
+                        onPlayMinusOneTrack = { track, queue ->
+                            if (audio != null) audio.playTrack(track, queue) else onSelectTrack(track)
+                            onPushRoute(HomeRoute.NowPlaying)
+                        },
+                        onDismiss = onPopRoute,
+                        backHandlerEnabled = backEnabled
+                    )
+                }
                 HomeRoute.Updates -> WorshipUpdatesScreen(
                     onNavigate = { destination ->
                         when (destination) {

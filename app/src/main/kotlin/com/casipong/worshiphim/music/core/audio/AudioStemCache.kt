@@ -13,12 +13,62 @@ class AudioStemCache(private val context: Context) {
     private val stemsDir: File
         get() = File(context.cacheDir, "stems").apply { mkdirs() }
 
-    fun getCachedStemFile(trackId: String): File =
-        File(stemsDir, "${sanitizeTrackId(trackId)}.wav")
+    fun getCachedStemFile(trackId: String): File {
+        val safe = sanitizeTrackId(trackId)
+        for (ext in REMOTE_EXTENSIONS) {
+            val f = File(stemsDir, "$safe.$ext")
+            if (f.isFile && f.length() > 0L) return f
+        }
+        return File(stemsDir, "$safe.wav")
+    }
 
     fun hasCachedStem(trackId: String): Boolean {
-        val file = getCachedStemFile(trackId)
-        return file.isFile && file.length() > WAV_HEADER_BYTES
+        val safe = sanitizeTrackId(trackId)
+        for (ext in REMOTE_EXTENSIONS) {
+            val f = File(stemsDir, "$safe.$ext")
+            if (f.isFile && f.length() > 0L) return true
+        }
+        val wav = File(stemsDir, "$safe.wav")
+        return wav.isFile && wav.length() > WAV_HEADER_BYTES
+    }
+
+    fun listCachedStems(): Map<String, String> {
+        val result = linkedMapOf<String, String>()
+        val files = stemsDir.listFiles().orEmpty().sortedByDescending { it.lastModified() }
+        for (f in files) {
+            if (!f.isFile || f.name.endsWith(".tmp", ignoreCase = true)) continue
+            val ext = f.extension.lowercase()
+            val valid = (ext in REMOTE_EXTENSIONS && f.length() > 0L) ||
+                (ext == "wav" && f.length() > WAV_HEADER_BYTES)
+            if (valid) {
+                val baseId = f.nameWithoutExtension
+                if (baseId.isNotBlank() && baseId !in result) {
+                    result[baseId] = ext.uppercase()
+                }
+            }
+        }
+        return result
+    }
+
+    fun createTempStemFile(trackId: String, ext: String): File {
+        val safe = sanitizeTrackId(trackId)
+        val cleanExt = ext.lowercase().ifBlank { "flac" }
+        return File(stemsDir, "$safe.$cleanExt.tmp").apply { if (exists()) delete() }
+    }
+
+    fun commitTempStem(trackId: String, tempFile: File, ext: String): File {
+        val safe = sanitizeTrackId(trackId)
+        val cleanExt = ext.lowercase().ifBlank { "flac" }
+        for (other in REMOTE_EXTENSIONS) {
+            if (other != cleanExt) runCatching { File(stemsDir, "$safe.$other").delete() }
+        }
+        val target = File(stemsDir, "$safe.$cleanExt")
+        if (target.exists()) target.delete()
+        if (!tempFile.renameTo(target)) {
+            tempFile.copyTo(target, overwrite = true)
+            tempFile.delete()
+        }
+        return target
     }
 
     suspend fun openStemWriter(
@@ -26,14 +76,18 @@ class AudioStemCache(private val context: Context) {
         sampleRate: Int = 44_100,
         channels: Int = 2
     ): StemWavWriter = withContext(Dispatchers.IO) {
-        val target = getCachedStemFile(trackId)
+        val target = File(stemsDir, "${sanitizeTrackId(trackId)}.wav")
         val temp = File(stemsDir, "${sanitizeTrackId(trackId)}.wav.tmp")
         if (temp.exists()) temp.delete()
         StemWavWriter(temp, target, sampleRate, channels)
     }
 
     suspend fun deleteStem(trackId: String) = withContext(Dispatchers.IO) {
-        runCatching { getCachedStemFile(trackId).delete() }
+        val safe = sanitizeTrackId(trackId)
+        for (ext in REMOTE_EXTENSIONS) {
+            runCatching { File(stemsDir, "$safe.$ext").delete() }
+        }
+        runCatching { File(stemsDir, "$safe.wav").delete() }
         Unit
     }
 
@@ -112,5 +166,6 @@ class AudioStemCache(private val context: Context) {
 
     companion object {
         private const val WAV_HEADER_BYTES = 44
+        private val REMOTE_EXTENSIONS = listOf("flac", "m4a", "mp3")
     }
 }
